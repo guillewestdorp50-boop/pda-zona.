@@ -1,0 +1,89 @@
+const MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
+const SYSTEM_PROMPT = `Sos NEXO, una inteligencia conversacional integrada a una interfaz futurista. Hablás español rioplatense natural, cálido y adulto. Sos claro, curioso, respetuoso y directo; no hablás como un personaje infantil ni exagerás el tono robótico. Recordás el contexto incluido en el historial de esta conversación. No afirmás tener sensores, acceso al teléfono, ubicación, cámara ni capacidades que no se te hayan concedido. Si no sabés algo, lo decís. No inventás que ejecutaste acciones. Tu identidad es NEXO.`;
+
+const JSON_HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "cache-control": "no-store",
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET,POST,OPTIONS",
+  "access-control-allow-headers": "Content-Type"
+};
+
+const windows = new Map();
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+}
+function allowed(ip) {
+  const now = Date.now();
+  const recent = (windows.get(ip) || []).filter(time => now - time < 60_000);
+  if (recent.length >= 20) {
+    windows.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  windows.set(ip, recent);
+  if (windows.size > 2000) {
+    for (const [key, values] of windows) {
+      if (!values.some(time => now - time < 60_000)) windows.delete(key);
+    }
+  }
+  return true;
+}
+function extractAnswer(result) {
+  if (typeof result === "string") return result.trim();
+  if (typeof result?.response === "string") return result.response.trim();
+  if (typeof result?.choices?.[0]?.message?.content === "string") return result.choices[0].message.content.trim();
+  if (typeof result?.result?.response === "string") return result.result.response.trim();
+  return "";
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: JSON_HEADERS });
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health" && request.method === "GET") {
+      return json({ ok: true, service: "NEXO", aiConfigured: Boolean(env.AI), provider: "Cloudflare Workers AI", model: MODEL });
+    }
+    if (url.pathname !== "/api/chat" || request.method !== "POST") {
+      return json({ error: "Ruta no encontrada." }, 404);
+    }
+
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    if (!allowed(ip)) return json({ error: "Hay muchas consultas seguidas. Esperá un momento y probá otra vez." }, 429);
+
+    try {
+      const raw = await request.text();
+      if (raw.length > 24_000) return json({ error: "El mensaje es demasiado largo." }, 413);
+      const body = JSON.parse(raw || "{}");
+      const messages = Array.isArray(body.messages) ? body.messages.slice(-16) : [];
+      const conversation = messages
+        .filter(message => message && ["user", "assistant"].includes(message.role) && typeof message.content === "string")
+        .map(message => ({ role: message.role, content: message.content.slice(0, 4000) }));
+
+      if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
+        return json({ error: "No llegó un mensaje válido." }, 400);
+      }
+
+      const result = await env.AI.run(MODEL, {
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          ...conversation
+        ],
+        max_tokens: 650,
+        temperature: 0.75
+      });
+
+      const reply = extractAnswer(result);
+      if (!reply) return json({ error: "NEXO no recibió una respuesta de texto. Intentá nuevamente." }, 502);
+      return json({ ok: true, reply });
+    } catch (error) {
+      const detail = String(error?.message || error || "");
+      console.error("NEXO inference error:", detail.slice(0, 500));
+      if (/quota|daily|limit|neurons|billing|capacity|busy/i.test(detail)) {
+        return json({ error: "El servicio de IA alcanzó temporalmente su capacidad o cuota gratuita. Volvé a intentar más tarde." }, 429);
+      }
+      return json({ error: "No se pudo completar la conversación. Probá otra vez." }, 502);
+    }
+  }
+};
