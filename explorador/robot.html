@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050b18">
+<title>NEXO · Exploradores</title>
+<style>
+:root{color-scheme:dark;--cyan:#54edff;--blue:#1688ff;--ink:#d8f7ff;--muted:#7fa8bf;--panel:#071626}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030711;color:var(--ink);font-family:Inter,system-ui,Arial,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:radial-gradient(ellipse at 50% 10%,#103c62 0,#07172b 38%,#030711 78%)}
+#shell{height:100dvh;max-width:900px;margin:auto;display:flex;flex-direction:column;padding:12px;gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #36d9ff55;padding:5px 2px 12px}
+.brand{display:flex;align-items:center;gap:10px}.mark{width:39px;height:39px;border:1px solid var(--cyan);border-radius:12px;display:grid;place-items:center;color:var(--cyan);font-size:21px;box-shadow:0 0 18px #12bfff66,inset 0 0 15px #12bfff22}
+.brand strong{display:block;letter-spacing:3px;font-size:17px}.brand small{display:block;color:var(--muted);letter-spacing:2px;font-size:9px;margin-top:3px}
+.state{font:700 10px ui-monospace,monospace;letter-spacing:1px;color:#80ffc5}.state:before{content:"";display:inline-block;width:7px;height:7px;background:#57ffc0;border-radius:50%;margin-right:7px;box-shadow:0 0 9px #57ffc0}
+.hero{position:relative;flex:0 0 34%;min-height:190px;max-height:330px;overflow:hidden;border:1px solid #28cfff55;border-radius:20px;background:radial-gradient(ellipse at 50% 65%,#0e5c82 0,#09243d 44%,#061222 78%);box-shadow:inset 0 0 45px #0ca9e522,0 12px 35px #0008;display:grid;place-items:center}
+.hero:before,.hero:after{content:"";position:absolute;inset:12px;border:1px solid #44dfff1c;border-radius:14px;pointer-events:none}
+.hero:after{inset:0;background:linear-gradient(transparent 49%,#41dcff13 50%,transparent 51%);background-size:100% 8px;opacity:.55}
+.orbit{position:absolute;width:min(62vw,245px);aspect-ratio:1;border:1px solid #4ae8ff55;border-radius:50%;box-shadow:0 0 35px #08aaff25;animation:spin 18s linear infinite}
+.orbit:before,.orbit:after{content:"";position:absolute;border:1px solid #48eaff55;border-radius:50%;inset:16px;transform:rotateX(68deg)}
+.orbit:after{inset:0;transform:rotateY(68deg)}
+.core{position:relative;width:clamp(115px,34vw,190px);aspect-ratio:1;border-radius:36% 36% 42% 42%;background:linear-gradient(145deg,#f0fcff 0,#9bc9dd 15%,#183b57 34%,#061827 72%);border:2px solid #8feaff;box-shadow:inset -12px -15px 22px #020c18,inset 7px 8px 17px #fff9,0 0 28px #18cfff99;z-index:2}
+.core:before{content:"";position:absolute;left:13%;right:13%;top:27%;height:35%;border-radius:40px;background:linear-gradient(160deg,#06101f,#102f4b);border:1px solid #63eaff;box-shadow:inset 0 0 18px #00bfff55}
+.eye{position:absolute;z-index:3;top:39%;width:13%;height:13%;border-radius:50%;background:#75f7ff;box-shadow:0 0 9px #5cf4ff,0 0 23px #00cfff;animation:pulse 2.6s ease-in-out infinite}
+.eye.left{left:31%}.eye.right{right:31%}
+.core:after{content:"";position:absolute;bottom:-12%;left:28%;width:44%;height:20%;border-radius:0 0 18px 18px;background:linear-gradient(90deg,#183d5a,#9ac8d9,#163650);border:1px solid #68e5ff}
+.hud{position:absolute;z-index:4;color:#69eaff;font:10px ui-monospace,monospace;letter-spacing:2px;text-shadow:0 0 10px #0cf}.hud.left{left:18px;top:22px}.hud.right{right:18px;bottom:22px;text-align:right}
+.hero-label{position:absolute;z-index:5;bottom:13px;left:0;right:0;text-align:center;font:700 9px ui-monospace,monospace;letter-spacing:3px;color:#a1f5ff}
+.statusline{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font:10px ui-monospace,monospace;letter-spacing:1px;padding:0 4px}
+.chat{flex:1;min-height:0;border:1px solid #1a85aa66;border-radius:17px;background:linear-gradient(145deg,#081a2bdf,#040d1b);display:flex;flex-direction:column;overflow:hidden;box-shadow:inset 0 0 30px #00aaff0b}
+.chat-head{padding:11px 13px;border-bottom:1px solid #1e719055;display:flex;justify-content:space-between;align-items:center}.chat-head strong{font-size:12px;letter-spacing:2px}.chat-head span{font:9px ui-monospace,monospace;color:#69dfff}
+#messages{flex:1;overflow:auto;padding:13px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.msg{max-width:88%;padding:10px 12px;border-radius:13px;font-size:14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.bot{align-self:flex-start;background:#0b2b43;border:1px solid #27bfe855;color:#d8f8ff;border-bottom-left-radius:3px}
+.msg.user{align-self:flex-end;background:#103f66;border:1px solid #48bfff88;color:#fff;border-bottom-right-radius:3px}
+.msg small{display:block;font:9px ui-monospace,monospace;color:#65cce5;margin-bottom:4px;letter-spacing:1px}
+.composer{display:flex;gap:7px;padding:10px;border-top:1px solid #1e719055;background:#061322}
+#entry{flex:1;min-width:0;border:1px solid #267da0;border-radius:12px;background:#020b16;color:#e6fbff;padding:12px;font:14px system-ui;outline:none}
+#entry:focus{border-color:var(--cyan);box-shadow:0 0 12px #00bfff33}
+.control{border:1px solid #2b9ec5;border-radius:12px;background:linear-gradient(145deg,#123c5c,#071b30);color:#8ff4ff;min-width:46px;font-size:17px;font-weight:800}
+#send{padding:0 16px;background:linear-gradient(145deg,#147db0,#075079);font-size:12px;letter-spacing:1px}
+#mic[aria-pressed=true]{background:#7c1f37;border-color:#ff7c9b;color:#fff}
+.foot{display:flex;justify-content:space-between;align-items:center;color:#648ba3;font:9px ui-monospace,monospace;letter-spacing:.7px;padding:0 4px}
+button{cursor:pointer}button:active{transform:scale(.97)}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{opacity:.55;box-shadow:0 0 4px #5cf4ff,0 0 12px #00cfff}}
+@media(max-height:650px){.hero{flex-basis:26%;min-height:145px}.core{width:115px}#shell{gap:7px;padding:8px}.msg{font-size:13px;padding:8px 10px}}
+</style>
+</head>
+<body>
+<div id="shell">
+<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>EXPLORADORES · UNIDAD DE DIÁLOGO</small></div></div><div class="state">SISTEMA ACTIVO</div></header>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><div class="core"><i class="eye left"></i><i class="eye right"></i></div><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO v0.1</div></section>
+<div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
+<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">MOTOR LOCAL · DEMO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Esta es una primera prueba de interfaz y voz. Puedo responder saludos, presentarme y conversar con comandos básicos. El motor de inteligencia artificial completo todavía no está conectado.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
+<div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
+</div>
+<script>
+const messages=document.getElementById('messages'),entry=document.getElementById('entry'),voiceState=document.getElementById('voiceState');
+function addMessage(text,who){const el=document.createElement('div');el.className='msg '+who;const label=document.createElement('small');label.textContent=who==='bot'?'NEXO':'OPERADOR';el.appendChild(label);el.appendChild(document.createTextNode(text));messages.appendChild(el);messages.scrollTop=messages.scrollHeight}
+function respond(text){const q=text.toLowerCase().trim();let answer;
+if(/^(hola|buenas|buen día|buenas tardes|buenas noches)/.test(q))answer='Saludos, operador. NEXO está activo. ¿Qué tema querés explorar?';
+else if(q.includes('cómo te llam')||q.includes('quién sos')||q.includes('quien sos'))answer='Soy NEXO, una unidad conversacional experimental integrada a Exploradores.';
+else if(q.includes('qué podés hacer')||q.includes('que podes hacer')||q.includes('ayuda'))answer='En esta versión de laboratorio puedo mantener intercambios básicos, responder por voz y probar el canal de micrófono. La conexión con el motor de IA avanzado está pendiente.';
+else if(q.includes('hora'))answer='No tengo acceso al reloj del sistema en esta versión de prueba. Puedo seguir conversando mientras conectamos el núcleo inteligente.';
+else if(q.includes('gracias'))answer='Recibido, operador. Estoy para ayudarte.';
+else if(q.includes('chau')||q.includes('adiós')||q.includes('adios'))answer='Canal en espera. Hasta el próximo contacto.';
+else answer='Recibido: «'+text+'». El canal de conversación está funcionando, pero todavía falta conectar el motor de inteligencia artificial para comprender y responder libremente. No voy a simular que ya está conectado.';
+addMessage(answer,'bot');if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(answer)}
+document.getElementById('form').addEventListener('submit',e=>{e.preventDefault();const text=entry.value.trim();if(!text)return;addMessage(text,'user');entry.value='';respond(text)});
+document.getElementById('mic').addEventListener('click',()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){voiceState.textContent='MIC NO DISPONIBLE';addMessage('El reconocimiento de voz no está disponible en este WebView. Podés escribir y escuchar las respuestas.','bot');return}const rec=new SR();rec.lang='es-AR';rec.interimResults=false;rec.maxAlternatives=1;voiceState.textContent='ESCUCHANDO';document.getElementById('mic').setAttribute('aria-pressed','true');rec.onresult=e=>{entry.value=e.results[0][0].transcript;voiceState.textContent='VOZ RECIBIDA';document.getElementById('form').requestSubmit()};rec.onerror=()=>{voiceState.textContent='ERROR DE MICRÓFONO'};rec.onend=()=>{document.getElementById('mic').setAttribute('aria-pressed','false');if(voiceState.textContent==='ESCUCHANDO')voiceState.textContent='LISTO'};try{rec.start()}catch(e){voiceState.textContent='NO DISPONIBLE'}});
+document.getElementById('back').addEventListener('click',()=>{if(window.AndroidSpeech&&window.AndroidSpeech.stop)window.AndroidSpeech.stop();window.close()});
+</script>
+</body></html>
