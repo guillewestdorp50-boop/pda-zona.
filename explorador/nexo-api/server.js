@@ -1,8 +1,8 @@
 import http from "node:http";
 
 const PORT = Number(process.env.PORT || 10000);
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
-const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-5.4-mini";
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const MAX_BODY = 24_000;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
@@ -30,32 +30,37 @@ function allowed(ip) {
 }
 const server=http.createServer(async(req,res)=>{
   if(req.method==="OPTIONS"){send(res,204,{});return;}
-  if(req.url==="/health"&&req.method==="GET"){send(res,200,{ok:true,service:"NEXO",aiConfigured:Boolean(OPENAI_API_KEY)});return;}
+  if(req.url==="/health"&&req.method==="GET"){send(res,200,{ok:true,service:"NEXO",aiConfigured:Boolean(GEMINI_API_KEY),provider:"Google Gemini",model:GEMINI_MODEL});return;}
   if(req.url!=="/api/chat"||req.method!=="POST"){send(res,404,{error:"Ruta no encontrada."});return;}
   const ip=(req.headers["x-forwarded-for"]||"unknown").toString().split(",")[0].trim();
   if(!allowed(ip)){send(res,429,{error:"Hay muchas consultas seguidas. Esperá un momento y probá otra vez."});return;}
-  if(!OPENAI_API_KEY){send(res,503,{error:"El núcleo de IA todavía no tiene configurada su clave segura. La interfaz está lista, pero falta activar el servicio."});return;}
+  if(!GEMINI_API_KEY){send(res,503,{error:"Falta activar la clave gratuita de Google Gemini en el servidor."});return;}
   let raw="";
   req.on("data",chunk=>{raw+=chunk;if(raw.length>MAX_BODY){send(res,413,{error:"El mensaje es demasiado largo."});req.destroy();}});
   req.on("end",async()=>{
     try{
       const body=JSON.parse(raw||"{}");
       const messages=Array.isArray(body.messages)?body.messages.slice(-16):[];
-      const input=messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string")
-        .map(m=>({role:m.role,content:m.content.slice(0,5000)}));
-      if(!input.length||input[input.length-1].role!=="user"){send(res,400,{error:"No llegó un mensaje válido."});return;}
-      const upstream=await fetch("https://api.openai.com/v1/responses",{
+      const contents=messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string")
+        .map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content.slice(0,5000)}]}));
+      if(!contents.length||contents[contents.length-1].role!=="user"){send(res,400,{error:"No llegó un mensaje válido."});return;}
+      const upstream=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,{
         method:"POST",
-        headers:{"Authorization":`Bearer ${OPENAI_API_KEY}`,"Content-Type":"application/json"},
-        body:JSON.stringify({model:OPENAI_MODEL,instructions:SYSTEM_PROMPT,input,store:false,max_output_tokens:700})
+        headers:{"x-goog-api-key":GEMINI_API_KEY,"Content-Type":"application/json"},
+        body:JSON.stringify({
+          systemInstruction:{parts:[{text:SYSTEM_PROMPT}]},
+          contents,
+          generationConfig:{temperature:0.8,maxOutputTokens:700}
+        })
       });
       const data=await upstream.json().catch(()=>({}));
       if(!upstream.ok){
-        const detail=data?.error?.message||"El proveedor de IA rechazó la consulta.";
-        send(res,502,{error:detail});return;
+        const detail=data?.error?.message||"Google Gemini no pudo procesar la consulta.";
+        const status=upstream.status===429?429:502;
+        send(res,status,{error:detail});return;
       }
-      const answer=(data.output||[]).flatMap(item=>item.content||[])
-        .filter(item=>item.type==="output_text").map(item=>item.text).join("\n").trim();
+      const answer=(data.candidates||[]).flatMap(candidate=>candidate.content?.parts||[])
+        .filter(part=>typeof part.text==="string").map(part=>part.text).join("\n").trim();
       if(!answer){send(res,502,{error:"NEXO no recibió una respuesta de texto. Intentá nuevamente."});return;}
       send(res,200,{ok:true,reply:answer});
     }catch(error){
