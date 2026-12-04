@@ -5,11 +5,11 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.pdazona.explorador'
+        applicationId 'com.pdazona.explorador.robot'
         minSdk 24
         targetSdk 35
-        versionCode 54
-        versionName '1.0.53'
+        versionCode 1
+        versionName '0.1.0'
     }
 
     signingConfigs {
@@ -35,6 +35,7 @@ android {
 
 tasks.register('copyExplorerAssets', Copy) {
     from("$rootDir/../index.html") { rename { "index.html" } }
+    from("$rootDir/../robot.html") { rename { "robot.html" } }
     from("$rootDir/../three.min.js")
     into("$projectDir/src/main/assets")
 }
