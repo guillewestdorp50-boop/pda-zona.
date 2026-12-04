@@ -49,26 +49,79 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="shell">
-<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>EXPLORADORES · UNIDAD DE DIÁLOGO</small></div></div><div class="state">SISTEMA ACTIVO</div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><div class="core"><i class="eye left"></i><i class="eye right"></i></div><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO v0.1</div></section>
+<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div class="state">SISTEMA ACTIVO</div></header>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><div class="core"><i class="eye left"></i><i class="eye right"></i></div><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
-<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">MOTOR LOCAL · DEMO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Esta es una primera prueba de interfaz y voz. Puedo responder saludos, presentarme y conversar con comandos básicos. El motor de inteligencia artificial completo todavía no está conectado.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
+<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
 </div>
 <script>
-const messages=document.getElementById('messages'),entry=document.getElementById('entry'),voiceState=document.getElementById('voiceState');
-function addMessage(text,who){const el=document.createElement('div');el.className='msg '+who;const label=document.createElement('small');label.textContent=who==='bot'?'NEXO':'OPERADOR';el.appendChild(label);el.appendChild(document.createTextNode(text));messages.appendChild(el);messages.scrollTop=messages.scrollHeight}
-function respond(text){const q=text.toLowerCase().trim();let answer;
-if(/^(hola|buenas|buen día|buenas tardes|buenas noches)/.test(q))answer='Saludos, operador. NEXO está activo. ¿Qué tema querés explorar?';
-else if(q.includes('cómo te llam')||q.includes('quién sos')||q.includes('quien sos'))answer='Soy NEXO, una unidad conversacional experimental integrada a Exploradores.';
-else if(q.includes('qué podés hacer')||q.includes('que podes hacer')||q.includes('ayuda'))answer='En esta versión de laboratorio puedo mantener intercambios básicos, responder por voz y probar el canal de micrófono. La conexión con el motor de IA avanzado está pendiente.';
-else if(q.includes('hora'))answer='No tengo acceso al reloj del sistema en esta versión de prueba. Puedo seguir conversando mientras conectamos el núcleo inteligente.';
-else if(q.includes('gracias'))answer='Recibido, operador. Estoy para ayudarte.';
-else if(q.includes('chau')||q.includes('adiós')||q.includes('adios'))answer='Canal en espera. Hasta el próximo contacto.';
-else answer='Recibido: «'+text+'». El canal de conversación está funcionando, pero todavía falta conectar el motor de inteligencia artificial para comprender y responder libremente. No voy a simular que ya está conectado.';
-addMessage(answer,'bot');if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(answer)}
-document.getElementById('form').addEventListener('submit',e=>{e.preventDefault();const text=entry.value.trim();if(!text)return;addMessage(text,'user');entry.value='';respond(text)});
-document.getElementById('mic').addEventListener('click',()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){voiceState.textContent='MIC NO DISPONIBLE';addMessage('El reconocimiento de voz no está disponible en este WebView. Podés escribir y escuchar las respuestas.','bot');return}const rec=new SR();rec.lang='es-AR';rec.interimResults=false;rec.maxAlternatives=1;voiceState.textContent='ESCUCHANDO';document.getElementById('mic').setAttribute('aria-pressed','true');rec.onresult=e=>{entry.value=e.results[0][0].transcript;voiceState.textContent='VOZ RECIBIDA';document.getElementById('form').requestSubmit()};rec.onerror=()=>{voiceState.textContent='ERROR DE MICRÓFONO'};rec.onend=()=>{document.getElementById('mic').setAttribute('aria-pressed','false');if(voiceState.textContent==='ESCUCHANDO')voiceState.textContent='LISTO'};try{rec.start()}catch(e){voiceState.textContent='NO DISPONIBLE'}});
-document.getElementById('back').addEventListener('click',()=>{if(window.AndroidSpeech&&window.AndroidSpeech.stop)window.AndroidSpeech.stop();if(window.AndroidApp&&window.AndroidApp.exit)window.AndroidApp.exit();else window.history.back()});
+const API_BASE='https://nexo-core.onrender.com';
+const messagesEl=document.getElementById('messages');
+const entry=document.getElementById('entry');
+const voiceState=document.getElementById('voiceState');
+const connection=document.getElementById('connection');
+const history=[];
+let busy=false;
+function addMessage(text,who){
+ const el=document.createElement('div');el.className='msg '+who;
+ const label=document.createElement('small');label.textContent=who==='bot'?'NEXO':'OPERADOR';
+ el.appendChild(label);el.appendChild(document.createTextNode(text));
+ messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;
+}
+async function checkCore(){
+ try{
+  const r=await fetch(API_BASE+'/health',{cache:'no-store'});
+  const d=await r.json();
+  if(d.ok&&d.aiConfigured){connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='LISTO';}
+  else{connection.textContent='NÚCLEO IA · FALTA CONFIGURAR';}
+ }catch(e){connection.textContent='NÚCLEO IA · SIN CONEXIÓN';}
+}
+async function sendToNexo(text){
+ if(busy)return;
+ busy=true;document.getElementById('send').disabled=true;
+ connection.textContent='NEXO · PROCESANDO';
+ const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está pensando…';messagesEl.appendChild(pending);messagesEl.scrollTop=messagesEl.scrollHeight;
+ history.push({role:'user',content:text});
+ try{
+  const response=await fetch(API_BASE+'/api/chat',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({messages:history})
+  });
+  const data=await response.json().catch(()=>({}));
+  pending.remove();
+  if(!response.ok||!data.reply)throw new Error(data.error||'No se pudo conectar con el núcleo de NEXO.');
+  history.push({role:'assistant',content:data.reply});
+  addMessage(data.reply,'bot');
+  connection.textContent='NÚCLEO IA · EN LÍNEA';
+  if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(data.reply);
+ }catch(error){
+  pending.remove();
+  const message=error.message||'No se pudo conectar con NEXO.';
+  addMessage(message,'bot');
+  connection.textContent='NÚCLEO IA · REVISAR CONEXIÓN';
+ }finally{
+  busy=false;document.getElementById('send').disabled=false;entry.focus();
+ }
+}
+document.getElementById('form').addEventListener('submit',e=>{
+ e.preventDefault();const text=entry.value.trim();if(!text||busy)return;
+ addMessage(text,'user');entry.value='';sendToNexo(text);
+});
+document.getElementById('mic').addEventListener('click',()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){voiceState.textContent='MIC NO DISPONIBLE';addMessage('El reconocimiento de voz de este dispositivo no está habilitado en esta versión. Podés escribir mientras activamos el canal nativo de micrófono.','bot');return;}
+ const rec=new SR();rec.lang='es-AR';rec.interimResults=false;rec.maxAlternatives=1;
+ voiceState.textContent='ESCUCHANDO';document.getElementById('mic').setAttribute('aria-pressed','true');
+ rec.onresult=e=>{entry.value=e.results[0][0].transcript;voiceState.textContent='VOZ RECIBIDA';document.getElementById('form').requestSubmit();};
+ rec.onerror=()=>{voiceState.textContent='ERROR DE MICRÓFONO';};
+ rec.onend=()=>{document.getElementById('mic').setAttribute('aria-pressed','false');if(voiceState.textContent==='ESCUCHANDO')voiceState.textContent='LISTO';};
+ try{rec.start();}catch(e){voiceState.textContent='NO DISPONIBLE';}
+});
+document.getElementById('back').addEventListener('click',()=>{
+ if(window.AndroidSpeech&&window.AndroidSpeech.stop)window.AndroidSpeech.stop();
+ if(window.AndroidApp&&window.AndroidApp.exit)window.AndroidApp.exit();else window.history.back();
+});
+checkCore();
 </script>
 </body></html>
