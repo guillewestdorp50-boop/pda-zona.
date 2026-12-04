@@ -196,14 +196,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override protected void onDestroy() {
-        stopVoiceRecognition();
-        if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
-        if (tts != null) { tts.stop(); tts.shutdown(); }
-        if (downloadReceiver != null) { try { unregisterReceiver(downloadReceiver); } catch (Exception ignored) {} }
-        super.onDestroy();
-    }
-
     private void notifyPage(String message) {
         if (webView == null) return;
         String safe = message.replace("\\", "\\\\").replace("'", "\\'");
@@ -392,6 +384,8 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        stopVoiceRecognition();
+        if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
         if (downloadReceiver != null) {
             try { unregisterReceiver(downloadReceiver); } catch (Exception ignored) {}
         }
