@@ -14,6 +14,7 @@ header{display:flex;align-items:center;justify-content:space-between;border-bott
 .brand{display:flex;align-items:center;gap:10px}.mark{width:39px;height:39px;border:1px solid var(--cyan);border-radius:12px;display:grid;place-items:center;color:var(--cyan);font-size:21px;box-shadow:0 0 18px #12bfff66,inset 0 0 15px #12bfff22}
 .brand strong{display:block;letter-spacing:3px;font-size:17px}.brand small{display:block;color:var(--muted);letter-spacing:2px;font-size:9px;margin-top:3px}
 .state{font:700 10px ui-monospace,monospace;letter-spacing:1px;color:#80ffc5}.state:before{content:"";display:inline-block;width:7px;height:7px;background:#57ffc0;border-radius:50%;margin-right:7px;box-shadow:0 0 9px #57ffc0}
+#updateBtn{border:1px solid #39dfff88;border-radius:9px;background:#0b3550;color:#8ef5ff;padding:7px 9px;font:700 9px ui-monospace,monospace;letter-spacing:.5px}#updateBtn:disabled{opacity:.6}
 .hero{position:relative;flex:0 0 34%;min-height:190px;max-height:330px;overflow:hidden;border:1px solid #28cfff55;border-radius:20px;background:radial-gradient(ellipse at 50% 65%,#0e5c82 0,#09243d 44%,#061222 78%);box-shadow:inset 0 0 45px #0ca9e522,0 12px 35px #0008;display:grid;place-items:center}
 .hero:before,.hero:after{content:"";position:absolute;inset:12px;border:1px solid #44dfff1c;border-radius:14px;pointer-events:none}
 .hero:after{inset:0;background:linear-gradient(transparent 49%,#41dcff13 50%,transparent 51%);background-size:100% 8px;opacity:.55}
@@ -49,7 +50,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="shell">
-<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div class="state">SISTEMA ACTIVO</div></header>
+<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><div class="core"><i class="eye left"></i><i class="eye right"></i></div><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
@@ -134,5 +135,36 @@ document.getElementById('back').addEventListener('click',()=>{
  if(window.AndroidApp&&window.AndroidApp.exit)window.AndroidApp.exit();else window.history.back();
 });
 checkCore();
+
+// Actualizador integrado de NEXO: conserva el mismo paquete y firma de instalación.
+async function checkNexoUpdate(manual=false){
+ const btn=document.getElementById('updateBtn');
+ if(!window.AndroidUpdater||!window.AndroidUpdater.fetchReleases){if(manual)addMessage('El actualizador está disponible dentro de la aplicación Android.','bot');return;}
+ if(!navigator.onLine){if(manual)addMessage('Conectate a internet para buscar una actualización.','bot');return;}
+ if(manual){btn.disabled=true;btn.textContent='BUSCANDO…';}
+ try{
+  const releases=await new Promise((resolve,reject)=>{
+   const callback='__nexoReleaseResult';let finished=false;
+   const timer=setTimeout(()=>{if(finished)return;finished=true;delete window[callback];reject(new Error('La consulta tardó demasiado.'));},20000);
+   window[callback]=payload=>{if(finished)return;finished=true;clearTimeout(timer);delete window[callback];if(payload&&payload.ok&&Array.isArray(payload.releases))resolve(payload.releases);else reject(new Error(payload&&payload.error?payload.error:'GitHub no devolvió versiones.'));};
+   window.AndroidUpdater.fetchReleases(callback);
+  });
+  const candidates=releases.map(release=>{
+   const match=(release.tag_name||'').match(/^exploradores-v(\d+)\.(\d+)\.(\d+)$/);
+   return match?{release,version:match.slice(1).map(Number),match}:null;
+  }).filter(Boolean).sort((a,b)=>{for(let i=0;i<3;i++){if(a.version[i]!==b.version[i])return b.version[i]-a.version[i];}return 0;});
+  if(!candidates.length)throw new Error('No se encontraron versiones oficiales de NEXO.');
+  const latest=candidates[0],installed=(window.AndroidUpdater.getVersionName()||'0.0.0').split('.').map(Number);
+  let newer=false;for(let i=0;i<3;i++){if((latest.version[i]||0)>(installed[i]||0)){newer=true;break;}if((latest.version[i]||0)<(installed[i]||0))break;}
+  if(!newer){btn.disabled=false;btn.textContent='✓ AL DÍA';return;}
+  const asset=(latest.release.assets||[]).find(a=>/^Exploradores-NEXO-.*\.apk$/i.test(a.name||''));
+  if(!asset||!asset.browser_download_url)throw new Error('No se encontró el instalador NEXO.');
+  btn.disabled=false;btn.textContent='⬆ NEXO '+latest.version.join('.');
+  btn.onclick=()=>{if(confirm('Hay una nueva versión de NEXO ('+latest.version.join('.')+'). ¿Querés instalarla ahora?')){btn.disabled=true;btn.textContent='DESCARGANDO…';window.AndroidUpdater.installUpdate(asset.browser_download_url);}};
+ }catch(error){btn.disabled=false;btn.textContent='↻ REINTENTAR';if(manual)addMessage(error.message||'No se pudo buscar la actualización.','bot');}
+}
+document.getElementById('updateBtn').addEventListener('click',()=>checkNexoUpdate(true));
+setTimeout(()=>checkNexoUpdate(false),5000);
+
 </script>
 </body></html>
