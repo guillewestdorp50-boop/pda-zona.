@@ -76,7 +76,7 @@ jobs:
       - name: Publicar APK de prueba
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag || format('exploradores-robot-v{0}', steps.version.outputs.name) }}
-          name: "Exploradores NEXO ${{ inputs.release_tag || format('exploradores-robot-v{0}', steps.version.outputs.name) }}"
+          tag_name: ${{ inputs.release_tag || format('exploradores-v{0}', steps.version.outputs.name) }}
+          name: "NEXO ${{ inputs.release_tag || format('exploradores-v{0}', steps.version.outputs.name) }}"
           generate_release_notes: true
-          files: ${{ runner.temp }}/release/Exploradores-NEXO-${{ inputs.release_tag || format('exploradores-robot-v{0}', steps.version.outputs.name) }}.apk
+          files: ${{ runner.temp }}/release/Exploradores-NEXO-${{ steps.version.outputs.name }}.apk
