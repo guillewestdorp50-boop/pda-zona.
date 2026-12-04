@@ -1,4 +1,4 @@
-name: Exploradores NEXO APK prueba
+name: NEXO APK actualización
 
 on:
   push:
@@ -12,7 +12,7 @@ on:
       release_tag:
         description: "Etiqueta de versión NEXO"
         required: true
-        default: "exploradores-robot-v0.1.0"
+        default: "exploradores-v1.0.54"
 
 permissions:
   contents: write
@@ -72,7 +72,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p "$RUNNER_TEMP/release"
-          cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-${{ inputs.release_tag || format('exploradores-robot-v{0}', steps.version.outputs.name) }}.apk"
+          cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-${{ steps.version.outputs.name }}.apk"
       - name: Publicar APK de prueba
         uses: softprops/action-gh-release@v2
         with:
