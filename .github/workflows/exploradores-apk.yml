@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Etiqueta de versión (por ejemplo exploradores-v1.0.2)"
+        description: "Etiqueta de versión NEXO"
         required: true
-        default: "exploradores-v1.0.2"
+        default: "exploradores-robot-v0.1.0"
 
 permissions:
   contents: write
