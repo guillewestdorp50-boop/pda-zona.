@@ -1,9 +1,9 @@
-name: Exploradores APK producción
+name: Exploradores NEXO APK prueba
 
 on:
   push:
     branches:
-      - explorador-apk-production
+      - exploradores-robot-lab
     paths:
       - "explorador/**"
       - ".github/workflows/exploradores-apk.yml"
@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   # Cada commit tiene su propio grupo: evita que una ejecución huérfana bloquee la publicación.
-  group: exploradores-apk-${{ github.ref }}-${{ github.sha }}
+  group: exploradores-robot-apk-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -62,7 +62,7 @@ jobs:
           echo "EXPLORER_KEYSTORE_PASSWORD=$KSP" >> "$GITHUB_ENV"
           echo "EXPLORER_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
           echo "EXPLORER_KEY_PASSWORD=$KP" >> "$GITHUB_ENV"
-      - name: Compilar APK de producción
+      - name: Compilar APK de prueba
         working-directory: explorador/android
         run: gradle --no-daemon :app:assembleRelease
       - name: Verificar APK firmado
@@ -72,11 +72,11 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p "$RUNNER_TEMP/release"
-          cp "$APK" "$RUNNER_TEMP/release/Exploradores-${{ inputs.release_tag || format('exploradores-v{0}', steps.version.outputs.name) }}.apk"
-      - name: Publicar APK de producción
+          cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-${{ inputs.release_tag || format('exploradores-robot-v{0}', steps.version.outputs.name) }}.apk"
+      - name: Publicar APK de prueba
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag || format('exploradores-v{0}', steps.version.outputs.name) }}
-          name: "Exploradores ${{ inputs.release_tag || format('exploradores-v{0}', steps.version.outputs.name) }}"
+          tag_name: ${{ inputs.release_tag || format('exploradores-robot-v{0}', steps.version.outputs.name) }}
+          name: "Exploradores NEXO ${{ inputs.release_tag || format('exploradores-robot-v{0}', steps.version.outputs.name) }}"
           generate_release_notes: true
-          files: ${{ runner.temp }}/release/Exploradores-${{ inputs.release_tag || format('exploradores-v{0}', steps.version.outputs.name) }}.apk
+          files: ${{ runner.temp }}/release/Exploradores-NEXO-${{ inputs.release_tag || format('exploradores-robot-v{0}', steps.version.outputs.name) }}.apk
