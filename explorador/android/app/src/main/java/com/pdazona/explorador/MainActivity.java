@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient());
-        webView.loadUrl("file:///android_asset/index.html");
+        webView.loadUrl("file:///android_asset/robot.html");
     }
 
     private void notifyPage(String message) {
