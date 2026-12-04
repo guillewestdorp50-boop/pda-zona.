@@ -1,6 +1,11 @@
 package com.pdazona.explorador;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.RecognitionListener;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -38,6 +43,7 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private SpeechRecognizer speechRecognizer;
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private String pendingSpeech = null;
@@ -137,6 +143,67 @@ public class MainActivity extends Activity {
         webView.loadUrl("file:///android_asset/robot.html");
     }
 
+
+    private void callVoiceCallback(String functionName, String value) {
+        if (webView == null) return;
+        String payload = JSONObject.quote(value == null ? "" : value);
+        runOnUiThread(() -> webView.evaluateJavascript("if(window." + functionName + ")window." + functionName + "(" + payload + ")", null));
+    }
+
+    private void startVoiceRecognition() {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 410);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            callVoiceCallback("onNativeSpeechError", "El reconocimiento de voz no está disponible en este dispositivo.");
+            return;
+        }
+        if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        speechRecognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) { callVoiceCallback("onNativeSpeechStatus", "ESCUCHANDO"); }
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float rmsdB) {}
+            @Override public void onBufferReceived(byte[] buffer) {}
+            @Override public void onEndOfSpeech() { callVoiceCallback("onNativeSpeechStatus", "PROCESANDO VOZ"); }
+            @Override public void onError(int error) { callVoiceCallback("onNativeSpeechError", "No pude reconocer la voz. Probá otra vez."); }
+            @Override public void onResults(Bundle results) {
+                ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (matches != null && !matches.isEmpty()) callVoiceCallback("onNativeSpeechResult", matches.get(0));
+                else callVoiceCallback("onNativeSpeechError", "No llegó ninguna frase reconocible.");
+            }
+            @Override public void onPartialResults(Bundle partialResults) {}
+            @Override public void onEvent(int eventType, Bundle params) {}
+        });
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-AR");
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+        speechRecognizer.startListening(intent);
+    }
+
+    private void stopVoiceRecognition() {
+        if (speechRecognizer != null) { try { speechRecognizer.cancel(); } catch (Exception ignored) {} }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 410) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startVoiceRecognition();
+            else callVoiceCallback("onNativeSpeechError", "Necesito permiso de micrófono para escucharte.");
+        }
+    }
+
+    @Override protected void onDestroy() {
+        stopVoiceRecognition();
+        if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
+        if (tts != null) { tts.stop(); tts.shutdown(); }
+        if (downloadReceiver != null) { try { unregisterReceiver(downloadReceiver); } catch (Exception ignored) {} }
+        super.onDestroy();
+    }
+
     private void notifyPage(String message) {
         if (webView == null) return;
         String safe = message.replace("\\", "\\\\").replace("'", "\\'");
@@ -234,6 +301,12 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void stop() {
             runOnUiThread(() -> { if (tts != null) tts.stop(); });
+        }
+        @JavascriptInterface public void listen() {
+            runOnUiThread(() -> startVoiceRecognition());
+        }
+        @JavascriptInterface public void stopListening() {
+            runOnUiThread(() -> stopVoiceRecognition());
         }
 
     }
