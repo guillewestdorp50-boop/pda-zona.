@@ -130,6 +130,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(false);
         webView.addJavascriptInterface(new SpeechBridge(), "AndroidSpeech");
+        webView.addJavascriptInterface(new AppBridge(), "AndroidApp");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient());
@@ -219,7 +220,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return "1.0.0"; }
     }
 
-    private final class SpeechBridge {
+    private final class AppBridge {\n        @JavascriptInterface public void exit() { runOnUiThread(() -> finish()); }\n    }\n\n    private final class SpeechBridge {
         @JavascriptInterface public void speak(String phrase) {
             runOnUiThread(() -> {
                 if (tts == null || phrase == null || phrase.trim().isEmpty()) return;
