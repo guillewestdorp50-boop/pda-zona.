@@ -108,15 +108,26 @@ document.getElementById('form').addEventListener('submit',e=>{
  e.preventDefault();const text=entry.value.trim();if(!text||busy)return;
  addMessage(text,'user');entry.value='';sendToNexo(text);
 });
+window.onNativeSpeechStatus=function(status){voiceState.textContent=status;};
+window.onNativeSpeechResult=function(transcript){
+ document.getElementById('mic').setAttribute('aria-pressed','false');
+ entry.value=transcript;voiceState.textContent='VOZ RECIBIDA';document.getElementById('form').requestSubmit();
+};
+window.onNativeSpeechError=function(message){
+ document.getElementById('mic').setAttribute('aria-pressed','false');
+ voiceState.textContent='MICRÓFONO LISTO';addMessage(message,'bot');
+};
 document.getElementById('mic').addEventListener('click',()=>{
+ document.getElementById('mic').setAttribute('aria-pressed','true');
+ if(window.AndroidSpeech&&window.AndroidSpeech.listen){voiceState.textContent='ACTIVANDO MICRÓFONO';window.AndroidSpeech.listen();return;}
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){voiceState.textContent='MIC NO DISPONIBLE';addMessage('El reconocimiento de voz de este dispositivo no está habilitado en esta versión. Podés escribir mientras activamos el canal nativo de micrófono.','bot');return;}
+ if(!SR){voiceState.textContent='MIC NO DISPONIBLE';document.getElementById('mic').setAttribute('aria-pressed','false');addMessage('El reconocimiento de voz no está disponible en este navegador.','bot');return;}
  const rec=new SR();rec.lang='es-AR';rec.interimResults=false;rec.maxAlternatives=1;
- voiceState.textContent='ESCUCHANDO';document.getElementById('mic').setAttribute('aria-pressed','true');
+ voiceState.textContent='ESCUCHANDO';
  rec.onresult=e=>{entry.value=e.results[0][0].transcript;voiceState.textContent='VOZ RECIBIDA';document.getElementById('form').requestSubmit();};
  rec.onerror=()=>{voiceState.textContent='ERROR DE MICRÓFONO';};
  rec.onend=()=>{document.getElementById('mic').setAttribute('aria-pressed','false');if(voiceState.textContent==='ESCUCHANDO')voiceState.textContent='LISTO';};
- try{rec.start();}catch(e){voiceState.textContent='NO DISPONIBLE';}
+ try{rec.start();}catch(e){voiceState.textContent='NO DISPONIBLE';document.getElementById('mic').setAttribute('aria-pressed','false');}
 });
 document.getElementById('back').addEventListener('click',()=>{
  if(window.AndroidSpeech&&window.AndroidSpeech.stop)window.AndroidSpeech.stop();
