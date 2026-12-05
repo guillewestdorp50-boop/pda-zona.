@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#050b18">
 <title>NEXO · Unidad de Inteligencia</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js" integrity="sha384-wjsPzEO+lXOf7d9csIDfAQpPt2OKuUU3m0K9qsdKIuzX4N8czSF6hdh23eAbZa3p" crossorigin="anonymous"></script>
 <style>
 :root{color-scheme:dark;--cyan:#54edff;--blue:#1688ff;--ink:#d8f7ff;--muted:#7fa8bf;--panel:#071626}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030711;color:var(--ink);font-family:Inter,system-ui,Arial,sans-serif}
@@ -107,12 +108,20 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 .hero.speaking .chest-light{animation:chestTalk .38s ease-in-out infinite alternate}
 @media(max-height:650px){.robot{height:94%;width:min(70%,250px)}}
 
+
+/* NEXO: modelo 3D original CC0, proporciones completas sin reconstrucción CSS. */
+.hero model-viewer{position:absolute;z-index:3;inset:0;width:100%;height:100%;background:transparent;--poster-color:transparent;filter:drop-shadow(0 0 18px #16cfff88);pointer-events:none}
+.hero.model-ready .robot{display:none}
+.hero.speaking model-viewer{animation:nexoHoloPulse .55s ease-in-out infinite alternate}
+@keyframes nexoHoloPulse{from{filter:drop-shadow(0 0 14px #16cfff66) brightness(1)}to{filter:drop-shadow(0 0 30px #54edffcc) brightness(1.16)}}
+@media(prefers-reduced-motion:reduce){.hero model-viewer{animation:none!important}}
+
 </style>
 </head>
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><div class="robot"><div class="antenna"></div><div class="robot-cap"></div><div class="earpod left"></div><div class="earpod right"></div><div class="neck"></div><div class="arm left"></div><div class="arm right"></div><div class="shoulder left"></div><div class="shoulder right"></div><div class="torso"><i class="chest-light"></i></div><div class="pelvis"></div><div class="leg left"></div><div class="leg right"></div><div class="boot left"></div><div class="boot right"></div><div class="hand left"></div><div class="hand right"></div><div class="core"><i class="eye left"></i><i class="eye right"></i><i class="mouth" id="nexoMouth"></i></div></div><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="https://cdn.mint.gg/owned-artifacts/f9124649c03245c0aadbf02af1d8229fc11b33441f5f49c8e91e54ce923048ec" alt="NEXO, robot azul de cuerpo completo" camera-controls="false" disable-zoom interaction-prompt="none" auto-rotate auto-rotate-delay="0" rotation-per-second="10deg" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="robot"><div class="antenna"></div><div class="robot-cap"></div><div class="earpod left"></div><div class="earpod right"></div><div class="neck"></div><div class="arm left"></div><div class="arm right"></div><div class="shoulder left"></div><div class="shoulder right"></div><div class="torso"><i class="chest-light"></i></div><div class="pelvis"></div><div class="leg left"></div><div class="leg right"></div><div class="boot left"></div><div class="boot right"></div><div class="hand left"></div><div class="hand right"></div><div class="core"><i class="eye left"></i><i class="eye right"></i><i class="mouth" id="nexoMouth"></i></div></div><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
@@ -120,6 +129,8 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <script>
 const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
 const messagesEl=document.getElementById('messages');
+const nexoModel=document.getElementById('nexoModel');
+if(nexoModel)nexoModel.addEventListener('load',()=>document.querySelector('.hero').classList.add('model-ready'));
 const entry=document.getElementById('entry');
 const voiceState=document.getElementById('voiceState');
 const connection=document.getElementById('connection');
