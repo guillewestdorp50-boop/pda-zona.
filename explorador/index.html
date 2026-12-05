@@ -697,7 +697,7 @@ async function checkForAppUpdate(manual=false){
  if(!navigator.onLine){if(status)status.textContent='Conectate a internet para buscar actualizaciones.';return}
  if(manual&&btn){btn.disabled=true;btn.textContent='Comprobando…'}
  const parseVersion=value=>{
-  const match=String(value||'').match(/(\\d+)\\.(\\d+)\\.(\\d+)/);
+  const match=String(value||'').match(/(\d+)\.(\d+)\.(\d+)/);
   return match?match.slice(1).map(Number):null;
  };
  const compareVersions=(a,b)=>{
@@ -712,13 +712,13 @@ async function checkForAppUpdate(manual=false){
    let finished=false;
    const timer=setTimeout(()=>{if(finished)return;finished=true;delete window[callback];reject(new Error('La consulta a GitHub tardó demasiado.'))},20000);
    window[callback]=payload=>{if(finished)return;finished=true;clearTimeout(timer);delete window[callback];if(payload&&payload.ok&&Array.isArray(payload.releases))resolve(payload.releases);else reject(new Error(payload&&payload.error?payload.error:'GitHub no devolvió versiones.'));};
-   window.AndroidUpdater.fetchReleases(callback);
+   window.AndroidUpdater.fetchReleases(callback,manual);
   });
   // Solo cuentan los APK oficiales de NEXO; se ignoran otras apps del repositorio.
   const candidates=(Array.isArray(releases)?releases:[]).map(release=>{
-   const asset=(release.assets||[]).find(a=>/^Exploradores-NEXO-(\\d+\\.\\d+\\.\\d+)\\.apk$/i.test(a.name||''));
+   const asset=(release.assets||[]).find(a=>/^Exploradores-NEXO-(\d+\.\d+\.\d+)\.apk$/i.test(a.name||''));
    if(!asset||!asset.browser_download_url)return null;
-   const match=(asset.name||'').match(/^Exploradores-NEXO-(\\d+\\.\\d+\\.\\d+)\\.apk$/i);
+   const match=(asset.name||'').match(/^Exploradores-NEXO-(\d+\.\d+\.\d+)\.apk$/i);
    const version=parseVersion(match&&match[1]);
    return version?{release,asset,version}:null;
   }).filter(Boolean).sort((a,b)=>compareVersions(b.version,a.version));
