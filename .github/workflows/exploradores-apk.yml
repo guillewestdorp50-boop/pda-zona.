@@ -6,7 +6,7 @@ on:
       - exploradores-robot-lab
     paths:
       - "explorador/**"
-      - ".github/workflows/exploradores-apk.yml"
+      - "!explorador/update-manifest.json"
   workflow_dispatch:
     inputs:
       release_tag:
