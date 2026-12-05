@@ -74,12 +74,19 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
     rig.head = pivotAt(rootGroup, point(0, h * .80), 'NEXO_HEAD_PIVOT');
     rig.torso = pivotAt(rootGroup, point(0, h * .52), 'NEXO_TORSO_PIVOT');
     for (const side of [-1, 1]) {
-      rig.shoulders.push(pivotAt(rootGroup, point(side * w * .19, h * .70), side < 0 ? 'NEXO_SHOULDER_L' : 'NEXO_SHOULDER_R'));
-      rig.elbows.push(pivotAt(rootGroup, point(side * w * .27, h * .49), side < 0 ? 'NEXO_ELBOW_L' : 'NEXO_ELBOW_R'));
-      rig.wrists.push(pivotAt(rootGroup, point(side * w * .29, h * .32), side < 0 ? 'NEXO_WRIST_L' : 'NEXO_WRIST_R'));
-      rig.hips.push(pivotAt(rootGroup, point(side * w * .105, h * .40), side < 0 ? 'NEXO_HIP_L' : 'NEXO_HIP_R'));
-      rig.knees.push(pivotAt(rootGroup, point(side * w * .11, h * .22), side < 0 ? 'NEXO_KNEE_L' : 'NEXO_KNEE_R'));
-      rig.ankles.push(pivotAt(rootGroup, point(side * w * .11, h * .075), side < 0 ? 'NEXO_ANKLE_L' : 'NEXO_ANKLE_R'));
+      rig.shoulders.push(pivotAt(rootGroup, point(side * w * .19, h * .70), side < 0 ? 'NEXO_SHOULDER_R' : 'NEXO_SHOULDER_L'));
+      rig.elbows.push(pivotAt(rootGroup, point(side * w * .27, h * .49), side < 0 ? 'NEXO_ELBOW_R' : 'NEXO_ELBOW_L'));
+      rig.wrists.push(pivotAt(rootGroup, point(side * w * .29, h * .32), side < 0 ? 'NEXO_WRIST_R' : 'NEXO_WRIST_L'));
+      rig.hips.push(pivotAt(rootGroup, point(side * w * .105, h * .40), side < 0 ? 'NEXO_HIP_R' : 'NEXO_HIP_L'));
+      rig.knees.push(pivotAt(rootGroup, point(side * w * .11, h * .22), side < 0 ? 'NEXO_KNEE_R' : 'NEXO_KNEE_L'));
+      rig.ankles.push(pivotAt(rootGroup, point(side * w * .11, h * .075), side < 0 ? 'NEXO_ANKLE_R' : 'NEXO_ANKLE_L'));
+    }
+
+    // Encadenar las articulaciones: el hombro debe arrastrar codo y muñeca.
+    // Conservar sus transformaciones mundiales al crear la jerarquía.
+    for (let i = 0; i < 2; i++) {
+      rig.shoulders[i].attach(rig.elbows[i]);
+      rig.elbows[i].attach(rig.wrists[i]);
     }
 
     const meshes = [];
@@ -181,9 +188,9 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
       }
       rig.shoulders.forEach((p, i) => {
         const sign = i === 0 ? -1 : 1;
-        // El brazo izquierdo del robot (lado +X) queda abajo en reposo.
-        // Se aplica una compensación fija únicamente a ese hombro.
-        const leftArmRest = i === 1 ? -0.82 : 0;
+        // El brazo izquierdo del robot es el del lado +X (índice 1).
+        // Llevarlo a una posición vertical descendente en reposo.
+        const leftArmRest = i === 1 ? -1.25 : 0;
         p.rotation.z = leftArmRest + sign * (idle ? .008 : 0);
         p.rotation.x = listening && i === 1 ? -.02 : 0;
         if (mode.gaze === 'hands' && i === 1) p.rotation.x -= .12;
