@@ -343,10 +343,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void installUpdate(String url) {
             runOnUiThread(() -> startUpdateDownload(url));
         }
-        @JavascriptInterface public void fetchReleases(String callbackName) {
+        @JavascriptInterface public void fetchReleases(String callbackName, boolean forceRefresh) {
             if (callbackName == null || !callbackName.matches("[A-Za-z_$][A-Za-z0-9_$]{0,80}")) return;
             final long now = System.currentTimeMillis();
             synchronized (MainActivity.this) {
+                // Una búsqueda manual siempre consulta GitHub; el inicio automático puede reutilizar caché.
+                if (forceRefresh) {
+                    cachedReleaseResult = null;
+                    cachedReleaseCheckAt = 0L;
+                }
                 // Reutilizar el resultado reciente y evitar consultas repetidas a GitHub.
                 long cacheWindow = cachedReleaseResult != null && cachedReleaseResult.contains("\"ok\":true")
                     ? 5 * 60 * 1000L : 60 * 1000L;
