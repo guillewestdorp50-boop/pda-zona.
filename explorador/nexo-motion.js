@@ -1,0 +1,189 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/FBXLoader.js';
+
+(() => {
+  const hero = document.querySelector('.hero');
+  const viewer = document.getElementById('nexoModel');
+  if (!hero) return;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.25;
+  renderer.setClearColor(0x000000, 0);
+  renderer.domElement.id = 'nexoMotionCanvas';
+  renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;';
+  hero.insertBefore(renderer.domElement, hero.querySelector('.hud'));
+
+  scene.add(new THREE.HemisphereLight(0xc9f5ff, 0x10243b, 2.0));
+  const key = new THREE.DirectionalLight(0xffffff, 3.0);
+  key.position.set(3, 5, 5); scene.add(key);
+  const fill = new THREE.DirectionalLight(0x39cfff, 2.2);
+  fill.position.set(-4, 2, -3); scene.add(fill);
+  const rim = new THREE.PointLight(0x35dfff, 18, 8);
+  rim.position.set(0, 2.1, 1.8); scene.add(rim);
+
+  const rootGroup = new THREE.Group();
+  scene.add(rootGroup);
+  const clock = new THREE.Clock();
+  const rig = { head: null, shoulders: [], elbows: [], wrists: [], hips: [], knees: [], ankles: [], torso: null };
+  const mode = { value: 'idle', gaze: 'front' };
+  const look = { current: new THREE.Vector3(0, 1.12, 0), target: new THREE.Vector3(0, 1.12, 0) };
+  let loaded = false, modelHeight = 2.2, modelWidth = 1.3;
+
+  function worldBox(object) {
+    object.geometry.computeBoundingBox();
+    return new THREE.Box3().setFromObject(object);
+  }
+  function pivotAt(parent, point, name) {
+    const p = new THREE.Group();
+    p.name = name;
+    p.position.copy(point);
+    parent.add(p);
+    return p;
+  }
+  function moveMeshInto(mesh, pivot) {
+    pivot.attach(mesh);
+  }
+  function makeArticulatedRig(model) {
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const height = Math.max(size.y, 0.001);
+    const scale = 2.15 / height;
+    model.scale.setScalar(scale);
+    model.updateMatrixWorld(true);
+    const scaledBounds = new THREE.Box3().setFromObject(model);
+    const min = scaledBounds.min.clone(), max = scaledBounds.max.clone();
+    const s = scaledBounds.getSize(new THREE.Vector3());
+    modelHeight = s.y; modelWidth = s.x;
+    model.position.x -= (min.x + max.x) / 2;
+    model.position.y -= min.y;
+    model.position.z -= (min.z + max.z) / 2;
+    model.updateMatrixWorld(true);
+
+    const cx = 0, zc = 0, w = Math.max(s.x, 0.8), h = modelHeight;
+    const point = (x, y, z = zc) => new THREE.Vector3(x, y, z);
+    rig.head = pivotAt(rootGroup, point(0, h * .80), 'NEXO_HEAD_PIVOT');
+    rig.torso = pivotAt(rootGroup, point(0, h * .52), 'NEXO_TORSO_PIVOT');
+    for (const side of [-1, 1]) {
+      rig.shoulders.push(pivotAt(rootGroup, point(side * w * .19, h * .70), side < 0 ? 'NEXO_SHOULDER_L' : 'NEXO_SHOULDER_R'));
+      rig.elbows.push(pivotAt(rootGroup, point(side * w * .27, h * .49), side < 0 ? 'NEXO_ELBOW_L' : 'NEXO_ELBOW_R'));
+      rig.wrists.push(pivotAt(rootGroup, point(side * w * .29, h * .32), side < 0 ? 'NEXO_WRIST_L' : 'NEXO_WRIST_R'));
+      rig.hips.push(pivotAt(rootGroup, point(side * w * .105, h * .40), side < 0 ? 'NEXO_HIP_L' : 'NEXO_HIP_R'));
+      rig.knees.push(pivotAt(rootGroup, point(side * w * .11, h * .22), side < 0 ? 'NEXO_KNEE_L' : 'NEXO_KNEE_R'));
+      rig.ankles.push(pivotAt(rootGroup, point(side * w * .11, h * .075), side < 0 ? 'NEXO_ANKLE_L' : 'NEXO_ANKLE_R'));
+    }
+
+    const meshes = [];
+    model.traverse(obj => { if (obj.isMesh && obj.geometry) meshes.push(obj); });
+    const parts = { head: 0, torso: 0, arms: 0, hands: 0, legs: 0, other: 0 };
+    for (const mesh of meshes) {
+      const b = worldBox(mesh);
+      const c = b.getCenter(new THREE.Vector3());
+      const nx = Math.abs(c.x) / (w * .5);
+      const ny = c.y / h;
+      const side = c.x < 0 ? 0 : 1;
+      if (ny > .79 && nx < .55) {
+        moveMeshInto(mesh, rig.head); parts.head++;
+      } else if (ny < .40 && nx < .48) {
+        const stage = ny < .105 ? 2 : ny < .25 ? 1 : 0;
+        moveMeshInto(mesh, rig[['hips','knees','ankles'][stage]][side]); parts.legs++;
+      } else if (nx > .22 && ny > .22 && ny < .78) {
+        if (ny < .40) { moveMeshInto(mesh, rig.wrists[side]); parts.hands++; }
+        else if (ny < .56) { moveMeshInto(mesh, rig.elbows[side]); parts.arms++; }
+        else { moveMeshInto(mesh, rig.shoulders[side]); parts.arms++; }
+      } else if (nx < .42 && ny >= .34 && ny <= .82) {
+        moveMeshInto(mesh, rig.torso); parts.torso++;
+      } else {
+        parts.other++;
+      }
+    }
+    rootGroup.add(model);
+    rootGroup.position.set(0, 0, 0);
+    rootGroup.updateMatrixWorld(true);
+    console.info('[NEXO] Rig geométrico creado', { total: meshes.length, ...parts });
+    hero.classList.add('model-ready');
+  }
+
+  function resize() {
+    const rect = hero.getBoundingClientRect();
+    const width = Math.max(1, rect.width), height = Math.max(1, rect.height);
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  }
+  function setGaze(name) {
+    mode.gaze = name;
+    const targets = {
+      front: [0, modelHeight * .53, 3.9],
+      up: [0, modelHeight * .66, 3.9],
+      down: [0, modelHeight * .38, 3.7],
+      hands: [0, modelHeight * .28, 3.15]
+    };
+    const v = targets[name] || targets.front;
+    look.target.set(v[0], v[1], v[2]);
+  }
+  function setMode(value) { mode.value = value || 'idle'; }
+
+  const loader = new FBXLoader();
+  loader.load('./models/Friendly_Robot.fbx', model => {
+    makeArticulatedRig(model);
+    if (viewer) viewer.style.display = 'none';
+    loaded = true;
+    setGaze('front');
+  }, undefined, error => {
+    console.error('[NEXO] No se pudo cargar el FBX; se conserva el visor GLB.', error);
+    renderer.domElement.style.display = 'none';
+    if (viewer) viewer.style.display = '';
+    hero.classList.add('motion-fallback');
+  });
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime(), dt = Math.min(clock.getDelta(), .05);
+    look.current.lerp(look.target, 1 - Math.pow(.001, dt));
+    camera.position.set(look.current.x, look.current.y, look.current.z);
+    camera.lookAt(0, modelHeight * .48, 0);
+    if (loaded) {
+      const idle = mode.value === 'idle';
+      const listening = mode.value === 'listening';
+      const speaking = mode.value === 'speaking';
+      if (rig.head) {
+        rig.head.rotation.x = (mode.gaze === 'up' ? -.20 : mode.gaze === 'down' || mode.gaze === 'hands' ? .26 : 0) + Math.sin(t * 1.15) * .018;
+        rig.head.rotation.y = Math.sin(t * .42) * .035;
+      }
+      if (rig.torso) {
+        rig.torso.rotation.x = (speaking ? -.035 : 0) + Math.sin(t * 1.7) * (idle ? .012 : .006);
+      }
+      rig.shoulders.forEach((p, i) => {
+        const sign = i === 0 ? -1 : 1;
+        p.rotation.z = sign * (.035 + Math.sin(t * 1.15 + i) * .025);
+        if (speaking) p.rotation.z += sign * (.10 + Math.sin(t * 3.2) * .08);
+        if (listening) p.rotation.x = -.035;
+        else p.rotation.x = 0;
+      });
+      rig.elbows.forEach((p, i) => {
+        p.rotation.z = (speaking ? (i ? -.12 : .12) : 0) + Math.sin(t * 1.8 + i) * .025;
+      });
+      rig.wrists.forEach((p, i) => { p.rotation.z = Math.sin(t * 2.2 + i) * (speaking ? .16 : .035); });
+      rig.hips.forEach((p, i) => { p.rotation.z = Math.sin(t * .8 + i) * .018; });
+      rig.knees.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .012; });
+      rig.ankles.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .01; });
+      if (mode.gaze === 'hands') {
+        rig.shoulders.forEach((p, i) => { p.rotation.z += (i ? -1 : 1) * .12; });
+        rig.elbows.forEach((p, i) => { p.rotation.z += (i ? -.2 : .2); });
+      }
+    }
+    renderer.render(scene, camera);
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(hero);
+  resize();
+  window.NexoMotion = { setGaze, setMode };
+  animate();
+})();
