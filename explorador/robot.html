@@ -136,7 +136,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly_Robot.glb" alt="NEXO, Friendly Robot original azul y plateado" disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
@@ -151,7 +151,7 @@ if(nexoModel){
  nexoModel.addEventListener('load',()=>{
   document.querySelector('.hero').classList.add('model-ready');
   nexoAnimations=nexoModel.availableAnimations||[];
-  const idleClip=nexoAnimations.find(name=>/idle|breath|stand|rest/i.test(name));
+  const idleClip=nexoAnimations.find(name=>name==='Idle_A_Loop')||nexoAnimations.find(name=>/idle|breath|stand|rest/i.test(name));
   if(idleClip){nexoModel.animationName=idleClip;nexoModel.play();}
  });
  nexoModel.addEventListener('error',()=>{connection.textContent='MODELO ORIGINAL · ERROR DE CARGA';});
@@ -216,10 +216,10 @@ function setNexoMode(mode){
  hero.classList.toggle('speaking',mode==='speaking');
  hero.classList.toggle('listening',mode==='listening');
  if(nexoModel&&nexoAnimations.length){
-  const pattern=mode==='speaking'?/talk|speak|gesture|wave/i:mode==='listening'?/listen|attention|alert/i:/idle|breath|stand|rest/i;
+  const pattern=mode==='speaking'?/Hit_Chest|Punch_Jab|talk|speak|gesture|wave/i:mode==='listening'?/Idle_A_Loop|listen|attention|alert/i:/Idle_A_Loop|idle|breath|stand|rest/i;
   const clip=nexoAnimations.find(name=>pattern.test(name));
   if(clip&&nexoModel.animationName!==clip){nexoModel.animationName=clip;nexoModel.play();}
-  else if(!clip&&mode===''){const idle=nexoAnimations.find(name=>/idle|breath|stand|rest/i.test(name));if(idle){nexoModel.animationName=idle;nexoModel.play();}}
+  else if(!clip&&mode===''){const idle=nexoAnimations.find(name=>name==='Idle_A_Loop')||nexoAnimations.find(name=>/idle|breath|stand|rest/i.test(name));if(idle){nexoModel.animationName=idle;nexoModel.play();}}
  }
 }
 window.onNativeSpeechStart=function(){setNexoMode('speaking');voiceState.textContent='NEXO HABLANDO';};
@@ -359,5 +359,5 @@ nexoUpdateButton.addEventListener('click', () => {
 
 setTimeout(() => checkNexoUpdate(false), 5000);
 </script>
-<script type="module" src="./nexo-motion.js"></script>
+
 </body></html>
