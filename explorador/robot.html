@@ -287,40 +287,109 @@ document.getElementById('back').addEventListener('click',()=>{
 });
 checkCore();
 
-// Actualizador integrado de NEXO: conserva el mismo paquete y firma de instalación.
-let nexoUpdateCheckInFlight=false;
-async function checkNexoUpdate(manual=false){
- const btn=document.getElementById('updateBtn');
- if(!window.AndroidUpdater||!window.AndroidUpdater.fetchReleases){if(manual)addMessage('El actualizador está disponible dentro de la aplicación Android.','bot');return;}
- if(!navigator.onLine){if(manual)addMessage('Conectate a internet para buscar una actualización.','bot');return;}
- if(nexoUpdateCheckInFlight)return;
- nexoUpdateCheckInFlight=true;
- btn.disabled=true;btn.textContent='BUSCANDO…';
- try{
-  const releases=await new Promise((resolve,reject)=>{
-   const callback='__nexoReleaseResult';let finished=false;
-   const timer=setTimeout(()=>{if(finished)return;finished=true;delete window[callback];reject(new Error('La consulta tardó demasiado.'));},20000);
-   window[callback]=payload=>{if(finished)return;finished=true;clearTimeout(timer);delete window[callback];if(payload&&payload.ok&&Array.isArray(payload.releases))resolve(payload.releases);else reject(new Error(payload&&payload.error?payload.error:'GitHub no devolvió versiones.'));};
-   window.AndroidUpdater.fetchReleases(callback);
-  });
-  const candidates=releases.map(release=>{
-   const match=(release.tag_name||'').match(/^exploradores-v(\d+)\.(\d+)\.(\d+)$/);
-   return match?{release,version:match.slice(1).map(Number),match}:null;
-  }).filter(Boolean).sort((a,b)=>{for(let i=0;i<3;i++){if(a.version[i]!==b.version[i])return b.version[i]-a.version[i];}return 0;});
-  if(!candidates.length)throw new Error('No se encontraron versiones oficiales de NEXO.');
-  const latest=candidates[0],installed=(window.AndroidUpdater.getVersionName()||'0.0.0').split('.').map(Number);
-  let newer=false;for(let i=0;i<3;i++){if((latest.version[i]||0)>(installed[i]||0)){newer=true;break;}if((latest.version[i]||0)<(installed[i]||0))break;}
-  if(!newer){btn.disabled=false;btn.textContent='✓ AL DÍA';return;}
-  const asset=(latest.release.assets||[]).find(a=>/^Exploradores-NEXO-.*\.apk$/i.test(a.name||''));
-  if(!asset||!asset.browser_download_url)throw new Error('No se encontró el instalador NEXO.');
-  btn.disabled=false;btn.textContent='⬆ NEXO '+latest.version.join('.');
-  btn.onclick=()=>{if(confirm('Hay una nueva versión de NEXO ('+latest.version.join('.')+'). ¿Querés instalarla ahora?')){btn.disabled=true;btn.textContent='DESCARGANDO…';window.AndroidUpdater.installUpdate(asset.browser_download_url);}};
- }catch(error){btn.disabled=false;btn.textContent='↻ REINTENTAR';if(manual)addMessage(error.message||'No se pudo buscar la actualización.','bot');}
- finally{nexoUpdateCheckInFlight=false;}
-}
-document.getElementById('updateBtn').addEventListener('click',()=>checkNexoUpdate(true));
-setTimeout(()=>checkNexoUpdate(false),5000);
+// Actualizador NEXO: una sola ruta de búsqueda y descarga, sin handlers superpuestos.
+let nexoUpdateCheckInFlight = false;
+let nexoPendingUpdateUrl = null;
+const nexoUpdateButton = document.getElementById('updateBtn');
 
+async function checkNexoUpdate(manual = false) {
+  if (nexoUpdateCheckInFlight) return;
+  if (!window.AndroidUpdater || typeof window.AndroidUpdater.fetchReleases !== 'function') {
+    nexoUpdateButton.disabled = false;
+    nexoUpdateButton.textContent = '↻ REINTENTAR';
+    if (manual) addMessage('No se pudo conectar con el servicio de actualización de Android.', 'bot');
+    return;
+  }
+  if (!navigator.onLine) {
+    nexoUpdateButton.disabled = false;
+    nexoUpdateButton.textContent = '↻ REINTENTAR';
+    if (manual) addMessage('Conectate a internet para buscar una actualización.', 'bot');
+    return;
+  }
+
+  nexoUpdateCheckInFlight = true;
+  nexoUpdateButton.disabled = true;
+  nexoUpdateButton.textContent = 'BUSCANDO…';
+  nexoPendingUpdateUrl = null;
+
+  try {
+    const releases = await new Promise((resolve, reject) => {
+      const callback = '__nexoReleaseResult';
+      let finished = false;
+      const finish = (error, payload) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        try { delete window[callback]; } catch (_) { window[callback] = undefined; }
+        if (error) reject(error); else resolve(payload);
+      };
+      const timer = setTimeout(() => finish(new Error('La consulta a GitHub superó el tiempo de espera.')), 25000);
+      window[callback] = payload => {
+        if (payload && payload.ok === true && Array.isArray(payload.releases)) finish(null, payload.releases);
+        else finish(new Error(payload && payload.error ? payload.error : 'GitHub no devolvió versiones válidas.'));
+      };
+      try { window.AndroidUpdater.fetchReleases(callback); }
+      catch (error) { finish(error); }
+    });
+
+    const candidates = releases.map(release => {
+      const match = (release.tag_name || '').match(/^exploradores-v(\d+)\.(\d+)\.(\d+)$/);
+      return match ? { release, version: match.slice(1).map(Number) } : null;
+    }).filter(Boolean).sort((a, b) => {
+      for (let i = 0; i < 3; i++) if (a.version[i] !== b.version[i]) return b.version[i] - a.version[i];
+      return 0;
+    });
+
+    if (!candidates.length) throw new Error('El manifiesto no contiene versiones oficiales de NEXO.');
+    const latest = candidates[0];
+    const installed = (window.AndroidUpdater.getVersionName() || '0.0.0').split('.').map(Number);
+    let newer = false;
+    for (let i = 0; i < 3; i++) {
+      if ((latest.version[i] || 0) > (installed[i] || 0)) { newer = true; break; }
+      if ((latest.version[i] || 0) < (installed[i] || 0)) break;
+    }
+
+    if (!newer) {
+      nexoUpdateButton.textContent = '✓ AL DÍA';
+      nexoUpdateButton.disabled = false;
+      return;
+    }
+
+    const asset = (latest.release.assets || []).find(item =>
+      /^Exploradores-NEXO-.*\.apk$/i.test(item.name || '') &&
+      /^https:\/\/github\.com\/guillewestdorp50-boop\/pda-zona\.\/releases\/download\//.test(item.browser_download_url || '')
+    );
+    if (!asset) throw new Error('La versión más reciente todavía no tiene un APK oficial publicado.');
+
+    nexoPendingUpdateUrl = asset.browser_download_url;
+    nexoUpdateButton.textContent = '⬆ NEXO ' + latest.version.join('.');
+    nexoUpdateButton.disabled = false;
+  } catch (error) {
+    nexoUpdateButton.disabled = false;
+    nexoUpdateButton.textContent = '↻ REINTENTAR';
+    if (manual) addMessage(error.message || 'No se pudo buscar la actualización.', 'bot');
+  } finally {
+    nexoUpdateCheckInFlight = false;
+  }
+}
+
+nexoUpdateButton.addEventListener('click', () => {
+  if (nexoPendingUpdateUrl) {
+    if (!window.AndroidUpdater || typeof window.AndroidUpdater.installUpdate !== 'function') {
+      addMessage('Android no habilitó el instalador de actualizaciones.', 'bot');
+      return;
+    }
+    if (confirm('Hay una nueva versión de NEXO. ¿Querés descargarla e instalarla ahora?')) {
+      nexoUpdateButton.disabled = true;
+      nexoUpdateButton.textContent = 'DESCARGANDO…';
+      window.AndroidUpdater.installUpdate(nexoPendingUpdateUrl);
+    }
+    return;
+  }
+  checkNexoUpdate(true);
+});
+
+setTimeout(() => checkNexoUpdate(false), 5000);
 </script>
 <script type="module" src="./nexo-motion.js"></script>
 </body></html>
