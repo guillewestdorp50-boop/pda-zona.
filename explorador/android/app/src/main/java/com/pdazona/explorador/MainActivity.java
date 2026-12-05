@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -70,6 +71,17 @@ public class MainActivity extends Activity {
                 }
                 tts.setSpeechRate(0.88f);
                 tts.setPitch(1.0f);
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override public void onStart(String utteranceId) {
+                        if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechStart");
+                    }
+                    @Override public void onDone(String utteranceId) {
+                        if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechDone");
+                    }
+                    @Override public void onError(String utteranceId) {
+                        if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechDone");
+                    }
+                });
                 ttsReady = true;
                 if (pendingSpeech != null && !pendingSpeech.trim().isEmpty()) {
                     tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH, null, "exploradores-voice");
@@ -283,6 +295,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void exit() { runOnUiThread(() -> finish()); }
     }
 
+    private void notifyNexoSpeech(String callback) {
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript("if(window." + callback + ")window." + callback + "();", null);
+        });
+    }
+
     private final class SpeechBridge {
         @JavascriptInterface public void speak(String phrase) {
             runOnUiThread(() -> {
@@ -292,7 +310,7 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void stop() {
-            runOnUiThread(() -> { if (tts != null) tts.stop(); });
+            runOnUiThread(() -> { if (tts != null) tts.stop(); notifyNexoSpeech("onNativeSpeechDone"); });
         }
         @JavascriptInterface public void listen() {
             runOnUiThread(() -> startVoiceRecognition());
