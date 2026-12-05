@@ -36,6 +36,11 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
   let nextAutonomousGazeAt = 4.5;
   const look = { current: new THREE.Vector3(0, 1.12, 0), target: new THREE.Vector3(0, 1.12, 0) };
   let loaded = false, modelHeight = 2.2, modelWidth = 1.3;
+  // Parpadeo autónomo: intervalos irregulares y algún doble parpadeo natural.
+  let blinkStartedAt = -1;
+  let blinkDuration = 0.16;
+  let nextBlinkAt = 2.8 + Math.random() * 2.4;
+  let secondBlinkPending = false;
 
   function worldBox(object) {
     object.geometry.computeBoundingBox();
@@ -205,9 +210,30 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
       rig.hips.forEach((p, i) => { p.rotation.z = Math.sin(t * .8 + i) * .018; });
       rig.knees.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .018; });
       rig.ankles.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .012; });
-      const blinkPhase = t % 4.7;
-      const blink = blinkPhase < .16 ? Math.sin(Math.PI * blinkPhase / .16) : 0;
-      rig.blinkEyes.forEach(eye => { eye.mesh.scale.y = eye.scaleY * (1 - blink * .88); });
+      if (blinkStartedAt < 0 && t >= nextBlinkAt) {
+        blinkStartedAt = t;
+        blinkDuration = 0.14 + Math.random() * 0.055;
+      }
+      let blink = 0;
+      if (blinkStartedAt >= 0) {
+        const phase = (t - blinkStartedAt) / blinkDuration;
+        if (phase >= 1) {
+          blinkStartedAt = -1;
+          if (secondBlinkPending) {
+            secondBlinkPending = false;
+            nextBlinkAt = t + 0.11;
+          } else {
+            secondBlinkPending = Math.random() < 0.22;
+            nextBlinkAt = t + (secondBlinkPending ? 0.12 : 2.7 + Math.random() * 3.8);
+          }
+        } else {
+          // Cierre y apertura suaves; la malla del ojo se comprime casi por completo.
+          blink = Math.sin(Math.PI * Math.max(0, phase));
+        }
+      }
+      rig.blinkEyes.forEach(eye => {
+        eye.mesh.scale.y = eye.scaleY * (1 - blink * .96);
+      });
     }
     renderer.render(scene, camera);
   }
