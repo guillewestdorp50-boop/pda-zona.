@@ -145,7 +145,8 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
 
   function animate() {
     requestAnimationFrame(animate);
-    const t = clock.getElapsedTime(), dt = Math.min(clock.getDelta(), .05);
+    const dt = Math.min(clock.getDelta(), .05);
+    const t = clock.elapsedTime;
     look.current.lerp(look.target, 1 - Math.pow(.001, dt));
     camera.position.set(look.current.x, look.current.y, look.current.z);
     camera.lookAt(0, modelHeight * .48, 0);
@@ -153,31 +154,41 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
       const idle = mode.value === 'idle';
       const listening = mode.value === 'listening';
       const speaking = mode.value === 'speaking';
+      // Cada tanto NEXO hace un gesto breve de inspección/tacto frente a sí,
+      // sin desplazar el modelo completo ni alterar su geometría.
+      const phase = t % 16;
+      const touchGesture = idle ? Math.pow(Math.max(0, Math.sin(Math.PI * Math.max(0, Math.min(1, (phase - 8.2) / 1.7)))), 1.25) : 0;
       if (rig.head) {
-        rig.head.rotation.x = (mode.gaze === 'up' ? -.20 : mode.gaze === 'down' || mode.gaze === 'hands' ? .26 : 0) + Math.sin(t * 1.15) * .018;
+        const gazePitch = mode.gaze === 'up' ? -.20 : mode.gaze === 'down' || mode.gaze === 'hands' ? .26 : 0;
+        rig.head.rotation.x = gazePitch + Math.sin(t * 1.15) * .018 - touchGesture * .10;
         rig.head.rotation.y = Math.sin(t * .42) * .035;
+        rig.head.rotation.z = Math.sin(t * .63) * .012;
       }
       if (rig.torso) {
-        rig.torso.rotation.x = (speaking ? -.035 : 0) + Math.sin(t * 1.7) * (idle ? .012 : .006);
+        rig.torso.rotation.x = (speaking ? -.035 : 0) + Math.sin(t * 1.7) * (idle ? .012 : .006) - touchGesture * .055;
+        rig.torso.rotation.z = Math.sin(t * .72) * (idle ? .012 : .006);
       }
       rig.shoulders.forEach((p, i) => {
         const sign = i === 0 ? -1 : 1;
         p.rotation.z = sign * (.035 + Math.sin(t * 1.15 + i) * .025);
         if (speaking) p.rotation.z += sign * (.10 + Math.sin(t * 3.2) * .08);
-        if (listening) p.rotation.x = -.035;
-        else p.rotation.x = 0;
+        p.rotation.x = listening ? -.035 : 0;
+        if (mode.gaze === 'hands') p.rotation.x -= .25;
+        // Brazo derecho: gesto natural de acercar la mano a una pantalla.
+        if (i === 1) p.rotation.x -= touchGesture * .58;
       });
       rig.elbows.forEach((p, i) => {
         p.rotation.z = (speaking ? (i ? -.12 : .12) : 0) + Math.sin(t * 1.8 + i) * .025;
+        if (mode.gaze === 'hands') p.rotation.z += i ? -.18 : .18;
+        if (i === 1) p.rotation.z -= touchGesture * .30;
       });
-      rig.wrists.forEach((p, i) => { p.rotation.z = Math.sin(t * 2.2 + i) * (speaking ? .16 : .035); });
+      rig.wrists.forEach((p, i) => {
+        p.rotation.z = Math.sin(t * 2.2 + i) * (speaking ? .16 : .035);
+        if (i === 1) p.rotation.z += touchGesture * .12;
+      });
       rig.hips.forEach((p, i) => { p.rotation.z = Math.sin(t * .8 + i) * .018; });
-      rig.knees.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .012; });
-      rig.ankles.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .01; });
-      if (mode.gaze === 'hands') {
-        rig.shoulders.forEach((p, i) => { p.rotation.z += (i ? -1 : 1) * .12; });
-        rig.elbows.forEach((p, i) => { p.rotation.z += (i ? -.2 : .2); });
-      }
+      rig.knees.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .018; });
+      rig.ankles.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .014; });
     }
     renderer.render(scene, camera);
   }
