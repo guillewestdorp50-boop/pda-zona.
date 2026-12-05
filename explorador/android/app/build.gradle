@@ -37,6 +37,7 @@ tasks.register('copyExplorerAssets', Copy) {
     from("$rootDir/../index.html") { rename { "index.html" } }
     from("$rootDir/../robot.html") { rename { "robot.html" } }
     from("$rootDir/../three.min.js")
+    from("$rootDir/../models") { into "models" }
     into("$projectDir/src/main/assets")
 }
 preBuild.dependsOn(copyExplorerAssets)
