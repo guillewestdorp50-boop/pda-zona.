@@ -31,6 +31,9 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
   const clock = new THREE.Clock();
   const rig = { head: null, shoulders: [], elbows: [], wrists: [], hips: [], knees: [], ankles: [], torso: null, blinkEyes: [] };
   const mode = { value: 'idle', gaze: 'front' };
+  const gazeSequence = ['front', 'up', 'front', 'down', 'hands', 'front'];
+  let gazeSequenceIndex = 0;
+  let nextAutonomousGazeAt = 4.5;
   const look = { current: new THREE.Vector3(0, 1.12, 0), target: new THREE.Vector3(0, 1.12, 0) };
   let loaded = false, modelHeight = 2.2, modelWidth = 1.3;
 
@@ -153,6 +156,12 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), .05);
     const t = clock.elapsedTime;
+    if (loaded && t >= nextAutonomousGazeAt) {
+      const nextGaze = gazeSequence[gazeSequenceIndex % gazeSequence.length];
+      gazeSequenceIndex++;
+      setGaze(nextGaze);
+      nextAutonomousGazeAt = t + (nextGaze === 'front' ? 2.8 : 1.9 + Math.random() * 1.4);
+    }
     look.current.lerp(look.target, 1 - Math.pow(.001, dt));
     camera.position.set(look.current.x, look.current.y, look.current.z);
     camera.lookAt(0, modelHeight * .48, 0);
@@ -174,17 +183,17 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
         const sign = i === 0 ? -1 : 1;
         // El brazo izquierdo del robot (lado +X) queda abajo en reposo.
         // Se aplica una compensación fija únicamente a ese hombro.
-        const leftArmRest = i === 0 ? -0.82 : 0;
+        const leftArmRest = i === 1 ? -0.82 : 0;
         p.rotation.z = leftArmRest + sign * (idle ? .008 : 0);
-        p.rotation.x = listening && i === 0 ? -.02 : 0;
-        if (mode.gaze === 'hands' && i === 0) p.rotation.x -= .12;
+        p.rotation.x = listening && i === 1 ? -.02 : 0;
+        if (mode.gaze === 'hands' && i === 1) p.rotation.x -= .12;
       });
       rig.elbows.forEach((p, i) => {
         // No volver a levantar el brazo izquierdo con gestos de voz o reposo.
-        p.rotation.z = i === 0 ? .10 : (speaking ? .06 : 0) + Math.sin(t * 1.8) * .008;
+        p.rotation.z = i === 1 ? .10 : (speaking ? .06 : 0) + Math.sin(t * 1.8) * .008;
       });
       rig.wrists.forEach((p, i) => {
-        p.rotation.z = i === 0 ? 0 : Math.sin(t * 2.2) * (speaking ? .08 : .015);
+        p.rotation.z = i === 1 ? 0 : Math.sin(t * 2.2) * (speaking ? .08 : .015);
       });
       rig.hips.forEach((p, i) => { p.rotation.z = Math.sin(t * .8 + i) * .018; });
       rig.knees.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .018; });
