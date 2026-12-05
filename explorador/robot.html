@@ -127,12 +127,27 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 @keyframes nexoHoloPulse{from{filter:drop-shadow(0 0 14px #16cfff66) brightness(1)}to{filter:drop-shadow(0 0 30px #54edffcc) brightness(1.16)}}
 @media(prefers-reduced-motion:reduce){.hero model-viewer{animation:none!important}}
 
+
+/* NEXO 1.0.68 — controles de mirada sobre el modelo original, sin tocar su geometría. */
+.gaze-controls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 2px}
+.gaze-controls button{min-width:0;border:1px solid #35cce877;border-radius:9px;background:linear-gradient(145deg,#103451,#06182a);color:#9af4ff;padding:9px 3px;font:700 9px ui-monospace,monospace;letter-spacing:.3px}
+.gaze-controls button:active{background:#145174;box-shadow:0 0 12px #00cfff55}
+.gaze-controls button.active{border-color:#8fffff;background:#0c4561;box-shadow:inset 0 0 10px #00dfff33}
+.hero model-viewer{touch-action:pan-y}
+@media(max-height:650px){.gaze-controls button{padding:6px 2px;font-size:8px}}
 </style>
 </head>
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly_Robot.glb" alt="NEXO, Friendly Robot original azul y plateado" disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+
+<div class="gaze-controls" aria-label="Movimientos de mirada de NEXO">
+ <button type="button" data-gaze="front" class="active">FRENTE</button>
+ <button type="button" data-gaze="up">ARRIBA</button>
+ <button type="button" data-gaze="down">ABAJO</button>
+ <button type="button" data-gaze="hands">MIS MANOS</button>
+</div>
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
@@ -154,6 +169,29 @@ if(nexoModel){
 const entry=document.getElementById('entry');
 const voiceState=document.getElementById('voiceState');
 const connection=document.getElementById('connection');
+
+// Mirada cinematográfica: mueve la cámara alrededor del mismo GLB estático; no gira el modelo sobre una plataforma.
+const gazeButtons=[...document.querySelectorAll('[data-gaze]')];
+const gazePresets={
+ front:{orbit:'0deg 75deg auto',target:'0m 0.72m 0m'},
+ up:{orbit:'0deg 61deg auto',target:'0m 0.92m 0m'},
+ down:{orbit:'0deg 88deg auto',target:'0m 0.42m 0m'},
+ hands:{orbit:'0deg 82deg 112%',target:'0m 0.18m 0m'}
+};
+let gazeTimer=0;
+function setGaze(name){
+ const preset=gazePresets[name]||gazePresets.front;
+ gazeButtons.forEach(button=>button.classList.toggle('active',button.dataset.gaze===name));
+ if(!nexoModel)return;
+ nexoModel.cameraOrbit=preset.orbit;
+ nexoModel.cameraTarget=preset.target;
+ nexoModel.jumpCameraToGoal();
+ clearTimeout(gazeTimer);
+ if(name!=='front')gazeTimer=setTimeout(()=>setGaze('front'),4200);
+}
+gazeButtons.forEach(button=>button.addEventListener('click',()=>setGaze(button.dataset.gaze)));
+if(nexoModel){nexoModel.setAttribute('camera-controls','');nexoModel.setAttribute('interaction-prompt','none');}
+
 const history=[];
 let busy=false;
 function addMessage(text,who){
