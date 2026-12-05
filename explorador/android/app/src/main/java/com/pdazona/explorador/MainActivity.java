@@ -54,6 +54,10 @@ public class MainActivity extends Activity {
     private DownloadManager downloadManager;
     private long activeDownloadId = -1;
     private BroadcastReceiver downloadReceiver;
+    private boolean releaseCheckInProgress = false;
+    private long cachedReleaseCheckAt = 0L;
+    private String cachedReleaseResult = null;
+    private final List<String> pendingReleaseCallbacks = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -341,6 +345,23 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void fetchReleases(String callbackName) {
             if (callbackName == null || !callbackName.matches("[A-Za-z_$][A-Za-z0-9_$]{0,80}")) return;
+            final long now = System.currentTimeMillis();
+            synchronized (MainActivity.this) {
+                // Reutilizar el resultado reciente y evitar consultas repetidas a GitHub.
+                long cacheWindow = cachedReleaseResult != null && cachedReleaseResult.contains("\"ok\":true")
+                    ? 5 * 60 * 1000L : 60 * 1000L;
+                if (cachedReleaseResult != null && now - cachedReleaseCheckAt < cacheWindow) {
+                    deliverReleaseResult(callbackName, cachedReleaseResult);
+                    return;
+                }
+                if (releaseCheckInProgress) {
+                    if (!pendingReleaseCallbacks.contains(callbackName)) pendingReleaseCallbacks.add(callbackName);
+                    return;
+                }
+                releaseCheckInProgress = true;
+                pendingReleaseCallbacks.clear();
+                pendingReleaseCallbacks.add(callbackName);
+            }
             new Thread(() -> {
                 HttpURLConnection connection = null;
                 JSONObject result = new JSONObject();
@@ -350,7 +371,7 @@ public class MainActivity extends Activity {
                     connection.setRequestMethod("GET");
                     connection.setConnectTimeout(15000);
                     connection.setReadTimeout(20000);
-                    connection.setUseCaches(false);
+                    connection.setUseCaches(true);
                     connection.setRequestProperty("Accept", "application/vnd.github+json");
                     connection.setRequestProperty("User-Agent", "Exploradores-Android-Updater");
                     int code = connection.getResponseCode();
@@ -401,11 +422,24 @@ public class MainActivity extends Activity {
                 } finally {
                     if (connection != null) connection.disconnect();
                 }
-                final String script = "window." + callbackName + "(" + result.toString() + ")";
-                runOnUiThread(() -> {
-                    if (webView != null) webView.evaluateJavascript(script, null);
-                });
+                final String payload = result.toString();
+                List<String> callbacks;
+                synchronized (MainActivity.this) {
+                    cachedReleaseResult = payload;
+                    cachedReleaseCheckAt = System.currentTimeMillis();
+                    releaseCheckInProgress = false;
+                    callbacks = new ArrayList<>(pendingReleaseCallbacks);
+                    pendingReleaseCallbacks.clear();
+                }
+                for (String callback : callbacks) deliverReleaseResult(callback, payload);
             }, "exploradores-release-check").start();
+        }
+
+        private void deliverReleaseResult(String callbackName, String payload) {
+            final String script = "if(window." + callbackName + ")window." + callbackName + "(" + payload + ")";
+            runOnUiThread(() -> {
+                if (webView != null) webView.evaluateJavascript(script, null);
+            });
         }
     }
 
