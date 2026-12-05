@@ -172,17 +172,19 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
       }
       rig.shoulders.forEach((p, i) => {
         const sign = i === 0 ? -1 : 1;
-        p.rotation.z = sign * (.035 + Math.sin(t * 1.15 + i) * .025);
-        if (speaking) p.rotation.z += sign * (.10 + Math.sin(t * 3.2) * .08);
-        p.rotation.x = listening ? -.035 : 0;
-        if (mode.gaze === 'hands') p.rotation.x -= .25;
+        // El brazo izquierdo del robot (lado +X) queda abajo en reposo.
+        // Se aplica una compensación fija únicamente a ese hombro.
+        const leftArmRest = i === 1 ? -0.82 : 0;
+        p.rotation.z = leftArmRest + sign * (idle ? .008 : 0);
+        p.rotation.x = listening && i === 0 ? -.02 : 0;
+        if (mode.gaze === 'hands' && i === 0) p.rotation.x -= .12;
       });
       rig.elbows.forEach((p, i) => {
-        p.rotation.z = (speaking ? (i ? -.12 : .12) : 0) + Math.sin(t * 1.8 + i) * .025;
-        if (mode.gaze === 'hands') p.rotation.z += i ? -.18 : .18;
+        // No volver a levantar el brazo izquierdo con gestos de voz o reposo.
+        p.rotation.z = i === 1 ? .10 : (speaking ? .06 : 0) + Math.sin(t * 1.8) * .008;
       });
       rig.wrists.forEach((p, i) => {
-        p.rotation.z = Math.sin(t * 2.2 + i) * (speaking ? .16 : .035);
+        p.rotation.z = i === 1 ? 0 : Math.sin(t * 2.2) * (speaking ? .08 : .015);
       });
       rig.hips.forEach((p, i) => { p.rotation.z = Math.sin(t * .8 + i) * .018; });
       rig.knees.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .018; });
