@@ -12,24 +12,24 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.25;
+  renderer.toneMappingExposure = 0.88;
   renderer.setClearColor(0x000000, 0);
   renderer.domElement.id = 'nexoMotionCanvas';
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;';
   hero.insertBefore(renderer.domElement, hero.querySelector('.hud'));
 
-  scene.add(new THREE.HemisphereLight(0xc9f5ff, 0x10243b, 2.0));
-  const key = new THREE.DirectionalLight(0xffffff, 3.0);
+  scene.add(new THREE.HemisphereLight(0xc9f5ff, 0x10243b, 0.9));
+  const key = new THREE.DirectionalLight(0xffffff, 1.25);
   key.position.set(3, 5, 5); scene.add(key);
-  const fill = new THREE.DirectionalLight(0x39cfff, 2.2);
+  const fill = new THREE.DirectionalLight(0x39cfff, 0.65);
   fill.position.set(-4, 2, -3); scene.add(fill);
-  const rim = new THREE.PointLight(0x35dfff, 18, 8);
+  const rim = new THREE.PointLight(0x35dfff, 3.5, 8);
   rim.position.set(0, 2.1, 1.8); scene.add(rim);
 
   const rootGroup = new THREE.Group();
   scene.add(rootGroup);
   const clock = new THREE.Clock();
-  const rig = { head: null, shoulders: [], elbows: [], wrists: [], hips: [], knees: [], ankles: [], torso: null };
+  const rig = { head: null, shoulders: [], elbows: [], wrists: [], hips: [], knees: [], ankles: [], torso: null, blinkEyes: [] };
   const mode = { value: 'idle', gaze: 'front' };
   const look = { current: new THREE.Vector3(0, 1.12, 0), target: new THREE.Vector3(0, 1.12, 0) };
   let loaded = false, modelHeight = 2.2, modelWidth = 1.3;
@@ -89,6 +89,10 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
       const ny = c.y / h;
       const side = c.x < 0 ? 0 : 1;
       if (ny > .79 && nx < .55) {
+        const eyeBox = b.getSize(new THREE.Vector3());
+        if (Math.abs(c.x) > w * .07 && Math.abs(c.x) < w * .34 && c.y > h * .80 && c.y < h * .91 && eyeBox.x < h * .22 && eyeBox.y < h * .22 && b.max.z > 0.02) {
+          rig.blinkEyes.push({ mesh, scaleY: mesh.scale.y, x: c.x });
+        }
         moveMeshInto(mesh, rig.head); parts.head++;
       } else if (ny < .40 && nx < .48) {
         const stage = ny < .105 ? 2 : ny < .25 ? 1 : 0;
@@ -103,6 +107,8 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
         parts.other++;
       }
     }
+    rig.blinkEyes.sort((a, b) => Math.abs(a.x) - Math.abs(b.x));
+    rig.blinkEyes = rig.blinkEyes.slice(0, 2);
     rootGroup.add(model);
     rootGroup.position.set(0, 0, 0);
     rootGroup.updateMatrixWorld(true);
@@ -154,19 +160,15 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
       const idle = mode.value === 'idle';
       const listening = mode.value === 'listening';
       const speaking = mode.value === 'speaking';
-      // Cada tanto NEXO hace un gesto breve de inspección/tacto frente a sí,
-      // sin desplazar el modelo completo ni alterar su geometría.
-      const phase = t % 16;
-      const touchGesture = idle ? Math.pow(Math.max(0, Math.sin(Math.PI * Math.max(0, Math.min(1, (phase - 8.2) / 1.7)))), 1.25) : 0;
       if (rig.head) {
         const gazePitch = mode.gaze === 'up' ? -.20 : mode.gaze === 'down' || mode.gaze === 'hands' ? .26 : 0;
-        rig.head.rotation.x = gazePitch + Math.sin(t * 1.15) * .018 - touchGesture * .10;
-        rig.head.rotation.y = Math.sin(t * .42) * .035;
-        rig.head.rotation.z = Math.sin(t * .63) * .012;
+        rig.head.rotation.x = gazePitch + Math.sin(t * 1.15) * .018;
+        rig.head.rotation.y = Math.sin(t * .42) * .025;
+        rig.head.rotation.z = Math.sin(t * .63) * .008;
       }
       if (rig.torso) {
-        rig.torso.rotation.x = (speaking ? -.035 : 0) + Math.sin(t * 1.7) * (idle ? .012 : .006) - touchGesture * .055;
-        rig.torso.rotation.z = Math.sin(t * .72) * (idle ? .012 : .006);
+        rig.torso.rotation.x = (speaking ? -.025 : 0) + Math.sin(t * 1.7) * (idle ? .009 : .004);
+        rig.torso.rotation.z = Math.sin(t * .72) * (idle ? .008 : .004);
       }
       rig.shoulders.forEach((p, i) => {
         const sign = i === 0 ? -1 : 1;
@@ -174,21 +176,20 @@ import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/j
         if (speaking) p.rotation.z += sign * (.10 + Math.sin(t * 3.2) * .08);
         p.rotation.x = listening ? -.035 : 0;
         if (mode.gaze === 'hands') p.rotation.x -= .25;
-        // Brazo derecho: gesto natural de acercar la mano a una pantalla.
-        if (i === 1) p.rotation.x -= touchGesture * .58;
       });
       rig.elbows.forEach((p, i) => {
         p.rotation.z = (speaking ? (i ? -.12 : .12) : 0) + Math.sin(t * 1.8 + i) * .025;
         if (mode.gaze === 'hands') p.rotation.z += i ? -.18 : .18;
-        if (i === 1) p.rotation.z -= touchGesture * .30;
       });
       rig.wrists.forEach((p, i) => {
         p.rotation.z = Math.sin(t * 2.2 + i) * (speaking ? .16 : .035);
-        if (i === 1) p.rotation.z += touchGesture * .12;
       });
       rig.hips.forEach((p, i) => { p.rotation.z = Math.sin(t * .8 + i) * .018; });
       rig.knees.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .018; });
-      rig.ankles.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .014; });
+      rig.ankles.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .012; });
+      const blinkPhase = t % 4.7;
+      const blink = blinkPhase < .16 ? Math.sin(Math.PI * blinkPhase / .16) : 0;
+      rig.blinkEyes.forEach(eye => { eye.mesh.scale.y = eye.scaleY * (1 - blink * .88); });
     }
     renderer.render(scene, camera);
   }
