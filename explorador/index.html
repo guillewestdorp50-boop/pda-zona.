@@ -696,6 +696,7 @@ async function checkForAppUpdate(manual=false){
  if(!window.AndroidUpdater){if(manual&&status)status.textContent='El actualizador está disponible únicamente dentro de la aplicación Android.';return}
  if(!navigator.onLine){if(status)status.textContent='Conectate a internet para buscar actualizaciones.';return}
  if(manual&&btn){btn.disabled=true;btn.textContent='Comprobando…'}
+ // Expresión regular con escapes simples: permite reconocer 1.0.79 en nombres de APK y versión instalada.
  const parseVersion=value=>{
   const match=String(value||'').match(/(\d+)\.(\d+)\.(\d+)/);
   return match?match.slice(1).map(Number):null;
