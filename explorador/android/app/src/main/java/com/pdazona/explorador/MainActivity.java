@@ -366,12 +366,13 @@ public class MainActivity extends Activity {
                 HttpURLConnection connection = null;
                 JSONObject result = new JSONObject();
                 try {
-                    URL url = new URL("https://api.github.com/repos/guillewestdorp50-boop/pda-zona./releases?per_page=30");
+                    URL url = new URL("https://raw.githubusercontent.com/guillewestdorp50-boop/pda-zona./exploradores-robot-lab/explorador/update-manifest.json");
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setRequestMethod("GET");
                     connection.setConnectTimeout(15000);
                     connection.setReadTimeout(20000);
-                    connection.setUseCaches(true);
+                    connection.setUseCaches(false);
+                    connection.setRequestProperty("Cache-Control", "no-cache");
                     connection.setRequestProperty("Accept", "application/vnd.github+json");
                     connection.setRequestProperty("User-Agent", "Exploradores-Android-Updater");
                     int code = connection.getResponseCode();
@@ -391,7 +392,9 @@ public class MainActivity extends Activity {
                         String line;
                         while ((line = reader.readLine()) != null) body.append(line);
                     }
-                    JSONArray source = new JSONArray(body.toString());
+                    JSONObject manifest = new JSONObject(body.toString());
+                    JSONArray source = manifest.optJSONArray("releases");
+                    if (source == null) throw new Exception("El manifiesto de actualizaciones no contiene versiones.");
                     JSONArray releases = new JSONArray();
                     for (int i = 0; i < source.length(); i++) {
                         JSONObject item = source.getJSONObject(i);
