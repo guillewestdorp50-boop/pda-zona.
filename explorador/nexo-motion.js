@@ -1,245 +1,197 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/FBXLoader.js';
+import * as THREE from 'three';
 
 (() => {
   const hero = document.querySelector('.hero');
-  const viewer = document.getElementById('nexoModel');
-  if (!hero) return;
+  if (!hero || window.NexoMotion) return;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.01, 100);
+  camera.position.set(0, 1.12, 5.25);
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.88;
+  renderer.toneMappingExposure = 1.05;
   renderer.setClearColor(0x000000, 0);
   renderer.domElement.id = 'nexoMotionCanvas';
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;';
   hero.insertBefore(renderer.domElement, hero.querySelector('.hud'));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x303b52, 2.0); scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xffffff, 2.3); key.position.set(3, 5, 5); scene.add(key);
+  const fill = new THREE.DirectionalLight(0x68eaff, 1.15); fill.position.set(-4, 2, 2); scene.add(fill);
+  const rim = new THREE.PointLight(0x42dfff, 2.2, 7); rim.position.set(0, 2.5, -1.5); scene.add(rim);
 
-  scene.add(new THREE.HemisphereLight(0xc9f5ff, 0x10243b, 0.9));
-  const key = new THREE.DirectionalLight(0xffffff, 1.25);
-  key.position.set(3, 5, 5); scene.add(key);
-  const fill = new THREE.DirectionalLight(0x39cfff, 0.65);
-  fill.position.set(-4, 2, -3); scene.add(fill);
-  const rim = new THREE.PointLight(0x35dfff, 3.5, 8);
-  rim.position.set(0, 2.1, 1.8); scene.add(rim);
+  const root = new THREE.Group(); scene.add(root);
+  const mat = (color, metalness=0.12, roughness=0.32, emissive=0x000000, intensity=0) =>
+    new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive, emissiveIntensity:intensity });
+  const white = mat(0xf5f8fb, 0.18, 0.24);
+  const whiteShade = mat(0xdce4ec, 0.28, 0.3);
+  const graphite = mat(0x424653, 0.62, 0.28);
+  const dark = mat(0x171c27, 0.35, 0.2);
+  const cyan = mat(0x35d9ee, 0.35, 0.22, 0x08aabd, 0.45);
+  const cyanLight = mat(0x9af7ff, 0.12, 0.18, 0x45eaff, 1.2);
+  const pink = mat(0xf07d9c, 0.2, 0.3);
+  const orange = mat(0xf28b4c, 0.28, 0.27);
+  const eyeBlack = mat(0x07121d, 0.15, 0.08);
+  const eyeWhite = new THREE.MeshBasicMaterial({color:0xffffff});
+  const sphere = (parent, name, position, scale, material, geometry) => {
+    const mesh = new THREE.Mesh(geometry || new THREE.SphereGeometry(1, 40, 28), material);
+    mesh.name=name; mesh.position.set(...position); mesh.scale.set(...scale); parent.add(mesh); return mesh;
+  };
+  const box = (parent, name, position, size, material, radiusSegments=1) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+    mesh.name=name; mesh.position.set(...position); parent.add(mesh); return mesh;
+  };
+  const cylinder = (parent, name, position, radiusTop, radiusBottom, height, material, axis='y') => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop,radiusBottom,height,32),material);
+    mesh.name=name; mesh.position.set(...position);
+    if(axis==='x') mesh.rotation.z=Math.PI/2;
+    parent.add(mesh); return mesh;
+  };
+  const capsule = (parent, name, position, radius, length, material) => {
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius,length,8,24),material);
+    mesh.name=name; mesh.position.set(...position); parent.add(mesh); return mesh;
+  };
+  const torus = (parent,name,position,radius,tube,material,rotation=[0,0,0]) => {
+    const mesh=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,16,56),material);
+    mesh.name=name; mesh.position.set(...position); mesh.rotation.set(...rotation); parent.add(mesh); return mesh;
+  };
 
-  const rootGroup = new THREE.Group();
-  scene.add(rootGroup);
-  const clock = new THREE.Clock();
-  const rig = { head: null, shoulders: [], elbows: [], wrists: [], hips: [], knees: [], ankles: [], torso: null, blinkEyes: [] };
-  const mode = { value: 'idle', gaze: 'front' };
-  const gazeSequence = ['front', 'up', 'front', 'down', 'hands', 'front'];
-  let gazeSequenceIndex = 0;
-  let nextAutonomousGazeAt = 4.5;
-  const look = { current: new THREE.Vector3(0, 1.12, 0), target: new THREE.Vector3(0, 1.12, 0) };
-  let loaded = false, modelHeight = 2.2, modelWidth = 1.3;
-  // Parpadeo autónomo: intervalos irregulares y algún doble parpadeo natural.
-  let blinkStartedAt = -1;
-  let blinkDuration = 0.16;
-  let nextBlinkAt = 2.8 + Math.random() * 2.4;
-  let secondBlinkPending = false;
-
-  function worldBox(object) {
-    object.geometry.computeBoundingBox();
-    return new THREE.Box3().setFromObject(object);
+  // Cabeza grande y redondeada, con aro exterior grafito.
+  const head = new THREE.Group(); head.position.set(0,1.62,0); root.add(head);
+  sphere(head,'Casco exterior',[0,0,0],[0.59,0.52,0.39],graphite);
+  sphere(head,'Carcasa blanca',[0,0.005,0.035],[0.535,0.465,0.375],white);
+  // Visera frontal oscura, ojos grandes y anillos turquesa.
+  sphere(head,'Panel facial',[0,-0.025,0.345],[0.445,0.315,0.075],dark);
+  const eyes=[];
+  for (const x of [-0.205,0.205]) {
+    const eye=new THREE.Group(); eye.position.set(x,0.015,0.414); head.add(eye);
+    sphere(eye,'Ojo negro',[0,0,0],[0.145,0.158,0.045],eyeBlack);
+    torus(eye,'Aro luminoso',[0,0,0.022],0.126,0.018,cyanLight);
+    sphere(eye,'Iris turquesa',[0,0,0.035],[0.092,0.102,0.018],cyan);
+    sphere(eye,'Pupila',[0,0,0.05],[0.052,0.064,0.014],eyeBlack);
+    sphere(eye,'Brillo',[ -0.034,0.045,0.068],[0.023,0.027,0.009],eyeWhite);
+    eyes.push(eye);
   }
-  function pivotAt(parent, point, name) {
-    const p = new THREE.Group();
-    p.name = name;
-    p.position.copy(point);
-    parent.add(p);
-    return p;
+  // Cejas y sonrisa curva.
+  const browMat=mat(0x262b35,0.1,0.55);
+  for(const x of [-0.205,0.205]){
+    const brow= capsule(head,'Ceja',[x,0.205,0.405],0.018,0.105,browMat);
+    brow.rotation.z=x<0?-0.12:0.12;
   }
-  function moveMeshInto(mesh, pivot) {
-    pivot.attach(mesh);
+  const smileCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.075,-0.205,0.414),new THREE.Vector3(0,-0.23,0.43),new THREE.Vector3(0.075,-0.205,0.414)
+  ]);
+  const smile=new THREE.Mesh(new THREE.TubeGeometry(smileCurve,20,0.012,8,false),browMat); smile.name='Sonrisa'; head.add(smile);
+  // Sensor frontal superior.
+  cylinder(head,'Sensor superior',[0,0.425,0.04],0.105,0.105,0.055,graphite);
+  cylinder(head,'Lente sensor',[0,0.458,0.04],0.066,0.066,0.018,cyan,'y');
+  sphere(head,'Punto sensor',[0,0.47,0.04],[0.028,0.012,0.028],cyanLight);
+  // Auriculares laterales con anillos y piezas rosas.
+  for(const side of [-1,1]){
+    cylinder(head,'Auricular exterior',[side*0.585,-0.005,0],0.19,0.19,0.19,graphite,'x');
+    cylinder(head,'Auricular celeste',[side*0.685,-0.005,0],0.145,0.145,0.09,cyan,'x');
+    cylinder(head,'Aro rosa',[side*0.735,-0.005,0],0.105,0.105,0.055,pink,'x');
+    sphere(head,'Punta lateral',[side*0.78,-0.005,0],[0.045,0.055,0.055],pink);
+    // Antenas con punta circular.
+    cylinder(head,'Antena',[side*0.39,0.62,0],0.012,0.012,0.27,graphite);
+    sphere(head,'Base antena',[side*0.39,0.49,0],[0.045,0.035,0.045],graphite);
+    torus(head,'Aro antena',[side*0.39,0.77,0],0.061,0.014,pink);
+    sphere(head,'Centro antena',[side*0.39,0.77,0],[0.043,0.043,0.025],pink);
   }
-  function makeArticulatedRig(model) {
-    model.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(model);
-    const size = bounds.getSize(new THREE.Vector3());
-    const center = bounds.getCenter(new THREE.Vector3());
-    const height = Math.max(size.y, 0.001);
-    const scale = 2.15 / height;
-    model.scale.setScalar(scale);
-    model.updateMatrixWorld(true);
-    const scaledBounds = new THREE.Box3().setFromObject(model);
-    const min = scaledBounds.min.clone(), max = scaledBounds.max.clone();
-    const s = scaledBounds.getSize(new THREE.Vector3());
-    modelHeight = s.y; modelWidth = s.x;
-    model.position.x -= (min.x + max.x) / 2;
-    model.position.y -= min.y;
-    model.position.z -= (min.z + max.z) / 2;
-    model.updateMatrixWorld(true);
 
-    const cx = 0, zc = 0, w = Math.max(s.x, 0.8), h = modelHeight;
-    const point = (x, y, z = zc) => new THREE.Vector3(x, y, z);
-    rig.head = pivotAt(rootGroup, point(0, h * .80), 'NEXO_HEAD_PIVOT');
-    rig.torso = pivotAt(rootGroup, point(0, h * .52), 'NEXO_TORSO_PIVOT');
-    for (const side of [-1, 1]) {
-      rig.shoulders.push(pivotAt(rootGroup, point(side * w * .19, h * .70), side < 0 ? 'NEXO_SHOULDER_R' : 'NEXO_SHOULDER_L'));
-      rig.elbows.push(pivotAt(rootGroup, point(side * w * .27, h * .49), side < 0 ? 'NEXO_ELBOW_R' : 'NEXO_ELBOW_L'));
-      rig.wrists.push(pivotAt(rootGroup, point(side * w * .29, h * .32), side < 0 ? 'NEXO_WRIST_R' : 'NEXO_WRIST_L'));
-      rig.hips.push(pivotAt(rootGroup, point(side * w * .105, h * .40), side < 0 ? 'NEXO_HIP_R' : 'NEXO_HIP_L'));
-      rig.knees.push(pivotAt(rootGroup, point(side * w * .11, h * .22), side < 0 ? 'NEXO_KNEE_R' : 'NEXO_KNEE_L'));
-      rig.ankles.push(pivotAt(rootGroup, point(side * w * .11, h * .075), side < 0 ? 'NEXO_ANKLE_R' : 'NEXO_ANKLE_L'));
+  // Cuello y torso compacto.
+  cylinder(root,'Cuello',[0,1.08,0],0.13,0.13,0.16,graphite);
+  const torso=new THREE.Group(); torso.position.set(0,0.91,0); root.add(torso);
+  sphere(torso,'Torso blanco',[0,0.13,0],[0.34,0.39,0.235],white);
+  sphere(torso,'Pecho superior',[0,0.24,0.018],[0.31,0.22,0.225],whiteShade);
+  box(torso,'Pantalla pecho',[0,0.27,0.224],[0.37,0.22,0.035],cyan);
+  for(const x of [-0.115,0,0.115]){
+    sphere(torso,'Botón naranja',[x,-0.005,0.224],[0.045,0.045,0.025],orange);
+  }
+  // Cintura y cadera.
+  sphere(root,'Cintura',[0,0.60,0],[0.24,0.14,0.19],graphite);
+  sphere(root,'Hebilla',[0,0.61,0.19],[0.10,0.07,0.035],orange);
+
+  const arms=[], forearms=[];
+  for(const side of [-1,1]){
+    const shoulder=new THREE.Group(); shoulder.position.set(side*0.37,1.14,0); root.add(shoulder); arms.push(shoulder);
+    sphere(shoulder,'Hombro',[0,0,0],[0.15,0.16,0.16],graphite);
+    sphere(shoulder,'Aro hombro',[0,0,0.035],[0.105,0.11,0.14],orange);
+    capsule(shoulder,'Brazo superior',[0,-0.16,0],0.085,0.17,whiteShade);
+    const elbow=new THREE.Group(); elbow.position.set(0,-0.31,0); shoulder.add(elbow); forearms.push(elbow);
+    sphere(elbow,'Codo',[0,0,0],[0.105,0.105,0.11],graphite);
+    capsule(elbow,'Antebrazo',[0,-0.15,0],0.09,0.15,white);
+    cylinder(elbow,'Pulsera celeste',[0,-0.29,0],0.12,0.12,0.075,cyan);
+    const hand=new THREE.Group(); hand.position.set(0,-0.36,0.015); elbow.add(hand);
+    sphere(hand,'Palma',[0,-0.035,0],[0.09,0.09,0.075],graphite);
+    for(let f=0;f<3;f++){
+      capsule(hand,'Dedo',[ (f-1)*0.052,-0.13,0.012],0.025,0.065,whiteShade);
     }
-
-    // Encadenar las articulaciones: el hombro debe arrastrar codo y muñeca.
-    // Conservar sus transformaciones mundiales al crear la jerarquía.
-    for (let i = 0; i < 2; i++) {
-      rig.shoulders[i].attach(rig.elbows[i]);
-      rig.elbows[i].attach(rig.wrists[i]);
-    }
-
-    const meshes = [];
-    model.traverse(obj => { if (obj.isMesh && obj.geometry) meshes.push(obj); });
-    const parts = { head: 0, torso: 0, arms: 0, hands: 0, legs: 0, other: 0 };
-    for (const mesh of meshes) {
-      const b = worldBox(mesh);
-      const c = b.getCenter(new THREE.Vector3());
-      const nx = Math.abs(c.x) / (w * .5);
-      const ny = c.y / h;
-      const side = c.x < 0 ? 0 : 1;
-      if (ny > .79 && nx < .55) {
-        const eyeBox = b.getSize(new THREE.Vector3());
-        if (Math.abs(c.x) > w * .07 && Math.abs(c.x) < w * .34 && c.y > h * .80 && c.y < h * .91 && eyeBox.x < h * .22 && eyeBox.y < h * .22 && b.max.z > 0.02) {
-          rig.blinkEyes.push({ mesh, scaleY: mesh.scale.y, x: c.x });
-        }
-        moveMeshInto(mesh, rig.head); parts.head++;
-      } else if (ny < .40 && nx < .48) {
-        const stage = ny < .105 ? 2 : ny < .25 ? 1 : 0;
-        moveMeshInto(mesh, rig[['hips','knees','ankles'][stage]][side]); parts.legs++;
-      } else if (nx > .22 && ny > .22 && ny < .78) {
-        if (ny < .40) { moveMeshInto(mesh, rig.wrists[side]); parts.hands++; }
-        else if (ny < .56) { moveMeshInto(mesh, rig.elbows[side]); parts.arms++; }
-        else { moveMeshInto(mesh, rig.shoulders[side]); parts.arms++; }
-      } else if (nx < .42 && ny >= .34 && ny <= .82) {
-        moveMeshInto(mesh, rig.torso); parts.torso++;
-      } else {
-        parts.other++;
-      }
-    }
-    rig.blinkEyes.sort((a, b) => Math.abs(a.x) - Math.abs(b.x));
-    rig.blinkEyes = rig.blinkEyes.slice(0, 2);
-    rootGroup.add(model);
-    rootGroup.position.set(0, 0, 0);
-    rootGroup.updateMatrixWorld(true);
-    console.info('[NEXO] Rig geométrico creado', { total: meshes.length, ...parts });
-    hero.classList.add('model-ready');
+    capsule(hand,'Pulgar',[side*-0.105,-0.07,0.015],0.025,0.055,whiteShade);
   }
 
-  function resize() {
-    const rect = hero.getBoundingClientRect();
-    const width = Math.max(1, rect.width), height = Math.max(1, rect.height);
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+  const legs=[];
+  for(const side of [-1,1]){
+    const hip=new THREE.Group(); hip.position.set(side*0.145,0.59,0); root.add(hip); legs.push(hip);
+    sphere(hip,'Cadera',[0,0,0],[0.13,0.13,0.13],graphite);
+    capsule(hip,'Muslo',[0,-0.15,0],0.085,0.16,whiteShade);
+    const knee=new THREE.Group(); knee.position.set(0,-0.29,0); hip.add(knee);
+    sphere(knee,'Rodilla',[0,0,0.015],[0.105,0.10,0.105],graphite);
+    sphere(knee,'Tapa rodilla',[0,0,0.09],[0.055,0.055,0.025],cyan);
+    capsule(knee,'Pantorrilla',[0,-0.16,0],0.09,0.16,white);
+    cylinder(knee,'Aro tobillo',[0,-0.30,0],0.105,0.105,0.07,orange);
+    const boot=new THREE.Group(); boot.position.set(0,-0.37,0.045); knee.add(boot);
+    sphere(boot,'Bota',[0,-0.045,0.06],[0.145,0.105,0.22],white);
+    sphere(boot,'Suela celeste',[0,-0.115,0.075],[0.15,0.025,0.22],cyan);
   }
-  function setGaze(name) {
-    mode.gaze = name;
-    const targets = {
-      front: [0, modelHeight * .53, 3.9],
-      up: [0, modelHeight * .66, 3.9],
-      down: [0, modelHeight * .38, 3.7],
-      hands: [0, modelHeight * .28, 3.15]
-    };
-    const v = targets[name] || targets.front;
-    look.target.set(v[0], v[1], v[2]);
+
+  // Escala y encuadre.
+  root.scale.setScalar(1.0);
+  const mode={value:'idle',gaze:'front'};
+  const clock=new THREE.Clock();
+  let blinkStart=-1, blinkLength=0.16, nextBlink=2.6+Math.random()*2.5;
+  function resize(){
+    const r=hero.getBoundingClientRect(); const w=Math.max(1,r.width),h=Math.max(1,r.height);
+    renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
   }
-  function setMode(value) { mode.value = value || 'idle'; }
-
-  const loader = new FBXLoader();
-  loader.load('./models/Friendly_Robot.fbx', model => {
-    makeArticulatedRig(model);
-    if (viewer) viewer.style.display = 'none';
-    loaded = true;
-    setGaze('front');
-  }, undefined, error => {
-    console.error('[NEXO] No se pudo cargar el FBX; se conserva el visor GLB.', error);
-    renderer.domElement.style.display = 'none';
-    if (viewer) viewer.style.display = '';
-    hero.classList.add('motion-fallback');
-  });
-
-  function animate() {
+  function setGaze(name){ mode.gaze=name||'front'; }
+  function setMode(name){ mode.value=name||'idle'; }
+  function animate(){
     requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), .05);
-    const t = clock.elapsedTime;
-    if (loaded && t >= nextAutonomousGazeAt) {
-      const nextGaze = gazeSequence[gazeSequenceIndex % gazeSequence.length];
-      gazeSequenceIndex++;
-      setGaze(nextGaze);
-      nextAutonomousGazeAt = t + (nextGaze === 'front' ? 2.8 : 1.9 + Math.random() * 1.4);
+    const dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
+    if(mode.gaze==='up') head.rotation.x=-0.10;
+    else if(mode.gaze==='down'||mode.gaze==='hands') head.rotation.x=0.11;
+    else head.rotation.x=Math.sin(t*0.65)*0.018;
+    head.rotation.y=Math.sin(t*0.38)*0.025;
+    torso.rotation.z=Math.sin(t*0.8)*0.012;
+    torso.position.y=0.91+Math.sin(t*1.6)*0.008;
+    // Brazos relajados; al hablar solo acompaña con pequeños gestos abiertos, nunca golpes.
+    arms.forEach((arm,i)=>{
+      const side=i===0?-1:1;
+      const base=side*0.10;
+      const talk=mode.value==='speaking'?0.12:0;
+      const listen=mode.value==='listening'?0.035:0;
+      arm.rotation.z=base+(i===0?-talk:talk)+Math.sin(t*1.25+i)*0.018;
+      arm.rotation.x=listen+Math.sin(t*0.9+i)*0.012;
+    });
+    forearms.forEach((arm,i)=>{
+      arm.rotation.z=(mode.value==='speaking'?(i===0?0.035:-0.035):0)+Math.sin(t*1.3+i)*0.012;
+    });
+    legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*1.25+i*Math.PI)*0.012;});
+    if(blinkStart<0&&t>=nextBlink){blinkStart=t;blinkLength=0.13+Math.random()*0.05;}
+    let blink=0;
+    if(blinkStart>=0){
+      const p=(t-blinkStart)/blinkLength;
+      if(p>=1){blinkStart=-1;nextBlink=t+2.8+Math.random()*3.6;}
+      else blink=Math.sin(Math.PI*Math.max(0,p));
     }
-    look.current.lerp(look.target, 1 - Math.pow(.001, dt));
-    camera.position.set(look.current.x, look.current.y, look.current.z);
-    camera.lookAt(0, modelHeight * .48, 0);
-    if (loaded) {
-      const idle = mode.value === 'idle';
-      const listening = mode.value === 'listening';
-      const speaking = mode.value === 'speaking';
-      if (rig.head) {
-        const gazePitch = mode.gaze === 'up' ? -.20 : mode.gaze === 'down' || mode.gaze === 'hands' ? .26 : 0;
-        rig.head.rotation.x = gazePitch + Math.sin(t * 1.15) * .018;
-        rig.head.rotation.y = Math.sin(t * .42) * .025;
-        rig.head.rotation.z = Math.sin(t * .63) * .008;
-      }
-      if (rig.torso) {
-        rig.torso.rotation.x = (speaking ? -.025 : 0) + Math.sin(t * 1.7) * (idle ? .009 : .004);
-        rig.torso.rotation.z = Math.sin(t * .72) * (idle ? .008 : .004);
-      }
-      rig.shoulders.forEach((p, i) => {
-        const sign = i === 0 ? -1 : 1;
-        // El brazo izquierdo del robot es el del lado +X (índice 1).
-        // Llevarlo a una posición vertical descendente en reposo.
-        const leftArmRest = i === 1 ? -1.25 : 0;
-        p.rotation.z = leftArmRest + sign * (idle ? .008 : 0);
-        p.rotation.x = listening && i === 1 ? -.02 : 0;
-        if (mode.gaze === 'hands' && i === 1) p.rotation.x -= .12;
-      });
-      rig.elbows.forEach((p, i) => {
-        // No volver a levantar el brazo izquierdo con gestos de voz o reposo.
-        p.rotation.z = i === 1 ? .10 : (speaking ? .06 : 0) + Math.sin(t * 1.8) * .008;
-      });
-      rig.wrists.forEach((p, i) => {
-        p.rotation.z = i === 1 ? 0 : Math.sin(t * 2.2) * (speaking ? .08 : .015);
-      });
-      rig.hips.forEach((p, i) => { p.rotation.z = Math.sin(t * .8 + i) * .018; });
-      rig.knees.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .018; });
-      rig.ankles.forEach((p, i) => { p.rotation.x = Math.sin(t * .9 + i) * .012; });
-      if (blinkStartedAt < 0 && t >= nextBlinkAt) {
-        blinkStartedAt = t;
-        blinkDuration = 0.14 + Math.random() * 0.055;
-      }
-      let blink = 0;
-      if (blinkStartedAt >= 0) {
-        const phase = (t - blinkStartedAt) / blinkDuration;
-        if (phase >= 1) {
-          blinkStartedAt = -1;
-          if (secondBlinkPending) {
-            secondBlinkPending = false;
-            nextBlinkAt = t + 0.11;
-          } else {
-            secondBlinkPending = Math.random() < 0.22;
-            nextBlinkAt = t + (secondBlinkPending ? 0.12 : 2.7 + Math.random() * 3.8);
-          }
-        } else {
-          // Cierre y apertura suaves; la malla del ojo se comprime casi por completo.
-          blink = Math.sin(Math.PI * Math.max(0, phase));
-        }
-      }
-      rig.blinkEyes.forEach(eye => {
-        eye.mesh.scale.y = eye.scaleY * (1 - blink * .96);
-      });
-    }
-    renderer.render(scene, camera);
+    eyes.forEach(eye=>{eye.scale.y=1-blink*0.94;});
+    renderer.render(scene,camera);
   }
-  const observer = new ResizeObserver(resize);
-  observer.observe(hero);
-  resize();
-  window.NexoMotion = { setGaze, setMode };
+  const observer=new ResizeObserver(resize); observer.observe(hero); resize();
+  window.NexoMotion={setGaze,setMode};
+  hero.classList.add('model-ready');
+  const oldViewer=document.getElementById('nexoModel'); if(oldViewer) oldViewer.style.display='none';
   animate();
 })();
