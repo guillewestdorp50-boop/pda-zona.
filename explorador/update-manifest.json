@@ -2,6 +2,15 @@
   "schema": 1,
   "releases": [
     {
+      "tag_name": "exploradores-v",
+      "assets": [
+        {
+          "name": "Exploradores-NEXO-.apk",
+          "browser_download_url": "https://github.com/guillewestdorp50-boop/pda-zona./releases/download/exploradores-v/Exploradores-NEXO-.apk"
+        }
+      ]
+    },
+    {
       "tag_name": "exploradores-v1.0.80",
       "assets": [
         {
