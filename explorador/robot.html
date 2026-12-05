@@ -131,6 +131,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 
 
 /* Los movimientos de mirada son autónomos; no hay controles manuales en pantalla. */
+.hero model-viewer{display:none!important}
 </style>
 </head>
 <body>
@@ -360,4 +361,5 @@ nexoUpdateButton.addEventListener('click', () => {
 setTimeout(() => checkNexoUpdate(false), 5000);
 </script>
 
+<script type="module" src="./nexo-motion.js"></script>
 </body></html>
