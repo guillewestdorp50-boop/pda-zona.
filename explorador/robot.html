@@ -220,11 +220,14 @@ document.getElementById('back').addEventListener('click',()=>{
 checkCore();
 
 // Actualizador integrado de NEXO: conserva el mismo paquete y firma de instalación.
+let nexoUpdateCheckInFlight=false;
 async function checkNexoUpdate(manual=false){
  const btn=document.getElementById('updateBtn');
  if(!window.AndroidUpdater||!window.AndroidUpdater.fetchReleases){if(manual)addMessage('El actualizador está disponible dentro de la aplicación Android.','bot');return;}
  if(!navigator.onLine){if(manual)addMessage('Conectate a internet para buscar una actualización.','bot');return;}
- if(manual){btn.disabled=true;btn.textContent='BUSCANDO…';}
+ if(nexoUpdateCheckInFlight)return;
+ nexoUpdateCheckInFlight=true;
+ btn.disabled=true;btn.textContent='BUSCANDO…';
  try{
   const releases=await new Promise((resolve,reject)=>{
    const callback='__nexoReleaseResult';let finished=false;
@@ -245,6 +248,7 @@ async function checkNexoUpdate(manual=false){
   btn.disabled=false;btn.textContent='⬆ NEXO '+latest.version.join('.');
   btn.onclick=()=>{if(confirm('Hay una nueva versión de NEXO ('+latest.version.join('.')+'). ¿Querés instalarla ahora?')){btn.disabled=true;btn.textContent='DESCARGANDO…';window.AndroidUpdater.installUpdate(asset.browser_download_url);}};
  }catch(error){btn.disabled=false;btn.textContent='↻ REINTENTAR';if(manual)addMessage(error.message||'No se pudo buscar la actualización.','bot');}
+ finally{nexoUpdateCheckInFlight=false;}
 }
 document.getElementById('updateBtn').addEventListener('click',()=>checkNexoUpdate(true));
 setTimeout(()=>checkNexoUpdate(false),5000);
