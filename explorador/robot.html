@@ -69,12 +69,50 @@ header{display:flex;align-items:center;justify-content:space-between;border-bott
 button{cursor:pointer}button:active{transform:scale(.97)}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{opacity:.55;box-shadow:0 0 4px #5cf4ff,0 0 12px #00cfff}}
 @media(max-height:650px){.hero{flex-basis:26%;min-height:145px}.core{width:115px}#shell{gap:7px;padding:8px}.msg{font-size:13px;padding:8px 10px}}
+
+/* Diseño NEXO modelo 1: casco con gorra, antena, torso y cuerpo completo */
+.robot{width:min(78%,290px);height:96%;bottom:2px;filter:drop-shadow(0 0 18px #16cfff66)}
+.core{top:2%;width:clamp(104px,27vw,148px);aspect-ratio:1.08;border-radius:42% 42% 38% 38%;background:linear-gradient(145deg,#f8ffff 0,#c5e7f4 17%,#668eaa 35%,#143650 65%,#061827 82%);border:2px solid #b7f4ff;box-shadow:inset -12px -15px 22px #020c18,inset 7px 8px 17px #fff,0 0 28px #18cfffbb}
+.core:before{left:12%;right:12%;top:29%;height:43%;border-radius:34% 34% 40% 40%;background:linear-gradient(160deg,#020914,#061a2b 70%,#102d43);border:2px solid #a2edff;box-shadow:inset 0 0 18px #00bfff66,0 0 10px #21dfff66}
+.core:after{bottom:-7%;left:34%;width:32%;height:12%;border-radius:0 0 12px 12px;background:linear-gradient(90deg,#102e45,#d5f4ff,#163c58);border:1px solid #83edff}
+.eye{top:43%;width:15%;height:15%;background:#67f7ff;box-shadow:0 0 12px #5cf4ff,0 0 27px #00cfff}
+.eye.left{left:27%}.eye.right{right:27%}
+.mouth{top:65%;width:24%;height:8%;border-bottom:3px solid #70f7ff}
+.robot-cap{position:absolute;z-index:7;top:-1%;left:17%;width:66%;height:15%;border-radius:75% 75% 20% 20%;background:linear-gradient(155deg,#244d77 0,#102e50 65%,#071a31);border:2px solid #70dfff;box-shadow:inset 0 5px 9px #9beaff55,0 0 14px #09cfff77;transform:rotate(-5deg)}
+.robot-cap:before{content:"";position:absolute;left:-12%;bottom:-15%;width:75%;height:27%;border-radius:80% 15% 55% 45%;background:linear-gradient(90deg,#0b2745,#285d8c);border:1px solid #70dfff}
+.robot-cap:after{content:"N";position:absolute;right:20%;top:18%;font:900 12px Arial;color:#8beeff;text-shadow:0 0 8px #00dfff}
+.antenna{position:absolute;z-index:6;top:-4%;right:17%;height:19%;width:4px;border-radius:4px;background:linear-gradient(#d9ffff,#31cfff,#174b7a);box-shadow:0 0 9px #00dfff}
+.antenna:before{content:"";position:absolute;top:-4px;left:-3px;width:10px;height:10px;border-radius:50%;background:#9ffaff;box-shadow:0 0 10px #00dfff}
+.earpod{position:absolute;z-index:5;top:15%;width:15%;height:23%;border-radius:40%;background:linear-gradient(90deg,#173b5a,#d7f4ff 45%,#5687a6 75%,#102b45);border:2px solid #86eaff;box-shadow:0 0 12px #20dfff88}
+.earpod.left{left:8%}.earpod.right{right:8%}
+.earpod:after{content:"";position:absolute;inset:24%;border-radius:50%;border:2px solid #164b70;box-shadow:inset 0 0 5px #00dfff,0 0 5px #00dfff}
+.neck{position:absolute;z-index:1;top:31%;left:43%;width:14%;height:9%;border-radius:10px;background:linear-gradient(90deg,#071a2b,#a9d8e9,#183d5b);border:1px solid #83eaff}
+.torso{z-index:2;bottom:27%;width:48%;height:34%;border-radius:34% 34% 28% 28%;background:linear-gradient(145deg,#fff 0,#d4edf6 20%,#719ab5 42%,#173e5c 78%);border:2px solid #9ceeff;box-shadow:inset -9px -10px 16px #06182a,inset 6px 6px 12px #fff,0 0 22px #17cfffaa}
+.torso:before{inset:13% 16% 13%;border-radius:25%;background:linear-gradient(145deg,#163e5c,#061a2d);border:1px solid #70edff99}
+.chest-light{top:28%;width:34%;border:3px solid #b8faff;background:radial-gradient(circle at 35% 30%,#fff,#68f7ff 35%,#087eb5 75%);box-shadow:0 0 14px #24eaff,0 0 30px #00bfff}
+.shoulder{z-index:3;top:41%;width:24%;height:17%;background:linear-gradient(145deg,#f8ffff,#9cc6da 42%,#234d6c 75%);border:2px solid #8beaff}
+.shoulder.left{left:9%}.shoulder.right{right:9%}
+.arm{z-index:2;top:49%;width:15%;height:27%;border-radius:35px;background:linear-gradient(90deg,#163c5c,#e1f8ff 42%,#6596b4 75%,#102e4b);border:2px solid #80eaff;box-shadow:inset 2px 0 5px #fff,0 0 10px #00cfff66}
+.arm.left{left:8%;transform:rotate(18deg)}.arm.right{right:8%;transform:rotate(-18deg)}
+.hand{z-index:4;top:72%;width:18%;height:10%;border-radius:42% 42% 35% 35%;background:linear-gradient(145deg,#f1ffff,#8bbbd1 48%,#214967);border:2px solid #86eaff}
+.hand.left{left:5%}.hand.right{right:5%}
+.hand:before,.hand:after{top:-35%;height:68%;background:linear-gradient(90deg,#214b68,#e0faff,#376b89)}
+.pelvis{position:absolute;z-index:2;bottom:19%;left:50%;transform:translateX(-50%);width:31%;height:13%;border-radius:25% 25% 38% 38%;background:linear-gradient(145deg,#eafaff,#6d9cb8 45%,#163a58);border:2px solid #83eaff}
+.leg{position:absolute;z-index:1;bottom:7%;width:17%;height:24%;border-radius:22px 22px 17px 17px;background:linear-gradient(90deg,#173c5b,#d9f2fb 42%,#6797b4 78%,#153550);border:2px solid #83eaff;box-shadow:inset 2px 0 5px #fff9,0 0 12px #00cfff55}
+.leg.left{left:31%;transform:rotate(3deg)}.leg.right{right:31%;transform:rotate(-3deg)}
+.boot{position:absolute;z-index:3;bottom:1%;width:23%;height:11%;border-radius:35% 35% 22% 22%;background:linear-gradient(160deg,#f5ffff,#9fc6d9 42%,#244b69 85%);border:2px solid #8beaff;box-shadow:0 0 12px #00cfff66}
+.boot.left{left:25%}.boot.right{right:25%}
+.boot:after{content:"";position:absolute;bottom:5%;left:10%;right:10%;height:3px;border-radius:4px;background:#52eaff;box-shadow:0 0 8px #00dfff}
+.robot.speaking .antenna:before{animation:pulse .45s ease-in-out infinite}
+.hero.speaking .chest-light{animation:chestTalk .38s ease-in-out infinite alternate}
+@media(max-height:650px){.robot{height:94%;width:min(70%,250px)}}
+
 </style>
 </head>
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><div class="robot"><div class="arm left"></div><div class="arm right"></div><div class="shoulder left"></div><div class="shoulder right"></div><div class="torso"><i class="chest-light"></i></div><div class="hand left"></div><div class="hand right"></div><div class="core"><i class="eye left"></i><i class="eye right"></i><i class="mouth" id="nexoMouth"></i></div></div><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><div class="robot"><div class="antenna"></div><div class="robot-cap"></div><div class="earpod left"></div><div class="earpod right"></div><div class="neck"></div><div class="arm left"></div><div class="arm right"></div><div class="shoulder left"></div><div class="shoulder right"></div><div class="torso"><i class="chest-light"></i></div><div class="pelvis"></div><div class="leg left"></div><div class="leg right"></div><div class="boot left"></div><div class="boot right"></div><div class="hand left"></div><div class="hand right"></div><div class="core"><i class="eye left"></i><i class="eye right"></i><i class="mouth" id="nexoMouth"></i></div></div><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
