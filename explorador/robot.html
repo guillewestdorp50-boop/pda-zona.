@@ -26,6 +26,11 @@ header{display:flex;align-items:center;justify-content:space-between;border-bott
 .eye{position:absolute;z-index:3;top:39%;width:13%;height:13%;border-radius:50%;background:#75f7ff;box-shadow:0 0 9px #5cf4ff,0 0 23px #00cfff;animation:pulse 2.6s ease-in-out infinite}
 .eye.left{left:31%}.eye.right{right:31%}
 .core:after{content:"";position:absolute;bottom:-12%;left:28%;width:44%;height:20%;border-radius:0 0 18px 18px;background:linear-gradient(90deg,#183d5a,#9ac8d9,#163650);border:1px solid #68e5ff}
+.mouth{position:absolute;z-index:4;left:50%;top:58%;width:25%;height:10%;transform:translateX(-50%);border:0;border-bottom:3px solid #70f7ff;border-radius:0 0 50% 50%;filter:drop-shadow(0 0 5px #22eaff);transform-origin:center center}
+.hero.speaking .mouth{height:17%;width:18%;top:55%;border:2px solid #70f7ff;border-radius:45% 45% 55% 55%;background:#21d9ff;box-shadow:0 0 12px #22eaff, inset 0 0 8px #d8ffff;animation:talk 190ms ease-in-out infinite alternate}
+.hero.listening .core{box-shadow:inset -12px -15px 22px #020c18,inset 7px 8px 17px #fff9,0 0 42px #18cfffdd}
+.hero.listening .eye{animation:pulse .75s ease-in-out infinite}
+@keyframes talk{from{transform:translateX(-50%) scaleY(.45)}to{transform:translateX(-50%) scaleY(1.12)}}
 .hud{position:absolute;z-index:4;color:#69eaff;font:10px ui-monospace,monospace;letter-spacing:2px;text-shadow:0 0 10px #0cf}.hud.left{left:18px;top:22px}.hud.right{right:18px;bottom:22px;text-align:right}
 .hero-label{position:absolute;z-index:5;bottom:13px;left:0;right:0;text-align:center;font:700 9px ui-monospace,monospace;letter-spacing:3px;color:#a1f5ff}
 .statusline{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font:10px ui-monospace,monospace;letter-spacing:1px;padding:0 4px}
@@ -51,7 +56,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><div class="core"><i class="eye left"></i><i class="eye right"></i></div><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><div class="core"><i class="eye left"></i><i class="eye right"></i><i class="mouth" id="nexoMouth"></i></div><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
@@ -109,13 +114,24 @@ document.getElementById('form').addEventListener('submit',e=>{
  e.preventDefault();const text=entry.value.trim();if(!text||busy)return;
  addMessage(text,'user');entry.value='';sendToNexo(text);
 });
-window.onNativeSpeechStatus=function(status){voiceState.textContent=status;};
+function setNexoMode(mode){
+ const hero=document.querySelector('.hero');
+ hero.classList.toggle('speaking',mode==='speaking');
+ hero.classList.toggle('listening',mode==='listening');
+}
+window.onNativeSpeechStart=function(){setNexoMode('speaking');voiceState.textContent='NEXO HABLANDO';};
+window.onNativeSpeechDone=function(){setNexoMode('');voiceState.textContent='LISTO';};
+window.onNativeSpeechStatus=function(status){
+ voiceState.textContent=status;
+ if(status==='ESCUCHANDO'||status==='ACTIVANDO MICRÓFONO')setNexoMode('listening');
+ else if(status==='LISTO'||status==='VOZ RECIBIDA')setNexoMode('');
+};
 window.onNativeSpeechResult=function(transcript){
  document.getElementById('mic').setAttribute('aria-pressed','false');
  entry.value=transcript;voiceState.textContent='VOZ RECIBIDA';document.getElementById('form').requestSubmit();
 };
 window.onNativeSpeechError=function(message){
- document.getElementById('mic').setAttribute('aria-pressed','false');
+ setNexoMode('');document.getElementById('mic').setAttribute('aria-pressed','false');
  voiceState.textContent='MICRÓFONO LISTO';addMessage(message,'bot');
 };
 document.getElementById('mic').addEventListener('click',()=>{
@@ -131,7 +147,7 @@ document.getElementById('mic').addEventListener('click',()=>{
  try{rec.start();}catch(e){voiceState.textContent='NO DISPONIBLE';document.getElementById('mic').setAttribute('aria-pressed','false');}
 });
 document.getElementById('back').addEventListener('click',()=>{
- if(window.AndroidSpeech&&window.AndroidSpeech.stop)window.AndroidSpeech.stop();
+ setNexoMode('');if(window.AndroidSpeech&&window.AndroidSpeech.stop)window.AndroidSpeech.stop();
  if(window.AndroidApp&&window.AndroidApp.exit)window.AndroidApp.exit();else window.history.back();
 });
 checkCore();
