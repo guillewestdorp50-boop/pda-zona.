@@ -112,14 +112,14 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 /* NEXO: mostrar exclusivamente el archivo original Friendly_Robot.glb subido por el usuario. */
 .hero model-viewer{position:absolute;z-index:3;inset:0;width:100%;height:100%;background:transparent;--poster-color:transparent;filter:drop-shadow(0 0 18px #16cfff88);pointer-events:none}
 /* NEXO VIDA: respiración, balanceo y reacciones del cuerpo 3D */
-.hero model-viewer{transform-origin:50% 78%;animation:nexoIdleLife 5.2s ease-in-out infinite;will-change:transform,filter}
+.hero model-viewer{transform-origin:50% 78%;animation:nexoIdleLife 5.2s ease-in-out infinite;will-change:transform,filter;pointer-events:none}
 .hero.listening model-viewer{animation:nexoListenLife 1.65s ease-in-out infinite}
 .hero.speaking model-viewer{animation:nexoSpeakLife .72s ease-in-out infinite;filter:drop-shadow(0 0 28px #54edffcc) brightness(1.12)}
-@keyframes nexoIdleLife{0%,100%{transform:translate3d(0,2px,0) rotateZ(-.45deg) scale(1)}50%{transform:translate3d(0,-9px,0) rotateZ(.55deg) scale(1.012)}}
-@keyframes nexoListenLife{0%,100%{transform:translate3d(0,-3px,0) rotateZ(0) scale(1.015)}50%{transform:translate3d(0,-8px,0) rotateZ(-1.8deg) scale(1.035)}}
-@keyframes nexoSpeakLife{0%,100%{transform:translate3d(0,-2px,0) rotateZ(-.3deg) scale(1)}50%{transform:translate3d(0,-7px,0) rotateZ(.7deg) scale(1.018)}}
-.hero.listening .orbit{animation-duration:7s;opacity:1}
-.hero.speaking .orbit{animation-duration:3.8s;filter:drop-shadow(0 0 9px #54edff)}
+@keyframes nexoIdleLife{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(0,-2px,0) scale(1.008)}}
+@keyframes nexoListenLife{0%,100%{transform:translate3d(0,0,0) scale(1.008)}50%{transform:translate3d(0,-2px,0) scale(1.016)}}
+@keyframes nexoSpeakLife{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(0,-1px,0) scale(1.01)}}
+.hero .orbit{animation:none!important;opacity:.72}
+.hero.speaking .orbit{filter:drop-shadow(0 0 9px #54edff)}
 @media(prefers-reduced-motion:reduce){.hero model-viewer,.hero .orbit{animation:none!important}}
 
 .robot{display:none!important}
@@ -132,7 +132,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly_Robot.glb" alt="NEXO, Friendly Robot original azul y plateado" disable-zoom interaction-prompt="none" auto-rotate auto-rotate-delay="0" rotation-per-second="10deg" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly_Robot.glb" alt="NEXO, Friendly Robot original azul y plateado" disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
