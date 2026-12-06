@@ -9,6 +9,7 @@ import android.speech.RecognitionListener;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -314,6 +316,15 @@ public class MainActivity extends Activity {
 
     private final class AppBridge {
         @JavascriptInterface public void exit() { runOnUiThread(() -> finish()); }
+        @JavascriptInterface public String getInstallId() {
+            SharedPreferences prefs = getSharedPreferences("nexo_private_installation", MODE_PRIVATE);
+            String id = prefs.getString("install_id", null);
+            if (id == null || id.trim().isEmpty()) {
+                id = UUID.randomUUID().toString();
+                prefs.edit().putString("install_id", id).apply();
+            }
+            return id;
+        }
     }
 
     private void notifyNexoSpeech(String callback) {
