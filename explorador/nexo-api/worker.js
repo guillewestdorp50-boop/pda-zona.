@@ -202,6 +202,7 @@ export default {
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
         return json({ error: "No llegó un mensaje válido." }, 400);
       }
+      const inferenceStartedAt = Date.now();
       const result = await env.AI.run(MODEL, {
         messages: [
           { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getSimulationPrompt(simulationMode) },
