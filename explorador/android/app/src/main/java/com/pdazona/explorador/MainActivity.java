@@ -122,22 +122,33 @@ public class MainActivity extends Activity {
                         if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechDone");
                     }
                 });
+                // Recuperar la voz elegida; si no existe, conservar el perfil anterior como predeterminado.
+                String preferredVoice = getPreferences(MODE_PRIVATE).getString("nexo_tts_voice", "");
+                boolean selected = false;
+                if (tts.getVoices() != null) {
+                    for (Voice voice : tts.getVoices()) {
+                        if (voice.getName() != null && voice.getName().equals(preferredVoice)) {
+                            tts.setVoice(voice);
+                            selected = true;
+                            break;
+                        }
+                    }
+                    if (!selected) {
+                        for (Voice voice : tts.getVoices()) {
+                            if (voice.getLocale() != null
+                                && "es".equalsIgnoreCase(voice.getLocale().getLanguage())
+                                && voice.getName() != null
+                                && voice.getName().toLowerCase(Locale.ROOT).startsWith("es-us-x-esd")) {
+                                tts.setVoice(voice);
+                                break;
+                            }
+                        }
+                    }
+                }
                 ttsReady = true;
                 if (pendingSpeech != null && !pendingSpeech.trim().isEmpty()) {
                     tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH, null, "exploradores-voice");
                     pendingSpeech = null;
-                }
-                // Voz elegida por el usuario: Google español de Estados Unidos, familia ESD.
-                if (tts.getVoices() != null) {
-                    for (Voice voice : tts.getVoices()) {
-                        if (voice.getLocale() != null
-                            && "es".equalsIgnoreCase(voice.getLocale().getLanguage())
-                            && voice.getName() != null
-                            && voice.getName().toLowerCase(Locale.ROOT).startsWith("es-us-x-esd")) {
-                            tts.setVoice(voice);
-                            break;
-                        }
-                    }
                 }
             }
         });
@@ -497,6 +508,67 @@ public class MainActivity extends Activity {
     }
 
     private final class SpeechBridge {
+        @JavascriptInterface public void getVoices() {
+            runOnUiThread(() -> {
+                JSONArray available = new JSONArray();
+                if (tts != null && ttsReady && tts.getVoices() != null) {
+                    List<Voice> spanish = new ArrayList<>();
+                    for (Voice voice : tts.getVoices()) {
+                        if (voice.getLocale() != null && "es".equalsIgnoreCase(voice.getLocale().getLanguage())) spanish.add(voice);
+                    }
+                    Collections.sort(spanish, (a, b) -> {
+                        String al = a.getLocale().getDisplayName();
+                        String bl = b.getLocale().getDisplayName();
+                        int byLocale = al.compareToIgnoreCase(bl);
+                        return byLocale != 0 ? byLocale : a.getName().compareToIgnoreCase(b.getName());
+                    });
+                    String selectedName = tts.getVoice() == null ? "" : tts.getVoice().getName();
+                    for (Voice voice : spanish) {
+                        try {
+                            JSONObject item = new JSONObject();
+                            item.put("name", voice.getName());
+                            item.put("locale", voice.getLocale().toLanguageTag());
+                            item.put("localeLabel", voice.getLocale().getDisplayName());
+                            item.put("network", voice.isNetworkConnectionRequired());
+                            item.put("selected", voice.getName().equals(selectedName));
+                            item.put("quality", voice.getQuality());
+                            available.put(item);
+                        } catch (Exception ignored) { }
+                    }
+                }
+                if (webView != null) webView.evaluateJavascript("window.onNexoVoicesLoaded && window.onNexoVoicesLoaded(" + JSONObject.quote(available.toString()) + ")", null);
+            });
+        }
+        @JavascriptInterface public void selectVoice(String voiceName) {
+            runOnUiThread(() -> {
+                boolean found = false;
+                if (tts != null && ttsReady && tts.getVoices() != null) {
+                    for (Voice voice : tts.getVoices()) {
+                        if (voice.getName().equals(voiceName)
+                            && voice.getLocale() != null
+                            && "es".equalsIgnoreCase(voice.getLocale().getLanguage())) {
+                            int result = tts.setVoice(voice);
+                            if (result == TextToSpeech.SUCCESS) {
+                                getPreferences(MODE_PRIVATE).edit().putString("nexo_tts_voice", voiceName).apply();
+                                found = true;
+                            }
+                            break;
+                        }
+                    }
+                }
+                final boolean ok = found;
+                if (webView != null) webView.evaluateJavascript("window.onNexoVoiceSelected && window.onNexoVoiceSelected(" + ok + "," + JSONObject.quote(voiceName == null ? "" : voiceName) + ")", null);
+            });
+        }
+        @JavascriptInterface public void openVoiceSettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
+                } catch (Exception first) {
+                    try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) { }
+                }
+            });
+        }
         @JavascriptInterface public void speak(String phrase) {
             runOnUiThread(() -> {
                 if (tts == null || phrase == null || phrase.trim().isEmpty()) return;
