@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   # Una sola compilación por rama: evita que varios commits saturen Maven Central.
-  group: exploradores-robot-apk-v2-${{ github.ref }}
+  group: exploradores-robot-apk-v3-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
