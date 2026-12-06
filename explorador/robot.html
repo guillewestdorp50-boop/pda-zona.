@@ -311,7 +311,7 @@ restoreConversation();
 const localAiButton=document.getElementById('localAiBtn');
 function setLocalAiButton(label){localAiButton.textContent=label;}
 function buildLocalSystemInstruction(){
- const recent=history.slice(-6).map(m=>(m.role==='assistant'?'NEXO: ':'OPERADOR: ')+String(m.content||'').slice(0,300)).join('\\n');
+ const recent=history.slice(-6).map(m=>(m.role==='assistant'?'NEXO: ':'OPERADOR: ')+String(m.content||'').slice(0,300)).join('\n');
  return 'Sos NEXO, un compañero robot amable, atento y honesto. Hablá en español argentino, con naturalidad y sin inventar recuerdos ni capacidades. No tenés acceso a internet. Si no sabés algo, decilo. El operador se llama '+(profile.name||'Operador')+'. Memoria local disponible: '+(String(memorySummary||'Todavía no hay resumen de memoria.').slice(0,1000))+'. Conversación reciente: '+(recent||'Sin conversación previa')+'. Continuá la charla con coherencia.';
 }
 function activateLocalModel(){
