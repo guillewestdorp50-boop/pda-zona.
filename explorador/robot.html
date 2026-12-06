@@ -233,13 +233,32 @@ async function checkCore(){
 }
 async function sendToNexo(text){
  if(busy)return;
- // Registro inicial de instalación para habilitar después el simulacro solo en el equipo autorizado.
- if(String(text||"").trim().toLocaleLowerCase("es-AR")==="simulacro"){
-  let installId="No disponible en esta plataforma";
-  try{if(window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function")installId=window.AndroidApp.getInstallId();}catch(e){}
-  const reply=installId==="No disponible en esta plataforma"?"Esta instalación no permite el registro privado del simulacro.":"Identificador de esta instalación NEXO: "+installId+" . Compartime este código para autorizar únicamente este teléfono.";
-  history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");
-  if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(reply);
+ const command=String(text||"").trim().toLocaleLowerCase("es-AR");
+ const SIM_KEY="nexo.simulacro.enabled";
+ const getPrivateInstallId=()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}};
+ const setLocalMode=value=>{try{localStorage.setItem(SIM_KEY,value?"1":"0");}catch(e){}};
+ const getLocalMode=()=>{try{return localStorage.getItem(SIM_KEY)==="1";}catch(e){return false;}};
+ if(command==="simulacro"||command==="fin del simulacro"){
+  const installId=getPrivateInstallId();
+  if(!installId){
+   const reply="Este dispositivo no permite verificar la autorización privada del simulacro.";
+   history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");return;
+  }
+  try{
+   const check=await fetch(API_BASE+"/api/device-authorized",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({installId}),cache:"no-store"});
+   const auth=await check.json().catch(()=>({}));
+   if(!check.ok||auth.authorized!==true)throw new Error("Este teléfono no está autorizado para el simulacro privado.");
+   const enabling=command==="simulacro";
+   setLocalMode(enabling);
+   const reply=enabling
+    ?"Simulacro activado en este teléfono. Te escucho; vamos a evaluar mis respuestas con empatía. Las protecciones de seguridad siguen activas."
+    :"Simulacro finalizado. Vuelvo al modo habitual. Las protecciones de seguridad permanecieron activas.";
+   history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");
+   if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(reply);
+  }catch(error){
+   const reply=error.message||"No pude verificar la autorización. Probá nuevamente cuando haya conexión.";
+   history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");
+  }
   return;
  }
  // Bienvenida obligatoria y local: se ejecuta una sola vez en cada instalación/dispositivo.
@@ -273,7 +292,7 @@ async function sendToNexo(text){
  try{
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary})
+   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})()})
   });
   const data=await response.json().catch(()=>({}));
   pending.remove();
