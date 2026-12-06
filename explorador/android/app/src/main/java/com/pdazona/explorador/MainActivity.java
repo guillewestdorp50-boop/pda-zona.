@@ -338,27 +338,15 @@ public class MainActivity extends Activity {
 
     }
 
-    private final class UpdateBridge {
+    public final class UpdateBridge {
         @JavascriptInterface public String getVersionName() { return appVersionName(); }
         @JavascriptInterface public void installUpdate(String url) {
             runOnUiThread(() -> startUpdateDownload(url));
         }
-        @JavascriptInterface public void fetchReleases(String callbackName, boolean forceRefresh) {
+        @JavascriptInterface public void fetchReleases(String callbackName) {
             if (callbackName == null || !callbackName.matches("[A-Za-z_$][A-Za-z0-9_$]{0,80}")) return;
             final long now = System.currentTimeMillis();
             synchronized (MainActivity.this) {
-                // Una búsqueda manual siempre consulta GitHub; el inicio automático puede reutilizar caché.
-                if (forceRefresh) {
-                    cachedReleaseResult = null;
-                    cachedReleaseCheckAt = 0L;
-                }
-                // Reutilizar el resultado reciente y evitar consultas repetidas a GitHub.
-                long cacheWindow = cachedReleaseResult != null && cachedReleaseResult.contains("\"ok\":true")
-                    ? 5 * 60 * 1000L : 60 * 1000L;
-                if (cachedReleaseResult != null && now - cachedReleaseCheckAt < cacheWindow) {
-                    deliverReleaseResult(callbackName, cachedReleaseResult);
-                    return;
-                }
                 if (releaseCheckInProgress) {
                     if (!pendingReleaseCallbacks.contains(callbackName)) pendingReleaseCallbacks.add(callbackName);
                     return;
