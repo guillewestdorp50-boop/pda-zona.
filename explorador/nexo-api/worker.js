@@ -114,7 +114,6 @@ export default {
         const transcription = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: encoded, language: "es" });
         const transcript = String(transcription?.text || "").trim();
         if (!transcript) return json({ error: "No pude reconocer palabras en el audio. Podés intentarlo otra vez." }, 422);
-        const profile = {};
         const replyResult = await env.AI.run(MODEL, {
           messages: [
             { role: "system", content: SYSTEM_PROMPT + "\nEl operador acaba de enviarte un mensaje de voz. Respondé al contenido transcripto con naturalidad, sin mencionar que es una transcripción." },
