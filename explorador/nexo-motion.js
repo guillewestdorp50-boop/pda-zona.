@@ -188,8 +188,8 @@ import * as THREE from 'three';
       if(elapsed>=handGestureDuration){handGestureStart=-1;handPose=0;}
     }
     const inspectingHands=handPose>0.02;
-    const gestureGaze=inspectingHands?'hands':gaze;
     const gazeNow=t<autoGazeUntil?mode.gaze:autoGaze;
+    const gestureGaze=inspectingHands?'hands':gazeNow;
     const lookingHands=gestureGaze==='hands'||(mode.value==='speaking'&&Math.sin(t*0.42)>0.78);
     const lookingFeet=gazeNow==='feet'||gazeNow==='down';
     head.rotation.x=inspectingHands?0.23*handPose:lookingFeet?0.27:lookingHands?0.16:gazeNow==='up'?-0.10:Math.sin(t*0.65)*0.018;
@@ -225,7 +225,7 @@ import * as THREE from 'three';
       hand.rotation.x=-0.18*lift;
     });
     legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*1.25+i*Math.PI)*0.012;});
-    feet.forEach((foot,i)=>{foot.rotation.x=(gaze==='feet'?0.045:0)+Math.sin(t*0.9+i)*0.008;});
+    feet.forEach((foot,i)=>{foot.rotation.x=(gazeNow==='feet'?0.045:0)+Math.sin(t*0.9+i)*0.008;});
     const talking=mode.value==='speaking';
     const mouthOpen=talking?(0.025+Math.abs(Math.sin(t*13.5))*0.095):0.012;
     mouthInterior.scale.y=mouthOpen;
