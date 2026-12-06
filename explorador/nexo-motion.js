@@ -14,7 +14,7 @@ import * as THREE from 'three';
   renderer.toneMappingExposure = 1.05;
   renderer.setClearColor(0x000000, 0);
   renderer.domElement.id = 'nexoMotionCanvas';
-  renderer.domElement.style.cssText = 'display:none!important;position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;';
+  renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;';
   hero.insertBefore(renderer.domElement, hero.querySelector('.hud'));
   const hemi = new THREE.HemisphereLight(0xffffff, 0x303b52, 2.0); scene.add(hemi);
   const key = new THREE.DirectionalLight(0xffffff, 2.3); key.position.set(3, 5, 5); scene.add(key);
@@ -246,6 +246,6 @@ import * as THREE from 'three';
   const observer=new ResizeObserver(resize); observer.observe(hero); resize();
   window.NexoMotion={setGaze,setMode};
   hero.classList.add('model-ready');
-  const oldViewer=document.getElementById('nexoModel'); if(oldViewer){oldViewer.style.display='block';oldViewer.style.visibility='visible';oldViewer.style.opacity='1';}
+  const oldViewer=document.getElementById('nexoModel'); if(oldViewer) oldViewer.style.display='none';
   animate();
 })();
