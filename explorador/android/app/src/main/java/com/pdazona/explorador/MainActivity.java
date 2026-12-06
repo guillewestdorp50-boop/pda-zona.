@@ -16,6 +16,8 @@ import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Environment;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
@@ -50,6 +52,21 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
     private SpeechRecognizer speechRecognizer;
+    private final Handler voiceHandler = new Handler(Looper.getMainLooper());
+    private final StringBuilder voiceTranscript = new StringBuilder();
+    private boolean voiceSessionActive = false;
+    private boolean voiceRestartPending = false;
+    private boolean voiceSpeechInProgress = false;
+    private static final long VOICE_SILENCE_FINALIZE_MS = 10000L;
+    private static final long VOICE_RESTART_DELAY_MS = 250L;
+    private final Runnable finalizeVoiceRunnable = () -> finalizeVoiceSession();
+    private final Runnable restartVoiceRunnable = () -> {
+        voiceRestartPending = false;
+        if (voiceSessionActive && speechRecognizer != null) {
+            try { speechRecognizer.startListening(createVoiceIntent()); }
+            catch (Exception ignored) { scheduleVoiceRestart(); }
+        }
+    };
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private String pendingSpeech = null;
@@ -181,6 +198,28 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> webView.evaluateJavascript("if(window." + functionName + ")window." + functionName + "(" + payload + ")", null));
     }
 
+    private Intent createVoiceIntent() {
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-AR");
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
+        return intent;
+    }
+
+    private void scheduleVoiceRestart() {
+        if (!voiceSessionActive || voiceRestartPending) return;
+        voiceRestartPending = true;
+        voiceHandler.postDelayed(restartVoiceRunnable, VOICE_RESTART_DELAY_MS);
+    }
+
+    private void scheduleVoiceFinalize() {
+        voiceHandler.removeCallbacks(finalizeVoiceRunnable);
+        if (voiceTranscript.length() > 0) voiceHandler.postDelayed(finalizeVoiceRunnable, VOICE_SILENCE_FINALIZE_MS);
+    }
+
     private void startVoiceRecognition() {
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 410);
@@ -190,37 +229,89 @@ public class MainActivity extends Activity {
             callVoiceCallback("onNativeSpeechError", "El reconocimiento de voz no está disponible en este dispositivo.");
             return;
         }
-        if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
+        stopVoiceSession(false);
+        voiceTranscript.setLength(0);
+        voiceSessionActive = true;
+        voiceSpeechInProgress = false;
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
         speechRecognizer.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle params) { callVoiceCallback("onNativeSpeechStatus", "ESCUCHANDO"); }
-            @Override public void onBeginningOfSpeech() {}
+            @Override public void onReadyForSpeech(Bundle params) {
+                callVoiceCallback("onNativeSpeechStatus", "ESCUCHANDO");
+            }
+            @Override public void onBeginningOfSpeech() {
+                voiceSpeechInProgress = true;
+                voiceHandler.removeCallbacks(finalizeVoiceRunnable);
+                callVoiceCallback("onNativeSpeechStatus", "ESCUCHANDO");
+            }
             @Override public void onRmsChanged(float rmsdB) {}
             @Override public void onBufferReceived(byte[] buffer) {}
-            @Override public void onEndOfSpeech() { callVoiceCallback("onNativeSpeechStatus", "PROCESANDO VOZ"); }
-            @Override public void onError(int error) { callVoiceCallback("onNativeSpeechError", "No pude reconocer la voz. Probá otra vez."); }
+            @Override public void onEndOfSpeech() {
+                callVoiceCallback("onNativeSpeechStatus", "PROCESANDO VOZ");
+            }
+            @Override public void onError(int error) {
+                if (!voiceSessionActive) return;
+                if (voiceSpeechInProgress && voiceTranscript.length() > 0) scheduleVoiceFinalize();
+                voiceSpeechInProgress = false;
+                scheduleVoiceRestart();
+                if (voiceTranscript.length() == 0 && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                    && error != SpeechRecognizer.ERROR_NO_MATCH) {
+                    callVoiceCallback("onNativeSpeechError", "El reconocimiento tuvo una interrupción. Sigo escuchando.");
+                }
+            }
             @Override public void onResults(Bundle results) {
+                if (!voiceSessionActive) return;
+                voiceSpeechInProgress = false;
                 ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (matches != null && !matches.isEmpty()) callVoiceCallback("onNativeSpeechResult", matches.get(0));
-                else callVoiceCallback("onNativeSpeechError", "No llegó ninguna frase reconocible.");
+                if (matches != null && !matches.isEmpty()) {
+                    String segment = matches.get(0).trim();
+                    if (!segment.isEmpty()) {
+                        if (voiceTranscript.length() > 0) voiceTranscript.append(" ");
+                        voiceTranscript.append(segment);
+                        callVoiceCallback("onNativeSpeechStatus", "TE ESCUCHO… PODÉS CONTINUAR");
+                        scheduleVoiceFinalize();
+                    }
+                }
+                scheduleVoiceRestart();
             }
             @Override public void onPartialResults(Bundle partialResults) {}
             @Override public void onEvent(int eventType, Bundle params) {}
         });
-        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-AR");
-        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-        // Únicos umbrales de silencio configurados: diez segundos completos.
-        // Se elimina el mínimo de captura de 1 segundo: no es un umbral de silencio y no debe confundirse con él.
-        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
-        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
-        speechRecognizer.startListening(intent);
+        try {
+            speechRecognizer.startListening(createVoiceIntent());
+        } catch (Exception e) {
+            stopVoiceSession(false);
+            callVoiceCallback("onNativeSpeechError", "No pude iniciar el micrófono. Probá otra vez.");
+        }
+    }
+
+    private void finalizeVoiceSession() {
+        if (!voiceSessionActive) return;
+        String completeText = voiceTranscript.toString().trim();
+        stopVoiceSession(false);
+        if (!completeText.isEmpty()) callVoiceCallback("onNativeSpeechResult", completeText);
+        else callVoiceCallback("onNativeSpeechError", "No llegó ninguna frase reconocible.");
+    }
+
+    private void stopVoiceSession(boolean deliverPendingText) {
+        voiceSessionActive = false;
+        voiceSpeechInProgress = false;
+        voiceHandler.removeCallbacks(finalizeVoiceRunnable);
+        voiceHandler.removeCallbacks(restartVoiceRunnable);
+        voiceRestartPending = false;
+        if (speechRecognizer != null) {
+            try { speechRecognizer.cancel(); } catch (Exception ignored) {}
+            try { speechRecognizer.destroy(); } catch (Exception ignored) {}
+            speechRecognizer = null;
+        }
+        if (deliverPendingText && voiceTranscript.length() > 0) {
+            String completeText = voiceTranscript.toString().trim();
+            voiceTranscript.setLength(0);
+            callVoiceCallback("onNativeSpeechResult", completeText);
+        }
     }
 
     private void stopVoiceRecognition() {
-        if (speechRecognizer != null) { try { speechRecognizer.cancel(); } catch (Exception ignored) {} }
+        stopVoiceSession(true);
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
