@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - exploradores-robot-lab
+      - nexo-prueba-local-ai
     paths:
       - "explorador/**"
       - "!explorador/update-manifest.json"
