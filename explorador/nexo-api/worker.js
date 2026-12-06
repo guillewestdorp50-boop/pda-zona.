@@ -119,16 +119,29 @@ ${transcript.map(m => (m.role === "user" ? "OPERADOR: " : "NEXO: ") + m.content)
         const transcription = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: encoded, language: "es" });
         const transcript = String(transcription?.text || "").trim();
         if (!transcript) return json({ error: "No pude reconocer palabras en el audio. Podés intentarlo otra vez." }, 422);
+        let priorMessages = [];
+        try { priorMessages = JSON.parse(String(form.get("messages") || "[]")); } catch {}
+        priorMessages = Array.isArray(priorMessages) ? priorMessages.slice(-15).filter(m => m && ["user","assistant"].includes(m.role) && typeof m.content === "string").map(m => ({ role: m.role, content: m.content.slice(0, 3000) })) : [];
+        let profile = {};
+        try { profile = JSON.parse(String(form.get("profile") || "{}")); } catch {}
+        profile = profile && typeof profile === "object" ? profile : {};
+        const memorySummary = String(form.get("memorySummary") || "").slice(0, 5000);
+        const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
+        const operatorName = typeof profile.name === "string" ? profile.name.trim().slice(0, 60) : "";
+        const identityContext = "\\nCONTEXTO DEL OPERADOR: Nombre: " + (operatorName || "todavía no indicado") +
+          "\\nMemoria de conversaciones anteriores: " + (memorySummary || "Todavía no hay recuerdos resumidos.") +
+          "\\nRespondé al mensaje de voz como parte de la conversación, con continuidad y sin mencionar que es una transcripción.";
         const replyResult = await env.AI.run(MODEL, {
           messages: [
-            { role: "system", content: SYSTEM_PROMPT + " El operador acaba de enviarte un mensaje de voz. Respondé al contenido transcripto con naturalidad, sin mencionar que es una transcripción." },
+            { role: "system", content: SYSTEM_PROMPT + identityContext + (simulationMode ? "\\nMODO SIMULACRO AUTORIZADO: respondé con empatía y apoyo práctico, manteniendo todas las salvaguardas." : "") },
+            ...priorMessages,
             { role: "user", content: transcript }
           ],
           max_tokens: 650,
           temperature: 0.75
         });
         const reply = extractAnswer(replyResult);
-        if (!reply) return json({ error: "NEXO no pudo preparar una respuesta. El audio quedó guardado; podés volver a enviar el mensaje." }, 502);
+        if (!reply) return json({ error: "NEXO no pudo preparar una respuesta. Podés volver a enviar el mensaje." }, 502);
         return json({ ok: true, audioId, transcript, reply, mimeType: audio.type, size: audio.size });
       } catch (error) {
         console.error("NEXO voice error:", String(error?.message || error).slice(0, 400));
