@@ -101,7 +101,8 @@ public class MainActivity extends Activity {
                         if (voice.getLocale() != null
                             && "es".equalsIgnoreCase(voice.getLocale().getLanguage())
                             && voice.getName() != null
-                            && voice.getName().toLowerCase(Locale.ROOT).startsWith("es-us-x-esd")) {
+                            && voice.getName().toLowerCase(Locale.ROOT).startsWith("es-us-x-esd")
+                            && !voice.isNetworkConnectionRequired()) {
                             tts.setVoice(voice);
                             break;
                         }
@@ -330,6 +331,8 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (tts == null || phrase == null || phrase.trim().isEmpty()) return;
                 if (!ttsReady) { pendingSpeech = phrase; return; }
+                Voice activeVoice = tts.getVoice();
+                if (activeVoice == null || activeVoice.isNetworkConnectionRequired()) return;
                 tts.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "exploradores-voice");
             });
         }
