@@ -421,6 +421,7 @@ async function sendVoiceMessage(blob){
  const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está escuchando tu mensaje…';messagesEl.appendChild(pending);
  try{
   const form=new FormData();form.append('audio',blob,'mensaje-voz.'+(blob.type.includes('mp4')?'m4a':'webm'));form.append('installId',installId);
+  form.append('messages',JSON.stringify(history.slice(-15)));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));
   const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.audioId||!data.reply)throw new Error(data.error||'No se pudo procesar el audio.');
