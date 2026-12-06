@@ -70,6 +70,7 @@ class NexoLocalAiBridge(
                             throw IllegalStateException("Descarga del modelo: HTTP $status")
                         }
                         val total = connection.contentLengthLong
+                        var downloadedBytes = 0L
                         connection.inputStream.use { input ->
                             partial.outputStream().buffered().use { output ->
                                 val buffer = ByteArray(1024 * 1024)
@@ -80,6 +81,7 @@ class NexoLocalAiBridge(
                                     if (count == 0) continue
                                     output.write(buffer, 0, count)
                                     copied += count
+                                    downloadedBytes += count
                                     if (total > 0) {
                                         val percent = ((copied * 100) / total).toInt().coerceIn(0, 100)
                                         if (percent != lastPercent) {
@@ -90,7 +92,10 @@ class NexoLocalAiBridge(
                                 }
                             }
                         }
-                        if (partial.length() < 250L * 1024L * 1024L) {
+                        if (total > 0 && downloadedBytes != total) {
+                            throw IllegalStateException("La descarga del modelo quedó incompleta.")
+                        }
+                        if (partial.length() < 320L * 1024L * 1024L) {
                             throw IllegalStateException("El archivo descargado está incompleto.")
                         }
                         if (modelFile.exists()) modelFile.delete()
