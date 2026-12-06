@@ -461,6 +461,7 @@ public class MainActivity extends Activity {
             webView.removeJavascriptInterface("AndroidSpeech");
             webView.removeJavascriptInterface("AndroidUpdater");
             webView.removeJavascriptInterface("AndroidLocalAI");
+            if (localAiBridge != null) { localAiBridge.destroy(); localAiBridge = null; }
             webView.destroy();
             webView = null;
         }
