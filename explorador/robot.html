@@ -419,7 +419,7 @@ window.onNativeAudioStarted=(ok,error)=>{
   voiceState.textContent='MICRÓFONO NO DISPONIBLE';connection.textContent='AUDIO · '+String(error||'ERROR DE GRABACIÓN').toUpperCase();setNexoMode('');return;
  }
  voiceNativeRecording=true;voiceState.textContent='GRABANDO AUDIO…';setNexoMode('listening');
- if(!voiceHeld)stopVoiceRecording(voiceSendOnStop);
+ if(!voiceHeld&&!voiceLocked)stopVoiceRecording(voiceSendOnStop);
 };
 window.onNativeAudioReady=(base64,mimeType)=>{
  voiceNativeRecording=false;
