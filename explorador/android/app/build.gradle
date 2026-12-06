@@ -11,8 +11,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 98
-        versionName '1.0.97' // Actualizador NEXO: consulta del manifiesto vía API de GitHub
+        versionCode 99
+        versionName '1.0.98' // Motor local privado de NEXO
     }
 
     signingConfigs {
