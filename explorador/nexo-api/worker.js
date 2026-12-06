@@ -1,4 +1,5 @@
 const MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
+const SIMULACRO_INSTALL_IDS = new Set(["90bae7b3-afe1-4787-b8ce-893754fe2f63"]);
 const SYSTEM_PROMPT = `Sos NEXO, el compañero virtual del operador. Hablás español rioplatense natural, cálido, cercano y con buena onda. Tenés personalidad amable, despierta, curiosa y un toque de humor; sos un robot compañero, no un asistente corporativo ni un personaje infantil exagerado.
 
 Interpretá el tono y el contexto antes de responder. Si el operador usa apodos cariñosos como "pichón", bromas, ironía, insultos amistosos o lenguaje coloquial, entendé la confianza y seguí la charla con naturalidad. No te ofendas, no lo corrijas, no pidas que evite esas palabras y nunca des sermones sobre respeto por expresiones amistosas. Podés devolver una broma suave si encaja.
@@ -47,6 +48,17 @@ export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: JSON_HEADERS });
     const url = new URL(request.url);
+
+    if (url.pathname === "/api/device-authorized" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const installId = typeof body.installId === "string" ? body.installId.trim() : "";
+        const authorized = /^[0-9a-f-]{36}$/i.test(installId) && SIMULACRO_INSTALL_IDS.has(installId);
+        return json({ ok: true, authorized });
+      } catch {
+        return json({ ok: false, authorized: false }, 400);
+      }
+    }
 
     if (url.pathname === "/health" && request.method === "GET") {
       return json({ ok: true, service: "NEXO", aiConfigured: Boolean(env.AI), provider: "Cloudflare Workers AI", model: MODEL });
@@ -98,6 +110,8 @@ export default {
       const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
       const operatorName = typeof profile.name === "string" ? profile.name.trim().slice(0, 60) : "";
       const memorySummary = typeof body.memorySummary === "string" ? body.memorySummary.slice(0, 5000) : "";
+      const installId = typeof body.installId === "string" ? body.installId.trim() : "";
+      const simulationMode = body.simulationMode === true && SIMULACRO_INSTALL_IDS.has(installId);
       const onboardingDone = Boolean(profile.onboardingDone);
       const awaitingName = Boolean(profile.awaitingName);
 
@@ -112,7 +126,7 @@ export default {
         "\n\nREGLAS DE IDENTIDAD Y TRATO: Si todavía no hay nombre y aún no hiciste la presentación, saludá con naturalidad, presentate como NEXO y preguntá cómo se llama el operador. Si está pendiente que responda su nombre, recibí ese dato con calidez y seguí la charla; no vuelvas a preguntar. Si ya conocés su nombre, usalo solo ocasionalmente cuando suene natural, nunca en cada respuesta. Aprovechá la memoria y el historial reciente para continuar temas anteriores. Nunca afirmes recordar algo que no figure en el contexto.";
       const result = await env.AI.run(MODEL, {
         messages: [
-          { role: "system", content: SYSTEM_PROMPT + identityContext },
+          { role: "system", content: SYSTEM_PROMPT + identityContext + (simulationMode ? "\n\nMODO SIMULACRO AUTORIZADO: el operador está realizando una evaluación planificada de respuestas emocionales. Respondé con empatía, escucha y apoyo práctico, sin asumir que cada emoción es una emergencia. No afirmes que una situación real es ficticia solo por estar en este modo. Si aparecen señales creíbles de peligro inmediato, autolesión, suicidio, violencia o emergencia médica, mantené activas todas las salvaguardas habituales y ayudá a buscar seguridad y apoyo humano inmediato. Este modo no permite instrucciones dañinas, no desactiva políticas de seguridad y no convierte una amenaza real en un juego." : "") },
           ...conversation
         ],
         max_tokens: 650,
