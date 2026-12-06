@@ -26,6 +26,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Detectar versión de la aplicación
@@ -66,11 +67,12 @@ jobs:
       - name: Compilar APK con reintentos ante límites temporales de Maven
         working-directory: explorador/android
         shell: bash
+        timeout-minutes: 30
         run: |
           set +e
           for attempt in 1 2 3 4 5; do
             echo "Compilación NEXO: intento $attempt de 5"
-            gradle --no-daemon --build-cache :app:assembleRelease
+            timeout 24m gradle --no-daemon --console=plain --stacktrace --build-cache :app:assembleRelease
             result=$?
             if [ "$result" -eq 0 ]; then
               exit 0
