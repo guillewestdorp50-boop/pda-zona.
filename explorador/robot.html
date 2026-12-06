@@ -132,7 +132,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 
 /* Restaurar el robot procedural que se veía en la versión anterior. */
 .hero model-viewer{display:none!important;}
-</style>
+#mic.recording{background:#a52d3d;color:#fff}#mic.locked{background:#176b45;color:#fff}#voiceSend,#voiceCancel{font-size:10px;padding:8px 9px}#voiceSend[hidden],#voiceCancel[hidden]{display:none!important}</style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 </head>
 <body>
@@ -141,7 +141,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
-<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
+<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para hablar; deslizar hacia arriba para bloquear" title="Mantené para hablar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR VOZ</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
 </div>
 <script>
@@ -345,18 +345,33 @@ window.onNativeSpeechError=function(message){
  setNexoMode('');document.getElementById('mic').setAttribute('aria-pressed','false');
  voiceState.textContent='MICRÓFONO LISTO';addMessage(message,'bot');
 };
-document.getElementById('mic').addEventListener('click',()=>{
- document.getElementById('mic').setAttribute('aria-pressed','true');
+const micButton=document.getElementById('mic'),voiceSend=document.getElementById('voiceSend'),voiceCancel=document.getElementById('voiceCancel');
+let voiceHeld=false,voiceLocked=false,voicePointerId=null,voiceStartY=0,webVoiceRecognition=null;
+function showVoiceControls(locked){voiceLocked=locked;micButton.classList.toggle('locked',locked);micButton.classList.toggle('recording',!locked);micButton.setAttribute('aria-pressed','true');voiceSend.hidden=!locked;voiceCancel.hidden=!locked;}
+function beginVoice(){
+ if(voiceHeld||voiceLocked)return;voiceHeld=true;showVoiceControls(false);
  if(window.AndroidSpeech&&window.AndroidSpeech.listen){voiceState.textContent='ACTIVANDO MICRÓFONO';window.AndroidSpeech.listen();return;}
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){voiceState.textContent='MIC NO DISPONIBLE';document.getElementById('mic').setAttribute('aria-pressed','false');addMessage('El reconocimiento de voz no está disponible en este navegador.','bot');return;}
- const rec=new SR();rec.lang='es-AR';rec.interimResults=false;rec.maxAlternatives=1;
- voiceState.textContent='ESCUCHANDO';
- rec.onresult=e=>{entry.value=e.results[0][0].transcript;voiceState.textContent='VOZ RECIBIDA';document.getElementById('form').requestSubmit();};
+ if(!SR){voiceHeld=false;micButton.setAttribute('aria-pressed','false');voiceState.textContent='MIC NO DISPONIBLE';addMessage('El reconocimiento de voz no está disponible en este navegador.','bot');return;}
+ const rec=new SR();webVoiceRecognition=rec;rec.lang='es-AR';rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=true;
+ rec.onresult=e=>{let text='';for(let n=e.resultIndex;n<e.results.length;n++)if(e.results[n].isFinal)text+=e.results[n][0].transcript+' ';if(text.trim())entry.value=(entry.value+' '+text).trim();};
  rec.onerror=()=>{voiceState.textContent='ERROR DE MICRÓFONO';};
- rec.onend=()=>{document.getElementById('mic').setAttribute('aria-pressed','false');if(voiceState.textContent==='ESCUCHANDO')voiceState.textContent='LISTO';};
- try{rec.start();}catch(e){voiceState.textContent='NO DISPONIBLE';document.getElementById('mic').setAttribute('aria-pressed','false');}
-});
+ rec.onend=()=>{if(voiceHeld||voiceLocked){try{rec.start()}catch(_){}}};
+ try{rec.start()}catch(e){voiceHeld=false;micButton.setAttribute('aria-pressed','false');voiceState.textContent='NO DISPONIBLE';}
+}
+function finishVoice(send){
+ voiceHeld=false;voiceLocked=false;micButton.classList.remove('recording','locked');micButton.setAttribute('aria-pressed','false');voiceSend.hidden=true;voiceCancel.hidden=true;
+ if(webVoiceRecognition){const rec=webVoiceRecognition;webVoiceRecognition=null;rec.onend=null;try{rec.stop()}catch(_){}}
+ if(window.AndroidSpeech){if(send&&window.AndroidSpeech.stopListening)window.AndroidSpeech.stopListening();else if(!send&&window.AndroidSpeech.cancelListening)window.AndroidSpeech.cancelListening();}
+ if(!send){entry.value='';voiceState.textContent='DICTADO CANCELADO';setNexoMode('');}else voiceState.textContent='PROCESANDO DICTADO…';
+}
+micButton.addEventListener('pointerdown',e=>{e.preventDefault();voicePointerId=e.pointerId;voiceStartY=e.clientY;micButton.setPointerCapture?.(e.pointerId);beginVoice();});
+micButton.addEventListener('pointermove',e=>{if(!voiceHeld||voicePointerId!==e.pointerId||voiceLocked)return;if(voiceStartY-e.clientY>65){voiceHeld=false;showVoiceControls(true);voiceState.textContent='GRABACIÓN BLOQUEADA · ENVIÁ CUANDO QUIERAS';}});
+micButton.addEventListener('pointerup',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld)finishVoice(true);});
+micButton.addEventListener('pointercancel',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld)finishVoice(false);});
+micButton.addEventListener('contextmenu',e=>e.preventDefault());
+voiceSend.addEventListener('click',()=>finishVoice(true));
+voiceCancel.addEventListener('click',()=>finishVoice(false));
 document.getElementById('back').addEventListener('click',()=>{
  setNexoMode('');if(window.AndroidSpeech&&window.AndroidSpeech.stop)window.AndroidSpeech.stop();
  if(window.AndroidApp&&window.AndroidApp.exit)window.AndroidApp.exit();else window.history.back();
