@@ -212,11 +212,10 @@ public class MainActivity extends Activity {
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-AR");
         intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-        // Dar 10 segundos de margen para pensar y continuar hablando sin que se cierre la captura.
-        // Ambos umbrales se elevan porque algunos servicios Android aplican el silencio "posiblemente completo" primero.
+        // Únicos umbrales de silencio configurados: diez segundos completos.
+        // Se elimina el mínimo de captura de 1 segundo: no es un umbral de silencio y no debe confundirse con él.
         intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
         intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
-        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000L);
         speechRecognizer.startListening(intent);
     }
 
