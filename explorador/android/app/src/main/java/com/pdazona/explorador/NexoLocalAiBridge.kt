@@ -181,7 +181,7 @@ class NexoLocalAiBridge(
             try {
                 val reply = withContext(engineDispatcher) {
                     val output = StringBuilder()
-                    active.sendMessageStream(
+                    active.sendMessageAsync(
                         prompt,
                         extraContext = mapOf("enable_thinking" to false),
                         maxOutputToken = 256
