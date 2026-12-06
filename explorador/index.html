@@ -713,7 +713,7 @@ async function checkForAppUpdate(manual=false){
    let finished=false;
    const timer=setTimeout(()=>{if(finished)return;finished=true;delete window[callback];reject(new Error('La consulta a GitHub tardó demasiado.'))},20000);
    window[callback]=payload=>{if(finished)return;finished=true;clearTimeout(timer);delete window[callback];if(payload&&payload.ok&&Array.isArray(payload.releases))resolve(payload.releases);else reject(new Error(payload&&payload.error?payload.error:'GitHub no devolvió versiones.'));};
-   window.AndroidUpdater.fetchReleases(callback,manual);
+   window.AndroidUpdater.fetchReleases(callback);
   });
   // Solo cuentan los APK oficiales de NEXO; se ignoran otras apps del repositorio.
   const candidates=(Array.isArray(releases)?releases:[]).map(release=>{
