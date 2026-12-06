@@ -242,7 +242,7 @@ async function sendToNexo(text){
   addMessage(text,'user');
   addMessage(greeting,'bot');
   if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(greeting);
-  connection.textContent='NÚCLEO IA · EN LÍNEA';
+  connection.textContent='MOTOR LOCAL · PRIVADO';
   return;
  }
  busy=true;document.getElementById('send').disabled=true;
@@ -321,7 +321,7 @@ window.onLocalAIStatus=function(downloaded){
 window.onLocalModelProgress=function(percent){setLocalAiButton('MODELO '+percent+'%');};
 window.onLocalModelDownloaded=function(result){
  if(result===true){localModelDownloaded=true;setLocalAiButton('MODELO LISTO');activateLocalModel();}
- else{localAiBlocked=true;setLocalAiTransition(true);localAiButton.disabled=false;setLocalAiButton('ELEGIR MOTOR');addMessage('No se pudo descargar el modelo: '+String(result)+'. No voy a enviar tus mensajes a CLOUD sin que lo elijas.','bot');}
+ else{localAiBlocked=true;setLocalAiTransition(true);localAiButton.disabled=false;setLocalAiButton('ELEGIR MOTOR');addMessage('No se pudo descargar el motor local: '+String(result)+'. Tus mensajes no se enviarán a ningún servidor.','bot');}
 };
 window.onLocalAILoaded=function(result){
  if(result===true){
@@ -330,8 +330,8 @@ window.onLocalAILoaded=function(result){
   connection.textContent='MOTOR LOCAL · PRIVADO';
   addMessage('Motor local activo. Tus mensajes de texto se procesan en este teléfono y no se envían a Cloudflare. La transcripción del micrófono puede depender del servicio de voz de Android.','bot');
  }else{
-  localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');localAiBlocked=true;setLocalAiTransition(true);localAiButton.disabled=false;setLocalAiButton('ELEGIR MOTOR');
-  addMessage('No se pudo iniciar el motor local: '+String(result)+'. No voy a cambiar a CLOUD automáticamente.','bot');
+  localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');localAiBlocked=true;setLocalAiTransition(true);localAiButton.disabled=false;setLocalAiButton('REINTENTAR IA LOCAL');
+  addMessage('No se pudo iniciar el motor local: '+String(result)+'. Tus mensajes siguen sin salir del teléfono.','bot');
  }
 };
 window.onLocalAIReply=function(reply){
