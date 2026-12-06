@@ -62,9 +62,14 @@ public class MainActivity extends Activity {
     private static final long VOICE_RESTART_DELAY_MS = 250L;
     private final Runnable restartVoiceRunnable = () -> {
         voiceRestartPending = false;
-        if (voiceSessionActive && speechRecognizer != null) {
-            try { speechRecognizer.startListening(createVoiceIntent()); }
-            catch (Exception ignored) { scheduleVoiceRestart(); }
+        if (voiceSessionActive && !voiceStopRequested && speechRecognizer != null) {
+            try {
+                voiceRecognizerListening = true;
+                speechRecognizer.startListening(createVoiceIntent());
+            } catch (Exception ignored) {
+                voiceRecognizerListening = false;
+                scheduleVoiceRestart();
+            }
         }
     };
     private TextToSpeech tts;
