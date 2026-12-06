@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
+        String savedTtsEngine = getPreferences(MODE_PRIVATE).getString("nexo_tts_engine", "");
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 int result = tts.setLanguage(new Locale("es", "AR"));
@@ -151,7 +152,7 @@ public class MainActivity extends Activity {
                     pendingSpeech = null;
                 }
             }
-        });
+        }, savedTtsEngine.isEmpty() ? null : savedTtsEngine);
 
         downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         activeDownloadId = getPreferences(MODE_PRIVATE).getLong("active_download_id", -1);
@@ -508,6 +509,61 @@ public class MainActivity extends Activity {
     }
 
     private final class SpeechBridge {
+        @JavascriptInterface public void getEngines() {
+            runOnUiThread(() -> {
+                JSONArray available = new JSONArray();
+                if (tts != null) {
+                    List<TextToSpeech.EngineInfo> engines = tts.getEngines();
+                    if (engines != null) {
+                        Collections.sort(engines, (a, b) -> String.valueOf(a.label).compareToIgnoreCase(String.valueOf(b.label)));
+                        String selected = tts.getDefaultEngine();
+                        for (TextToSpeech.EngineInfo engine : engines) {
+                            try {
+                                JSONObject item = new JSONObject();
+                                item.put("name", engine.name);
+                                item.put("label", engine.label == null ? engine.name : engine.label.toString());
+                                item.put("selected", engine.name.equals(selected));
+                                available.put(item);
+                            } catch (Exception ignored) { }
+                        }
+                    }
+                }
+                if (webView != null) webView.evaluateJavascript("window.onNexoEnginesLoaded && window.onNexoEnginesLoaded(" + JSONObject.quote(available.toString()) + ")", null);
+            });
+        }
+        @JavascriptInterface public void selectEngine(String engineName) {
+            if (engineName == null || engineName.trim().isEmpty()) return;
+            runOnUiThread(() -> {
+                try {
+                    if (tts != null) { try { tts.stop(); } catch (Exception ignored) {} try { tts.shutdown(); } catch (Exception ignored) {} }
+                    ttsReady = false;
+                    tts = new TextToSpeech(MainActivity.this, status -> {
+                        boolean ok = status == TextToSpeech.SUCCESS;
+                        if (ok) {
+                            int languageResult = tts.setLanguage(new Locale("es", "AR"));
+                            if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                tts.setLanguage(new Locale("es", "ES"));
+                            }
+                            tts.setSpeechRate(0.88f);
+                            tts.setPitch(1.0f);
+                            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                                @Override public void onStart(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechStart"); }
+                                @Override public void onDone(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); }
+                                @Override public void onError(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); }
+                            });
+                            ttsReady = true;
+                            getPreferences(MODE_PRIVATE).edit().putString("nexo_tts_engine", engineName).remove("nexo_tts_voice").apply();
+                        }
+                        final boolean result = ok;
+                        if (webView != null) webView.evaluateJavascript("window.onNexoEngineSelected && window.onNexoEngineSelected(" + result + "," + JSONObject.quote(engineName) + ")", null);
+                        if (ok) getVoices();
+                    }, engineName);
+                } catch (Exception error) {
+                    ttsReady = false;
+                    if (webView != null) webView.evaluateJavascript("window.onNexoEngineSelected && window.onNexoEngineSelected(false," + JSONObject.quote(engineName) + ")", null);
+                }
+            });
+        }
         @JavascriptInterface public void getVoices() {
             runOnUiThread(() -> {
                 JSONArray available = new JSONArray();
@@ -532,6 +588,7 @@ public class MainActivity extends Activity {
                             item.put("network", voice.isNetworkConnectionRequired());
                             item.put("selected", voice.getName().equals(selectedName));
                             item.put("quality", voice.getQuality());
+                            item.put("engine", tts.getDefaultEngine());
                             available.put(item);
                         } catch (Exception ignored) { }
                     }
