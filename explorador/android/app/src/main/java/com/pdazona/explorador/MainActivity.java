@@ -445,6 +445,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopListening() {
             runOnUiThread(() -> stopVoiceRecognition());
         }
+        @JavascriptInterface public void cancelListening() {
+            runOnUiThread(() -> stopVoiceSession(false));
+        }
 
     }
 
@@ -555,7 +558,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        stopVoiceRecognition();
+        stopVoiceSession(false);
         if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
         if (downloadReceiver != null) {
             try { unregisterReceiver(downloadReceiver); } catch (Exception ignored) {}
