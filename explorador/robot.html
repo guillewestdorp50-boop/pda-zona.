@@ -194,11 +194,11 @@ function restoreConversation(){
 function extractName(value){
  let raw=String(value||'').trim().replace(/[.!?]+$/,'');
  if(!raw)return '';
- const explicit=raw.match(/^(?:me llamo|mi nombre es|soy)\\s+(.+)$/i);
+ const explicit=raw.match(/^(?:me llamo|mi nombre es|soy)\s+(.+)$/i);
  let name=(explicit?explicit[1]:raw).trim().replace(/[.!?]+$/,'');
- if(!explicit&&(/\\b(hola|buenas|buenos dias|buenas tardes|buenas noches|querido|querida|gracias|bien|todo bien|como estas)\\b/i.test(name)||name.split(/\\s+/).length>3))return '';
+ if(!explicit&&(/\b(hola|buenas|buenos dias|buenas tardes|buenas noches|querido|querida|gracias|bien|todo bien|como estas)\b/i.test(name)||name.split(/\s+/).length>3))return '';
  if(name.length>40)return '';
- if(!/^[\\p{L}][\\p{L}'’-]*(?:\\s+[\\p{L}][\\p{L}'’-]*){0,2}$/u.test(name))return '';
+ if(!/^[\p{L}][\p{L}'’-]*(?:\s+[\p{L}][\p{L}'’-]*){0,2}$/u.test(name))return '';
  return name;
 }
 async function updateLongTermMemory(){
