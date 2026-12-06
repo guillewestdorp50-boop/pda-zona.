@@ -121,7 +121,9 @@ class NexoLocalAiBridge(
                 withContext(engineDispatcher) {
                     if (!modelFile.isFile) throw IllegalStateException("Primero hay que descargar el modelo.")
                     conversation?.close()
+                    conversation = null
                     engine?.close()
+                    engine = null
                     val cacheDirectory = File(activity.cacheDir, "nexo-litert-cache")
                     cacheDirectory.mkdirs()
                     val newEngine = Engine(
