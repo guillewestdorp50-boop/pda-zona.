@@ -187,12 +187,12 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 410);
             return;
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            callVoiceCallback("onNativeSpeechError", "El reconocimiento de voz no está disponible en este dispositivo.");
+        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            callVoiceCallback("onNativeSpeechError", "El reconocimiento de voz sin conexión no está disponible. Por privacidad, no voy a enviar el audio a un servicio externo.");
             return;
         }
         if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
         speechRecognizer.setRecognitionListener(new RecognitionListener() {
             @Override public void onReadyForSpeech(Bundle params) { callVoiceCallback("onNativeSpeechStatus", "ESCUCHANDO"); }
             @Override public void onBeginningOfSpeech() {}
