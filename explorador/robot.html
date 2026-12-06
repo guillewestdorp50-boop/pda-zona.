@@ -327,7 +327,7 @@ window.onLocalAILoaded=function(result){
  if(result===true){
   localAiEnabled=true;localStorage.setItem('nexo.ai.mode','local');setLocalAiButton('IA: LOCAL');
   connection.textContent='MOTOR LOCAL · PRIVADO';
-  addMessage('Motor local activo. Tus mensajes se procesan en este teléfono; no se enviarán a Cloudflare.','bot');
+  addMessage('Motor local activo. Tus mensajes de texto se procesan en este teléfono y no se envían a Cloudflare. La transcripción del micrófono puede depender del servicio de voz de Android.','bot');
  }else{
   localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');setLocalAiButton('IA: DESCARGAR');
   addMessage('No se pudo iniciar el motor local: '+String(result),'bot');
@@ -348,6 +348,7 @@ window.onLocalAIError=function(error){
 localAiButton.addEventListener('click',()=>{
  if(busy){addMessage('Esperá a que termine la respuesta actual antes de cambiar el motor.','bot');return;}
  if(localAiEnabled){
+  if(!confirm('Al volver al modo CLOUD, los mensajes nuevos y los datos de contexto podrán enviarse a Cloudflare para generar respuestas. ¿Continuar?'))return;
   localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');
   if(window.AndroidLocalAI&&window.AndroidLocalAI.shutdown)window.AndroidLocalAI.shutdown();
   setLocalAiButton(localModelDownloaded?'IA: LOCAL LISTA':'IA: DESCARGAR');
@@ -355,7 +356,7 @@ localAiButton.addEventListener('click',()=>{
  }
  if(!window.AndroidLocalAI){addMessage('Esta versión no tiene el motor local integrado.','bot');return;}
  if(localModelDownloaded){activateLocalModel();return;}
- if(confirm('El modelo local ocupa aproximadamente 328 MB. Se descarga una sola vez y queda guardado en este teléfono. ¿Descargar ahora?')){
+ if(confirm('El modelo local ocupa aproximadamente 328 MB y conviene tener al menos 700 MB libres. Se descarga una sola vez y queda guardado en este teléfono. En modo local, el texto no se envía a Cloudflare. La transcripción del micrófono puede depender de Android. ¿Descargar ahora?')){
   localAiButton.disabled=true;setLocalAiButton('DESCARGANDO…');window.AndroidLocalAI.downloadModel();
  }
 });
