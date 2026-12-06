@@ -70,6 +70,20 @@ header{display:flex;align-items:center;justify-content:space-between;border-bott
 #mic[aria-pressed=true]{background:#7c1f37;border-color:#ff7c9b;color:#fff}
 .foot{display:flex;justify-content:space-between;align-items:center;color:#648ba3;font:9px ui-monospace,monospace;letter-spacing:.7px;padding:0 4px}
 button{cursor:pointer}button:active{transform:scale(.97)}
+#voiceBtn{border:1px solid #39dfff88;border-radius:9px;background:#102b45;color:#8ef5ff;padding:7px 9px;font:700 9px ui-monospace,monospace;letter-spacing:.5px}
+#voicePicker{position:fixed;z-index:50;inset:0;background:#020711ed;display:none;align-items:center;justify-content:center;padding:18px}
+#voicePicker.open{display:flex}
+#voicePanel{width:min(100%,520px);max-height:85dvh;overflow:auto;border:1px solid #38dfff88;border-radius:17px;background:linear-gradient(145deg,#0b2941,#04101e);padding:16px;box-shadow:0 0 35px #00bfff33}
+#voicePanel h2{font:700 14px ui-monospace,monospace;letter-spacing:2px;color:#9af5ff;margin:0 0 8px}
+#voicePanel p{font:11px system-ui;color:#9ab9ca;line-height:1.45}
+.voice-option{border:1px solid #267da077;border-radius:11px;padding:10px;margin:9px 0;background:#061a2b}
+.voice-option strong{display:block;font:12px ui-monospace,monospace;color:#d9f8ff;overflow-wrap:anywhere}
+.voice-option small{display:block;font:10px ui-monospace,monospace;color:#76b5cc;margin-top:4px}
+.voice-actions{display:flex;gap:7px;margin-top:9px}
+.voice-actions button,.voice-footer button{border:1px solid #329fc4;border-radius:8px;background:#0b3b58;color:#a4f4ff;padding:8px 10px;font:700 10px ui-monospace,monospace}
+.voice-actions button.primary{background:#126344;border-color:#4de0a0;color:#d8ffed}
+.voice-footer{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#voiceList:empty:after{content:"Buscando voces españolas…";display:block;color:#8db8c9;font:11px ui-monospace,monospace;padding:18px 4px}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{opacity:.55;box-shadow:0 0 4px #5cf4ff,0 0 12px #00cfff}}
 @media(max-height:650px){.hero{flex-basis:26%;min-height:145px}.core{width:115px}#shell{gap:7px;padding:8px}.msg{font-size:13px;padding:8px 10px}}
 
@@ -140,11 +154,22 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="shell">
-<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
+<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
+<div id="voicePicker" role="dialog" aria-modal="true" aria-label="Selector de voz de NEXO">
+ <div id="voicePanel">
+  <h2>SELECCIÓN DE VOZ · NEXO</h2>
+  <p>Escuchá las voces españolas disponibles en este teléfono. Tocá PROBAR para compararlas y USAR para guardar tu favorita.</p>
+  <div id="voiceList"></div>
+  <div class="voice-footer">
+   <button id="voiceDownload" type="button">BUSCAR / DESCARGAR MÁS VOCES</button>
+   <button id="voiceClose" type="button">CERRAR</button>
+  </div>
+ </div>
+</div>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
 </div>
 <script>
@@ -492,6 +517,47 @@ document.getElementById('back').addEventListener('click',()=>{
 });
 checkCore();
 
+// Selector de voces Android: permite escuchar, elegir y conservar una voz española.
+const voicePicker=document.getElementById('voicePicker');
+const voiceList=document.getElementById('voiceList');
+const voiceBtn=document.getElementById('voiceBtn');
+function openNexoVoicePicker(){
+ voicePicker.classList.add('open');
+ voiceList.replaceChildren();
+ if(!window.AndroidSpeech||typeof window.AndroidSpeech.getVoices!=='function'){
+  voiceList.textContent='El selector de voces requiere la versión Android de NEXO.';
+  return;
+ }
+ window.AndroidSpeech.getVoices();
+}
+window.onNexoVoicesLoaded=function(raw){
+ let voices=[];try{voices=JSON.parse(raw)||[];}catch(e){}
+ voiceList.replaceChildren();
+ if(!voices.length){
+  const empty=document.createElement('p');empty.textContent='No se encontraron voces españolas instaladas. Podés buscar o descargar más desde los ajustes de Android.';voiceList.appendChild(empty);return;
+ }
+ voices.forEach(voice=>{
+  const card=document.createElement('div');card.className='voice-option';
+  const name=document.createElement('strong');name.textContent=voice.localeLabel||voice.locale||'Español';
+  const detail=document.createElement('small');detail.textContent=voice.name+(voice.network?' · requiere conexión':' · disponible localmente')+(voice.selected?' · ACTUAL':'');
+  const actions=document.createElement('div');actions.className='voice-actions';
+  const preview=document.createElement('button');preview.type='button';preview.textContent='▶ PROBAR';
+  preview.addEventListener('click',()=>{if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak('Hola. Soy NEXO. Esta es una prueba de mi voz. ¿Cómo me escuchás?');});
+  const choose=document.createElement('button');choose.type='button';choose.className='primary';choose.textContent=voice.selected?'VOZ ACTUAL':'USAR ESTA VOZ';
+  choose.disabled=!!voice.selected;
+  choose.addEventListener('click',()=>{if(window.AndroidSpeech&&window.AndroidSpeech.selectVoice)window.AndroidSpeech.selectVoice(voice.name);});
+  actions.append(preview,choose);card.append(name,detail,actions);voiceList.appendChild(card);
+ });
+};
+window.onNexoVoiceSelected=function(ok,name){
+ if(ok){addMessage('Voz de NEXO actualizada. Ya quedó guardada para las próximas respuestas.','bot');openNexoVoicePicker();}
+ else addMessage('No pude activar esa voz. Puede que el motor de Android todavía no la tenga instalada.','bot');
+};
+voiceBtn.addEventListener('click',openNexoVoicePicker);
+document.getElementById('voiceClose').addEventListener('click',()=>voicePicker.classList.remove('open'));
+voicePicker.addEventListener('click',e=>{if(e.target===voicePicker)voicePicker.classList.remove('open');});
+document.getElementById('voiceDownload').addEventListener('click',()=>{if(window.AndroidSpeech&&window.AndroidSpeech.openVoiceSettings)window.AndroidSpeech.openVoiceSettings();});
+ 
 // Actualizador NEXO: una sola ruta de búsqueda y descarga, sin handlers superpuestos.
 let nexoUpdateCheckInFlight = false;
 let nexoPendingUpdateUrl = null;
