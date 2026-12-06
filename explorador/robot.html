@@ -162,7 +162,8 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <div id="voicePicker" role="dialog" aria-modal="true" aria-label="Selector de voz de NEXO">
  <div id="voicePanel">
   <h2>SELECCIÓN DE VOZ · NEXO</h2>
-  <p>Escuchá las voces españolas disponibles en este teléfono. Tocá PROBAR para compararlas y USAR para guardar tu favorita.</p>
+  <p>Elegí primero el motor de voz. Después compará las voces españolas que ofrece cada uno. Solo aparecerán motores instalados en tu teléfono.</p>
+  <div id="voiceEngines"></div>
   <div id="voiceList"></div>
   <div class="voice-footer">
    <button id="voiceDownload" type="button">BUSCAR / DESCARGAR MÁS VOCES</button>
@@ -521,15 +522,33 @@ checkCore();
 const voicePicker=document.getElementById('voicePicker');
 const voiceList=document.getElementById('voiceList');
 const voiceBtn=document.getElementById('voiceBtn');
+const voiceEngines=document.getElementById('voiceEngines');
 function openNexoVoicePicker(){
  voicePicker.classList.add('open');
- voiceList.replaceChildren();
- if(!window.AndroidSpeech||typeof window.AndroidSpeech.getVoices!=='function'){
-  voiceList.textContent='El selector de voces requiere la versión Android de NEXO.';
+ voiceList.replaceChildren();voiceEngines.replaceChildren();
+ if(!window.AndroidSpeech||typeof window.AndroidSpeech.getEngines!=='function'){
+  voiceList.textContent='El selector avanzado requiere la versión Android de NEXO.';
   return;
  }
- window.AndroidSpeech.getVoices();
+ voiceEngines.textContent='BUSCANDO MOTORES INSTALADOS…';
+ window.AndroidSpeech.getEngines();
 }
+window.onNexoEnginesLoaded=function(raw){
+ let engines=[];try{engines=JSON.parse(raw)||[];}catch(e){}
+ voiceEngines.replaceChildren();
+ if(!engines.length){voiceEngines.textContent='Android no informó motores de voz instalados.';return;}
+ const heading=document.createElement('strong');heading.textContent='MOTORES DE VOZ';heading.style.cssText='display:block;color:#9af5ff;font:11px ui-monospace,monospace;margin:12px 0 6px';voiceEngines.appendChild(heading);
+ engines.forEach(engine=>{
+  const button=document.createElement('button');button.type='button';button.textContent=(engine.selected?'✓ ':'')+engine.label;
+  button.style.cssText='margin:3px;padding:8px;border:1px solid #329fc4;border-radius:8px;background:'+(engine.selected?'#126344':'#0b3b58')+';color:#a4f4ff;font:10px ui-monospace,monospace';
+  button.addEventListener('click',()=>{voiceList.textContent='CARGANDO VOCES DE '+engine.label+'…';if(window.AndroidSpeech&&window.AndroidSpeech.selectEngine)window.AndroidSpeech.selectEngine(engine.name);});
+  voiceEngines.appendChild(button);
+ });
+ window.AndroidSpeech.getVoices();
+};
+window.onNexoEngineSelected=function(ok,name){
+ if(!ok){voiceList.textContent='No se pudo iniciar ese motor. Puede que haya sido desinstalado o esté deshabilitado.';return;}
+};
 window.onNexoVoicesLoaded=function(raw){
  let voices=[];try{voices=JSON.parse(raw)||[];}catch(e){}
  voiceList.replaceChildren();
@@ -539,7 +558,7 @@ window.onNexoVoicesLoaded=function(raw){
  voices.forEach(voice=>{
   const card=document.createElement('div');card.className='voice-option';
   const name=document.createElement('strong');name.textContent=voice.localeLabel||voice.locale||'Español';
-  const detail=document.createElement('small');detail.textContent=voice.name+(voice.network?' · requiere conexión':' · disponible localmente')+(voice.selected?' · ACTUAL':'');
+  const detail=document.createElement('small');detail.textContent=voice.name+' · '+(voice.engine||'motor actual')+(voice.network?' · requiere conexión':' · disponible localmente')+(voice.selected?' · ACTUAL':'');
   const actions=document.createElement('div');actions.className='voice-actions';
   const preview=document.createElement('button');preview.type='button';preview.textContent='▶ PROBAR';
   preview.addEventListener('click',()=>{if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak('Hola. Soy NEXO. Esta es una prueba de mi voz. ¿Cómo me escuchás?');});
