@@ -222,6 +222,22 @@ async function checkCore(){
 }
 async function sendToNexo(text){
  if(busy)return;
+ // Bienvenida obligatoria y local: se ejecuta una sola vez en cada instalación/dispositivo.
+ // No depende de que el modelo de IA recuerde pedir el nombre.
+ if(!profile.name&&!profile.onboardingDone&&!profile.awaitingName){
+  profile.onboardingDone=true;
+  profile.awaitingName=true;
+  const greeting='¡Hola! ¿Cómo estás? Soy NEXO. Me alegra conocerte. Para empezar, ¿cómo te llamás?';
+  history.push({role:'user',content:text});
+  history.push({role:'assistant',content:greeting});
+  saveNexoState();
+  messagesEl.replaceChildren();
+  addMessage(text,'user');
+  addMessage(greeting,'bot');
+  if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(greeting);
+  connection.textContent='NÚCLEO IA · EN LÍNEA';
+  return;
+ }
  busy=true;document.getElementById('send').disabled=true;
  connection.textContent='NEXO · PROCESANDO';
  const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está pensando…';messagesEl.appendChild(pending);messagesEl.scrollTop=messagesEl.scrollHeight;
