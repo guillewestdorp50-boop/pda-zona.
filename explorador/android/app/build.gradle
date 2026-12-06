@@ -11,8 +11,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 97
-        versionName '1.0.96' // Recuperación NEXO: control de espera y recuperación del chat local
+        versionCode 98
+        versionName '1.0.97' // Actualizador NEXO: consulta del manifiesto vía API de GitHub
     }
 
     signingConfigs {
