@@ -141,7 +141,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
-<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para hablar; deslizar hacia arriba para bloquear" title="Mantené para hablar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR VOZ</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
+<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para hablar; deslizar hacia arriba para bloquear" title="Mantené para hablar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>TERMINAR DICTADO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
 </div>
 <script>
@@ -339,7 +339,7 @@ window.onNativeSpeechStatus=function(status){
 };
 window.onNativeSpeechResult=function(transcript){
  document.getElementById('mic').setAttribute('aria-pressed','false');
- entry.value=transcript;voiceState.textContent='VOZ RECIBIDA';document.getElementById('form').requestSubmit();
+ entry.value=transcript;entry.focus();entry.setSelectionRange(entry.value.length,entry.value.length);voiceState.textContent='TEXTO LISTO PARA ENVIAR';setNexoMode('');
 };
 window.onNativeSpeechError=function(message){
  setNexoMode('');document.getElementById('mic').setAttribute('aria-pressed','false');
@@ -363,10 +363,10 @@ function finishVoice(send){
  voiceHeld=false;voiceLocked=false;micButton.classList.remove('recording','locked');micButton.setAttribute('aria-pressed','false');voiceSend.hidden=true;voiceCancel.hidden=true;
  if(webVoiceRecognition){const rec=webVoiceRecognition;webVoiceRecognition=null;rec.onend=null;try{rec.stop()}catch(_){}}
  if(window.AndroidSpeech){if(send&&window.AndroidSpeech.stopListening)window.AndroidSpeech.stopListening();else if(!send&&window.AndroidSpeech.cancelListening)window.AndroidSpeech.cancelListening();}
- if(!send){entry.value='';voiceState.textContent='DICTADO CANCELADO';setNexoMode('');}else voiceState.textContent='PROCESANDO DICTADO…';
+ if(!send){voiceState.textContent='DICTADO CANCELADO';setNexoMode('');}else if(window.AndroidSpeech&&window.AndroidSpeech.stopListening)voiceState.textContent='PROCESANDO TRANSCRIPCIÓN…';else voiceState.textContent='TEXTO LISTO PARA ENVIAR';
 }
 micButton.addEventListener('pointerdown',e=>{e.preventDefault();voicePointerId=e.pointerId;voiceStartY=e.clientY;micButton.setPointerCapture?.(e.pointerId);beginVoice();});
-micButton.addEventListener('pointermove',e=>{if(!voiceHeld||voicePointerId!==e.pointerId||voiceLocked)return;if(voiceStartY-e.clientY>65){voiceHeld=false;showVoiceControls(true);voiceState.textContent='GRABACIÓN BLOQUEADA · ENVIÁ CUANDO QUIERAS';}});
+micButton.addEventListener('pointermove',e=>{if(!voiceHeld||voicePointerId!==e.pointerId||voiceLocked)return;if(voiceStartY-e.clientY>65){voiceHeld=false;showVoiceControls(true);voiceState.textContent='DICTADO BLOQUEADO · TOCÁ TERMINAR CUANDO QUIERAS';}});
 micButton.addEventListener('pointerup',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld)finishVoice(true);});
 micButton.addEventListener('pointercancel',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld)finishVoice(false);});
 micButton.addEventListener('contextmenu',e=>e.preventDefault());
