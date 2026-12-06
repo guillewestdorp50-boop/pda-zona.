@@ -130,8 +130,8 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 @media(prefers-reduced-motion:reduce){.hero model-viewer{animation:none!important}}
 
 
-/* Los movimientos de mirada son autónomos; no hay controles manuales en pantalla. */
-.hero model-viewer{display:none!important}
+/* El modelo GLB original debe permanecer visible. */
+.hero model-viewer{display:block!important;visibility:visible!important;opacity:1!important;}
 </style>
 </head>
 <body>
