@@ -154,6 +154,11 @@ import * as THREE from 'three';
   let autoGazeUntil=0, autoGaze='front', nextGazeAt=4.5;
   const clock=new THREE.Clock();
   let blinkStart=-1, blinkLength=0.16, nextBlink=2.6+Math.random()*2.5;
+  // Inspección espontánea de manos: alterna izquierda, derecha y, ocasionalmente, ambas.
+  let handGestureStart=-1, handGestureDuration=3.25, handGestureType='left';
+  let nextHandGestureAt=8+Math.random()*7;
+  let lastSingleHand='right';
+  const smoothStep=(a,b,x)=>{const v=Math.max(0,Math.min(1,(x-a)/(b-a)));return v*v*(3-2*v);};
   function resize(){
     const r=hero.getBoundingClientRect(); const w=Math.max(1,r.width),h=Math.max(1,r.height);
     renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
@@ -168,32 +173,57 @@ import * as THREE from 'three';
       autoGaze=choices[Math.floor(Math.random()*choices.length)];
       nextGazeAt=t+(autoGaze==='front'?3.5+Math.random()*3:1.1+Math.random()*1.1);
     }
-    const gaze=t<autoGazeUntil?mode.gaze:autoGaze;
-    const lookingHands=gaze==='hands'||(mode.value==='speaking'&&Math.sin(t*0.42)>0.78);
-    const lookingFeet=gaze==='feet'||gaze==='down';
-    head.rotation.x=lookingFeet?0.27:lookingHands?0.16:gaze==='up'?-0.10:Math.sin(t*0.65)*0.018;
-    head.rotation.y=(lookingHands?Math.sin(t*1.2)*0.06:Math.sin(t*0.38)*0.025);
-    const pupilX=lookingHands?0.10:lookingFeet?0:-0.005;
-    const pupilY=lookingFeet?-0.065:lookingHands?-0.045:0;
+    // Dispara una inspección cada tanto, sin interrumpir el habla ni la mirada a los pies.
+    if(handGestureStart<0 && t>=nextHandGestureAt && mode.value!=='speaking' && mode.value!=='listening'){
+      handGestureStart=t;
+      handGestureType=Math.random()<0.28?'both':(lastSingleHand==='left'?'right':'left');
+      if(handGestureType!=='both') lastSingleHand=handGestureType;
+      handGestureDuration=handGestureType==='both'?3.7:3.25;
+      nextHandGestureAt=t+13+Math.random()*12;
+    }
+    let handPose=0;
+    if(handGestureStart>=0){
+      const elapsed=t-handGestureStart;
+      handPose=elapsed<0.75?smoothStep(0,0.75,elapsed):elapsed<2.25?1:1-smoothStep(2.25,handGestureDuration,elapsed);
+      if(elapsed>=handGestureDuration){handGestureStart=-1;handPose=0;}
+    }
+    const inspectingHands=handPose>0.02;
+    const gestureGaze=inspectingHands?'hands':gaze;
+    const gazeNow=t<autoGazeUntil?mode.gaze:autoGaze;
+    const lookingHands=gestureGaze==='hands'||(mode.value==='speaking'&&Math.sin(t*0.42)>0.78);
+    const lookingFeet=gazeNow==='feet'||gazeNow==='down';
+    head.rotation.x=inspectingHands?0.23*handPose:lookingFeet?0.27:lookingHands?0.16:gazeNow==='up'?-0.10:Math.sin(t*0.65)*0.018;
+    head.rotation.y=inspectingHands?(handGestureType==='left'?-0.10:handGestureType==='right'?0.10:0)*handPose:lookingHands?Math.sin(t*1.2)*0.06:Math.sin(t*0.38)*0.025;
+    const pupilX=lookingHands?(handGestureType==='left'?-0.10:handGestureType==='right'?0.10:0)*handPose+0.035:lookingFeet?0:-0.005;
+    const pupilY=lookingFeet?-0.065:lookingHands?-0.055:0;
     pupils.forEach((p,i)=>{p.position.x=pupilX*(i===0?-1:1);p.position.y=pupilY;});
     irises.forEach((p,i)=>{p.position.x=pupilX*(i===0?-1:1)*0.72;p.position.y=pupilY*0.72;});
     torso.rotation.z=Math.sin(t*0.8)*0.012;
     torso.position.y=0.91+Math.sin(t*1.6)*0.008;
-    // Brazos relajados; al hablar solo acompaña con pequeños gestos abiertos, nunca golpes.
+    // Inspección coordinada: el brazo sube al frente, flexiona el codo y vuelve a reposo.
     arms.forEach((arm,i)=>{
       const side=i===0?-1:1;
-      const base=side*0.10;
+      const selected=handGestureType==='both'||(handGestureType==='left'&&i===0)||(handGestureType==='right'&&i===1);
+      const lift=inspectingHands&&selected?handPose:0;
       const talk=mode.value==='speaking'?0.12:0;
       const listen=mode.value==='listening'?0.035:0;
-      arm.rotation.z=base+(i===0?-talk:talk)+Math.sin(t*1.25+i)*0.018;
-      arm.rotation.x=listen+Math.sin(t*0.9+i)*0.012;
+      arm.rotation.z=side*0.10+(i===0?-talk:talk)+side*0.20*lift+Math.sin(t*1.25+i)*0.012;
+      arm.rotation.x=-0.92*lift+listen+Math.sin(t*0.9+i)*0.008;
     });
     forearms.forEach((arm,i)=>{
-      const gesture=mode.value==='speaking'?0.10+Math.max(0,Math.sin(t*2.0+i))*0.13:0;
-      arm.rotation.z=(i===0?gesture:-gesture)+Math.sin(t*1.3+i)*0.012;
-      arm.rotation.x=mode.value==='speaking'?0.06+Math.sin(t*1.7+i)*0.035:0;
+      const side=i===0?-1:1;
+      const selected=handGestureType==='both'||(handGestureType==='left'&&i===0)||(handGestureType==='right'&&i===1);
+      const lift=inspectingHands&&selected?handPose:0;
+      const talk=mode.value==='speaking'?0.10+Math.max(0,Math.sin(t*2.0+i))*0.13:0;
+      arm.rotation.z=side*0.035+side*0.10*lift+(i===0?talk:-talk)+Math.sin(t*1.3+i)*0.008;
+      arm.rotation.x=-1.28*lift+(mode.value==='speaking'?0.035+Math.sin(t*1.7+i)*0.02:0);
     });
-    hands.forEach((hand,i)=>{hand.rotation.z=(mode.value==='speaking'?Math.sin(t*2.2+i)*0.16:Math.sin(t*0.8+i)*0.025);});
+    hands.forEach((hand,i)=>{
+      const selected=handGestureType==='both'||(handGestureType==='left'&&i===0)||(handGestureType==='right'&&i===1);
+      const lift=inspectingHands&&selected?handPose:0;
+      hand.rotation.z=(mode.value==='speaking'?Math.sin(t*2.2+i)*0.10:Math.sin(t*0.8+i)*0.015)+Math.sin(t*3.1+i)*0.055*lift;
+      hand.rotation.x=-0.18*lift;
+    });
     legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*1.25+i*Math.PI)*0.012;});
     feet.forEach((foot,i)=>{foot.rotation.x=(gaze==='feet'?0.045:0)+Math.sin(t*0.9+i)*0.008;});
     const talking=mode.value==='speaking';
