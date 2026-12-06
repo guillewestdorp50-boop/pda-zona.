@@ -196,8 +196,8 @@ import * as THREE from 'three';
     head.rotation.y=inspectingHands?(handGestureType==='left'?-0.10:handGestureType==='right'?0.10:0)*handPose:lookingHands?Math.sin(t*1.2)*0.06:Math.sin(t*0.38)*0.025;
     const pupilX=lookingHands?(handGestureType==='left'?-0.10:handGestureType==='right'?0.10:0)*handPose+0.035:lookingFeet?0:-0.005;
     const pupilY=lookingFeet?-0.065:lookingHands?-0.055:0;
-    pupils.forEach((p,i)=>{p.position.x=pupilX*(i===0?-1:1);p.position.y=pupilY;});
-    irises.forEach((p,i)=>{p.position.x=pupilX*(i===0?-1:1)*0.72;p.position.y=pupilY*0.72;});
+    pupils.forEach((p,i)=>{p.position.x=pupilX;p.position.y=pupilY;});
+    irises.forEach((p,i)=>{p.position.x=pupilX*0.72;p.position.y=pupilY*0.72;});
     torso.rotation.z=Math.sin(t*0.8)*0.012;
     torso.position.y=0.91+Math.sin(t*1.6)*0.008;
     // Inspección coordinada: el brazo sube al frente, flexiona el codo y vuelve a reposo.
