@@ -141,11 +141,12 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
-<div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><button id="localAiBtn" type="button">IA: LOCAL</button></div>
+<div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span id="localAiBtn">IA: NUBE</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
 </div>
 <script>
+const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
 const messagesEl=document.getElementById('messages');
 const nexoModel=document.getElementById('nexoModel');
 let nexoAnimations=[];
@@ -218,17 +219,31 @@ function setLocalAiTransition(active){
  document.getElementById('mic').disabled=active;
  localAiButton.disabled=active;
 }
-function updateLongTermMemory(){
- // La memoria y el historial se conservan únicamente en el almacenamiento local del dispositivo.
- saveNexoState();
+async function updateLongTermMemory(){
+ if(memoryUpdateRunning||history.length-memoryMessageCount<10)return;
+ memoryUpdateRunning=true;
+ try{
+  const response=await fetch(API_BASE+'/api/memory',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({messages:history.slice(-24).map(m=>({role:m.role,content:String(m.content||'').slice(0,700)})),currentMemory:memorySummary,profile})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(response.ok&&typeof data.memory==='string'&&data.memory.trim()){
+   memorySummary=data.memory.trim().slice(0,5000);memoryMessageCount=history.length;saveNexoState();
+  }
+ }catch(e){/* La conversación y el perfil ya están guardados localmente. */}
+ finally{memoryUpdateRunning=false;}
 }
-function checkCore(){
- if(localAiEnabled)connection.textContent='MOTOR LOCAL · PRIVADO';
- else connection.textContent='MOTOR LOCAL · PENDIENTE';
+async function checkCore(){
+ try{
+  const r=await fetch(API_BASE+'/health',{cache:'no-store'});
+  const d=await r.json();
+  if(d.ok&&d.aiConfigured){connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='LISTO';}
+  else{connection.textContent='NÚCLEO IA · FALTA CONFIGURAR';}
+ }catch(e){connection.textContent='NÚCLEO IA · SIN CONEXIÓN';}
 }
 async function sendToNexo(text){
  if(busy)return;
- if(localAiTransition){addMessage('NEXO está preparando el motor local. Esperá un momento para enviar el mensaje.','bot');return;}
  // Bienvenida obligatoria y local: se ejecuta una sola vez en cada instalación/dispositivo.
  // No depende de que el modelo de IA recuerde pedir el nombre.
  if(history.length===0&&!profile.name&&!profile.awaitingName&&!profile.onboardingDone){
@@ -242,7 +257,7 @@ async function sendToNexo(text){
   addMessage(text,'user');
   addMessage(greeting,'bot');
   if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(greeting);
-  connection.textContent='MOTOR LOCAL · PRIVADO';
+  connection.textContent='NÚCLEO IA · EN LÍNEA';
   return;
  }
  busy=true;document.getElementById('send').disabled=true;
@@ -257,33 +272,29 @@ async function sendToNexo(text){
   }
  }
  history.push({role:'user',content:text});saveNexoState();
- if(localAiEnabled){
-  localPendingMessage=pending;
-  clearLocalReplyTimeout();
-  localReplyTimeout=setTimeout(()=>{
-   if(!localPendingMessage)return;
-   localPendingMessage.remove();localPendingMessage=null;localReplyTimeout=null;
-   addMessage('El motor local no respondió dentro del tiempo esperado. Podés volver a intentar; tus mensajes siguen en este teléfono.','bot');
-   connection.textContent='MOTOR LOCAL · SIN RESPUESTA';
-   busy=false;document.getElementById('send').disabled=false;
-  },125000);
-  try{
-   if(!window.AndroidLocalAI||!window.AndroidLocalAI.sendMessage)throw new Error('El puente del motor local no está disponible.');
-   window.AndroidLocalAI.sendMessage(text);
-   return;
-  }catch(error){
-   clearLocalReplyTimeout();
-   if(localPendingMessage){localPendingMessage.remove();localPendingMessage=null;}
-   addMessage('No se pudo enviar al motor local: '+(error.message||String(error)),'bot');
-   connection.textContent='MOTOR LOCAL · ERROR';
-   busy=false;document.getElementById('send').disabled=false;
-   return;
-  }
+ try{
+  const response=await fetch(API_BASE+'/api/chat',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary})
+  });
+  const data=await response.json().catch(()=>({}));
+  pending.remove();
+  if(!response.ok||!data.reply)throw new Error(data.error||'No se pudo conectar con el núcleo de NEXO.');
+  history.push({role:'assistant',content:data.reply});
+  if(!profile.name&&!profile.onboardingDone){profile.onboardingDone=true;profile.awaitingName=false;}
+  saveNexoState();
+  addMessage(data.reply,'bot');
+  connection.textContent='NÚCLEO IA · EN LÍNEA';
+  if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(data.reply);
+  updateLongTermMemory();
+ }catch(error){
+  pending.remove();
+  const message=error.message||'No se pudo conectar con NEXO.';
+  addMessage(message,'bot');
+  connection.textContent='NÚCLEO IA · REVISAR CONEXIÓN';
+ }finally{
+  busy=false;document.getElementById('send').disabled=false;
  }
- addMessage('El motor local todavía no está activo. Este mensaje no se enviará a ningún servidor. Activá o descargá la IA local con el botón superior.','bot');
- connection.textContent='MOTOR LOCAL · PENDIENTE';
- busy=false;document.getElementById('send').disabled=false;
- return;
 }
 document.getElementById('form').addEventListener('submit',e=>{
  e.preventDefault();const text=entry.value.trim();if(!text||busy)return;
@@ -292,81 +303,7 @@ document.getElementById('form').addEventListener('submit',e=>{
 restoreConversation();
 
 const localAiButton=document.getElementById('localAiBtn');
-setLocalAiTransition(true);localAiButton.disabled=false;localAiButton.textContent='VERIFICANDO IA LOCAL…';
-function setLocalAiButton(label){localAiButton.textContent=label;}
-function buildLocalSystemInstruction(){
- const recent=history.slice(-6).map(m=>(m.role==='assistant'?'NEXO: ':'OPERADOR: ')+String(m.content||'').slice(0,300)).join('\n');
- return 'Sos NEXO, un compañero robot amable, atento y honesto. Hablá en español argentino, con naturalidad y sin inventar recuerdos ni capacidades. No tenés acceso a internet. Si no sabés algo, decilo. El operador se llama '+(profile.name||'Operador')+'. Memoria local disponible: '+(String(memorySummary||'Todavía no hay resumen de memoria.').slice(0,1000))+'. Conversación reciente: '+(recent||'Sin conversación previa')+'. Continuá la charla con coherencia.';
-}
-function activateLocalModel(){
- if(!window.AndroidLocalAI){addMessage('El motor local no está disponible en esta compilación.','bot');return;}
- setLocalAiButton('INICIANDO IA…');setLocalAiTransition(true);
- window.AndroidLocalAI.loadModel(buildLocalSystemInstruction());
-}
-window.onLocalAIStatus=function(downloaded){
- localModelDownloaded=downloaded===true;
- localAiBlocked=true;
- setLocalAiTransition(true);
- localAiButton.disabled=false;
- if(localModelDownloaded){
-  if(localStorage.getItem('nexo.ai.mode')==='local'){
-   activateLocalModel();
-  }else{
-   setLocalAiButton('ACTIVAR IA LOCAL');
-  }
- }else{
-  setLocalAiButton('DESCARGAR IA LOCAL');
- }
-};
-window.onLocalModelProgress=function(percent){setLocalAiButton('MODELO '+percent+'%');};
-window.onLocalModelDownloaded=function(result){
- if(result===true){localModelDownloaded=true;setLocalAiButton('MODELO LISTO');activateLocalModel();}
- else{localAiBlocked=true;setLocalAiTransition(true);localAiButton.disabled=false;setLocalAiButton('ELEGIR MOTOR');addMessage('No se pudo descargar el motor local: '+String(result)+'. Tus mensajes no se enviarán a ningún servidor.','bot');}
-};
-window.onLocalAILoaded=function(result){
- if(result===true){
-  localAiBlocked=false;setLocalAiTransition(false);
-  localAiEnabled=true;localStorage.setItem('nexo.ai.mode','local');setLocalAiButton('IA: LOCAL');
-  connection.textContent='MOTOR LOCAL · PRIVADO';
-  addMessage('Motor local activo. Tus mensajes de texto se procesan en este teléfono y no se envían a servidores. El reconocimiento de voz también requiere servicio sin conexión.','bot');
- }else{
-  localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');localAiBlocked=true;setLocalAiTransition(true);localAiButton.disabled=false;setLocalAiButton('REINTENTAR IA LOCAL');
-  addMessage('No se pudo iniciar el motor local: '+String(result)+'. Tus mensajes siguen sin salir del teléfono.','bot');
- }
-};
-window.onLocalAIReply=function(reply){
- clearLocalReplyTimeout();
- if(localPendingMessage){localPendingMessage.remove();localPendingMessage=null;}
- history.push({role:'assistant',content:String(reply)});saveNexoState();addMessage(String(reply),'bot');
- connection.textContent='MOTOR LOCAL · PRIVADO';
- if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(String(reply));
- busy=false;document.getElementById('send').disabled=false;
-};
-window.onLocalAIError=function(error){
- clearLocalReplyTimeout();
- if(localPendingMessage){localPendingMessage.remove();localPendingMessage=null;}
- addMessage('Motor local: '+String(error),'bot');connection.textContent='MOTOR LOCAL · ERROR';
- busy=false;document.getElementById('send').disabled=false;
-};
-localAiButton.addEventListener('click',()=>{
- if(busy||localAiTransition&&localAiButton.textContent==='INICIANDO IA…')return;
- if(localAiEnabled){
-  addMessage('NEXO está trabajando en modo local. Tus mensajes de texto se procesan en este teléfono y no se envían a servidores.','bot');
-  return;
- }
- if(!window.AndroidLocalAI){
-  addMessage('Esta compilación no tiene disponible el motor local. No enviaré tus mensajes a la nube.','bot');
-  return;
- }
- if(localModelDownloaded){
-  activateLocalModel();
- }else{
-  setLocalAiTransition(true);setLocalAiButton('DESCARGANDO IA LOCAL…');
-  window.AndroidLocalAI.downloadModel();
- }
-});
-if(window.AndroidLocalAI&&window.AndroidLocalAI.getStatus)window.AndroidLocalAI.getStatus();
-
+if(localAiButton){localAiButton.textContent='IA: NUBE';localAiButton.disabled=true;}
 function setNexoMode(mode){
  const hero=document.querySelector('.hero');
  if(window.NexoMotion)window.NexoMotion.setMode(mode);
