@@ -186,7 +186,8 @@ class NexoLocalAiBridge(
                         extraContext = mapOf("enable_thinking" to false),
                         maxOutputToken = 256
                     ).collect { message ->
-                        if (message.finishReason == null) output.append(message.toString())
+                        val chunk = message.toString()
+                        if (chunk.isNotBlank()) output.append(chunk)
                     }
                     output.toString().trim()
                 }
