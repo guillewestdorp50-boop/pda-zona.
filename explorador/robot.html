@@ -234,7 +234,7 @@ async function updateLongTermMemory(){
  finally{memoryUpdateRunning=false;}
 }
 async function checkCore(){
- if(localAiEnabled){connection.textContent='MOTOR LOCAL · PRIVADO';return;}
+ if(localAiEnabled||localAiBlocked||localAiTransition){connection.textContent=localAiEnabled?'MOTOR LOCAL · PRIVADO':'MOTOR LOCAL · PENDIENTE';return;}
  try{
   const r=await fetch(API_BASE+'/health',{cache:'no-store'});
   const d=await r.json();
