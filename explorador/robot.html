@@ -377,7 +377,7 @@ localAiButton.addEventListener('click',()=>{
  }
  if(!window.AndroidLocalAI){addMessage('Esta versión no tiene el motor local integrado.','bot');return;}
  if(localModelDownloaded){activateLocalModel();return;}
- if(confirm('El modelo local ocupa aproximadamente 328 MB y conviene tener al menos 700 MB libres. Se descarga una sola vez y queda guardado en este teléfono. En modo local, el texto no se envía a Cloudflare. La transcripción del micrófono puede depender de Android. ¿Descargar ahora?')){
+ if(confirm('El modelo local ocupa aproximadamente 329 MB y conviene tener al menos 700 MB libres. Se descarga una sola vez y queda guardado en este teléfono. En modo local, el texto no se envía a Cloudflare. La transcripción del micrófono puede depender de Android. ¿Descargar ahora?')){
   setLocalAiTransition(true);setLocalAiButton('DESCARGANDO…');window.AndroidLocalAI.downloadModel();
  }
 });
