@@ -587,7 +587,11 @@ public class MainActivity extends Activity {
                 callAudioCallback("onNativeAudioCancelled", "");
             }
         } catch (Exception error) {
-            callAudioCallback("onNativeAudioError", "'No se pudo finalizar la grabación'");
+            if (nativeAudioFile == null || !nativeAudioFile.isFile() || nativeAudioFile.length() <= 1500) {
+                callAudioCallback("onNativeAudioCancelled", "");
+            } else {
+                callAudioCallback("onNativeAudioError", "'No se pudo finalizar la grabación'");
+            }
         } finally {
             releaseNativeAudioRecorder();
         }
