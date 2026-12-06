@@ -382,13 +382,16 @@ window.onNativeSpeechError=function(message){
  voiceState.textContent='MICRÓFONO LISTO';addMessage(message,'bot');
 };
 const micButton=document.getElementById('mic'),voiceSend=document.getElementById('voiceSend'),voiceCancel=document.getElementById('voiceCancel');
-let voiceHeld=false,voiceLocked=false,voicePointerId=null,voiceStartY=0,voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceSendOnStop=false,voiceStartPending=false;
+let voiceHeld=false,voiceLocked=false,voicePointerId=null,voiceStartY=0,voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceSendOnStop=false,voiceStartPending=false;let voiceNativeStarting=false,voiceNativeRecording=false;
 function showVoiceControls(locked){voiceLocked=locked;micButton.classList.toggle('locked',locked);micButton.classList.toggle('recording',!locked);micButton.setAttribute('aria-pressed','true');voiceSend.hidden=!locked;voiceCancel.hidden=!locked;}
 async function beginVoice(){
  if(voiceHeld||voiceLocked)return;
  voiceHeld=true;voiceSendOnStop=false;voiceStartPending=true;voiceChunks=[];showVoiceControls(false);
+ if(window.AndroidAudio&&typeof window.AndroidAudio.startRecording==='function'){
+  voiceNativeStarting=true;window.AndroidAudio.startRecording();return;
+ }
  try{
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)throw new Error('grabación no disponible');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)throw new Error('El navegador no ofrece grabación de audio.');
   voiceStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
   const options=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?{mimeType:'audio/webm;codecs=opus'}:MediaRecorder.isTypeSupported('audio/mp4')?{mimeType:'audio/mp4'}:{};
   voiceRecorder=new MediaRecorder(voiceStream,options);
@@ -405,14 +408,42 @@ async function beginVoice(){
  }catch(error){
   voiceStartPending=false;voiceHeld=false;voiceLocked=false;voiceStream&&voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null;
   micButton.classList.remove('recording','locked');micButton.setAttribute('aria-pressed','false');voiceSend.hidden=true;voiceCancel.hidden=true;
-  voiceState.textContent='MICRÓFONO NO DISPONIBLE';setNexoMode('');
+  voiceState.textContent='MICRÓFONO NO DISPONIBLE';connection.textContent='AUDIO · '+String(error&&error.name||'ERROR').toUpperCase();setNexoMode('');
  }
 }
+window.onNativeAudioStarted=(ok,error)=>{
+ voiceNativeStarting=false;voiceStartPending=false;
+ if(!ok){
+  voiceHeld=false;voiceLocked=false;voiceNativeRecording=false;
+  micButton.classList.remove('recording','locked');micButton.setAttribute('aria-pressed','false');voiceSend.hidden=true;voiceCancel.hidden=true;
+  voiceState.textContent='MICRÓFONO NO DISPONIBLE';connection.textContent='AUDIO · '+String(error||'ERROR DE GRABACIÓN').toUpperCase();setNexoMode('');return;
+ }
+ voiceNativeRecording=true;voiceState.textContent='GRABANDO AUDIO…';setNexoMode('listening');
+ if(!voiceHeld)stopVoiceRecording(voiceSendOnStop);
+};
+window.onNativeAudioReady=(base64,mimeType)=>{
+ voiceNativeRecording=false;
+ try{
+  const raw=atob(base64),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  const blob=new Blob([bytes],{type:mimeType||'audio/mp4'});
+  if(voiceSendOnStop&&blob.size>1800)sendVoiceMessage(blob);else voiceState.textContent='LISTO';
+ }catch(error){voiceState.textContent='ERROR AL LEER EL AUDIO';}
+};
+window.onNativeAudioCancelled=()=>{voiceNativeRecording=false;voiceState.textContent='LISTO';setNexoMode('');};
+window.onNativeAudioError=message=>{voiceNativeRecording=false;voiceState.textContent=message||'ERROR AL GRABAR';setNexoMode('');};
 function stopVoiceRecording(send){
  voiceHeld=false;voiceLocked=false;voiceSendOnStop=send;
  micButton.classList.remove('recording','locked');micButton.setAttribute('aria-pressed','false');voiceSend.hidden=true;voiceCancel.hidden=true;
- if(voiceRecorder&&voiceRecorder.state!=='inactive'){voiceState.textContent=send?'ENVIANDO AUDIO…':'GRABACIÓN CANCELADA';voiceRecorder.stop();}
- else if(!voiceStartPending){voiceStream&&voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null;voiceState.textContent='LISTO';setNexoMode('');}
+ if(voiceNativeStarting)return;
+ if(voiceNativeRecording&&window.AndroidAudio){
+  voiceState.textContent=send?'ENVIANDO AUDIO…':'GRABACIÓN CANCELADA';
+  if(send)window.AndroidAudio.stopRecording();else window.AndroidAudio.cancelRecording();
+ }else if(voiceRecorder&&voiceRecorder.state!=='inactive'){
+  voiceState.textContent=send?'ENVIANDO AUDIO…':'GRABACIÓN CANCELADA';voiceRecorder.stop();
+ }else if(!voiceStartPending){
+  voiceStream&&voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null;voiceState.textContent='LISTO';setNexoMode('');
+ }
 }
 async function sendVoiceMessage(blob){
  const installId=(()=>{try{return window.AndroidApp&&window.AndroidApp.getInstallId?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})();
