@@ -216,8 +216,9 @@ public class MainActivity extends Activity {
     }
 
     private void scheduleVoiceFinalize() {
+        // El dictado queda abierto hasta que la persona suelta el botón o pulsa ENVIAR VOZ.
+        // No finalizar ni enviar automáticamente por silencio.
         voiceHandler.removeCallbacks(finalizeVoiceRunnable);
-        if (voiceTranscript.length() > 0) voiceHandler.postDelayed(finalizeVoiceRunnable, VOICE_SILENCE_FINALIZE_MS);
     }
 
     private void startVoiceRecognition() {
@@ -247,10 +248,7 @@ public class MainActivity extends Activity {
             @Override public void onBufferReceived(byte[] buffer) {}
             @Override public void onEndOfSpeech() {
                 callVoiceCallback("onNativeSpeechStatus", "PROCESANDO VOZ");
-                // Inicia el plazo de cierre al detectar el final físico del habla.
-                // onResults puede llegar después y reinicia este plazo al agregar texto.
-                voiceHandler.removeCallbacks(finalizeVoiceRunnable);
-                voiceHandler.postDelayed(finalizeVoiceRunnable, VOICE_SILENCE_FINALIZE_MS);
+                // El usuario decide cuándo terminar y enviar el dictado.
             }
             @Override public void onError(int error) {
                 if (!voiceSessionActive) return;
