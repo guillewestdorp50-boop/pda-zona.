@@ -13,7 +13,7 @@ const JSON_HEADERS = {
   "cache-control": "no-store",
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,OPTIONS",
-  "access-control-allow-headers": "Content-Type"
+  "access-control-allow-headers": "Content-Type, X-Nexo-Install-Id"
 };
 
 const windows = new Map();
@@ -110,7 +110,7 @@ export default {
         const key = installId + "/" + audioId;
         const bytes = await audio.arrayBuffer();
         await env.AUDIO.put(key, bytes, { httpMetadata: { contentType: audio.type }, customMetadata: { installId, audioId } });
-        const encoded = btoa(String.fromCharCode(...new Uint8Array(bytes)));
+        const audioBytes = new Uint8Array(bytes);\n        let binary = "";\n        for (let offset = 0; offset < audioBytes.length; offset += 0x8000) binary += String.fromCharCode(...audioBytes.subarray(offset, offset + 0x8000));\n        const encoded = btoa(binary);
         const transcription = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: encoded, language: "es" });
         const transcript = String(transcription?.text || "").trim();
         if (!transcript) return json({ error: "No pude reconocer palabras en el audio. Podés intentarlo otra vez." }, 422);
