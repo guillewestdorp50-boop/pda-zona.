@@ -360,7 +360,7 @@ localAiButton.addEventListener('click',()=>{
  if(busy){addMessage('Esperá a que termine la respuesta actual antes de cambiar el motor.','bot');return;}
  if(localAiBlocked){
   if(confirm('El motor local no está disponible. Si elegís CLOUD, tus mensajes se enviarán a Cloudflare. ¿Cambiar a CLOUD?')){
-   localAiBlocked=false;setLocalAiTransition(false);setLocalAiButton('IA: CLOUD');connection.textContent='NÚCLEO IA · NUBE';checkCore();
+   localAiBlocked=false;localStorage.removeItem('nexo.ai.mode');setLocalAiTransition(false);setLocalAiButton('IA: CLOUD');connection.textContent='NÚCLEO IA · NUBE';checkCore();
   }else{
    localAiBlocked=false;
    if(localModelDownloaded)activateLocalModel();
