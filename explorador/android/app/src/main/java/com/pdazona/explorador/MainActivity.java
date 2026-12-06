@@ -47,6 +47,7 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private NexoLocalAiBridge localAiBridge;
     private SpeechRecognizer speechRecognizer;
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -157,6 +158,8 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new SpeechBridge(), "AndroidSpeech");
         webView.addJavascriptInterface(new AppBridge(), "AndroidApp");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
+        localAiBridge = new NexoLocalAiBridge(this, webView);
+        webView.addJavascriptInterface(localAiBridge, "AndroidLocalAI");
         webView.setWebChromeClient(new WebChromeClient());
         WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -457,6 +460,7 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidSpeech");
             webView.removeJavascriptInterface("AndroidUpdater");
+            webView.removeJavascriptInterface("AndroidLocalAI");
             webView.destroy();
             webView = null;
         }
