@@ -561,7 +561,7 @@ window.onNexoVoicesLoaded=function(raw){
   const detail=document.createElement('small');detail.textContent=voice.name+' · '+(voice.engine||'motor actual')+(voice.network?' · requiere conexión':' · disponible localmente')+(voice.selected?' · ACTUAL':'');
   const actions=document.createElement('div');actions.className='voice-actions';
   const preview=document.createElement('button');preview.type='button';preview.textContent='▶ PROBAR';
-  preview.addEventListener('click',()=>{if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak('Hola. Soy NEXO. Esta es una prueba de mi voz. ¿Cómo me escuchás?');});
+  preview.addEventListener('click',()=>{if(window.AndroidSpeech&&window.AndroidSpeech.previewVoice)window.AndroidSpeech.previewVoice(voice.name);});
   const choose=document.createElement('button');choose.type='button';choose.className='primary';choose.textContent=voice.selected?'VOZ ACTUAL':'USAR ESTA VOZ';
   choose.disabled=!!voice.selected;
   choose.addEventListener('click',()=>{if(window.AndroidSpeech&&window.AndroidSpeech.selectVoice)window.AndroidSpeech.selectVoice(voice.name);});
