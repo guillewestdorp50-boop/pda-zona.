@@ -92,6 +92,62 @@ export default {
       }
     }
 
+
+    // Mensajes de voz: el audio se guarda en R2 privado y se transcribe con Whisper.
+    if (url.pathname === "/api/voice" && request.method === "POST") {
+      if (!env.AUDIO) return json({ error: "El almacenamiento privado de audio todavía no está conectado." }, 503);
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      if (!allowed(ip)) return json({ error: "Hay muchas consultas seguidas. Esperá un momento y probá otra vez." }, 429);
+      try {
+        const form = await request.formData();
+        const audio = form.get("audio");
+        const installId = String(form.get("installId") || "").trim();
+        if (!(audio instanceof File) || !audio.type.startsWith("audio/")) return json({ error: "No llegó un archivo de audio válido." }, 400);
+        if (!/^[0-9a-f-]{36}$/i.test(installId)) return json({ error: "No se pudo identificar esta instalación de NEXO." }, 400);
+        if (audio.size < 1500) return json({ error: "La grabación está vacía o es demasiado corta." }, 400);
+        if (audio.size > 8 * 1024 * 1024) return json({ error: "El audio supera el límite de 8 MB." }, 413);
+        const audioId = crypto.randomUUID();
+        const key = installId + "/" + audioId;
+        const bytes = await audio.arrayBuffer();
+        await env.AUDIO.put(key, bytes, { httpMetadata: { contentType: audio.type }, customMetadata: { installId, audioId } });
+        const encoded = btoa(String.fromCharCode(...new Uint8Array(bytes)));
+        const transcription = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: encoded, language: "es" });
+        const transcript = String(transcription?.text || "").trim();
+        if (!transcript) return json({ error: "No pude reconocer palabras en el audio. Podés intentarlo otra vez." }, 422);
+        const profile = {};
+        const replyResult = await env.AI.run(MODEL, {
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT + "\nEl operador acaba de enviarte un mensaje de voz. Respondé al contenido transcripto con naturalidad, sin mencionar que es una transcripción." },
+            { role: "user", content: transcript }
+          ],
+          max_tokens: 650,
+          temperature: 0.75
+        });
+        const reply = extractAnswer(replyResult);
+        if (!reply) return json({ error: "NEXO no pudo preparar una respuesta. El audio quedó guardado; podés volver a enviar el mensaje." }, 502);
+        return json({ ok: true, audioId, transcript, reply, mimeType: audio.type, size: audio.size });
+      } catch (error) {
+        console.error("NEXO voice error:", String(error?.message || error).slice(0, 400));
+        return json({ error: "No se pudo procesar el mensaje de voz. Probá otra vez." }, 502);
+      }
+    }
+
+    const audioMatch = url.pathname.match(/^\/api\/audio\/([0-9a-f-]{36})$/i);
+    if (audioMatch && request.method === "GET") {
+      if (!env.AUDIO) return json({ error: "El almacenamiento privado de audio todavía no está conectado." }, 503);
+      const installId = String(request.headers.get("X-Nexo-Install-Id") || "").trim();
+      if (!/^[0-9a-f-]{36}$/i.test(installId)) return json({ error: "No autorizado." }, 401);
+      const object = await env.AUDIO.get(installId + "/" + audioMatch[1]);
+      if (!object || object.customMetadata?.installId !== installId) return json({ error: "Audio no encontrado." }, 404);
+      const headers = new Headers();
+      object.writeHttpMetadata(headers);
+      headers.set("cache-control", "private, no-store");
+      headers.set("access-control-allow-origin", "*");
+      headers.set("access-control-allow-headers", "X-Nexo-Install-Id");
+      headers.set("content-disposition", "inline");
+      return new Response(object.body, { headers });
+    }
+
     if (url.pathname !== "/api/chat" || request.method !== "POST") {
       return json({ error: "Ruta no encontrada." }, 404);
     }
