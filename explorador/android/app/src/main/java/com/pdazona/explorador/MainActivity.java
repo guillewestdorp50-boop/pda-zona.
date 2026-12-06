@@ -516,7 +516,8 @@ public class MainActivity extends Activity {
                     List<TextToSpeech.EngineInfo> engines = tts.getEngines();
                     if (engines != null) {
                         Collections.sort(engines, (a, b) -> String.valueOf(a.label).compareToIgnoreCase(String.valueOf(b.label)));
-                        String selected = tts.getDefaultEngine();
+                        String selected = getPreferences(MODE_PRIVATE).getString("nexo_tts_engine", "");
+                        if (selected.isEmpty()) selected = tts.getDefaultEngine();
                         for (TextToSpeech.EngineInfo engine : engines) {
                             try {
                                 JSONObject item = new JSONObject();
