@@ -247,6 +247,10 @@ public class MainActivity extends Activity {
             @Override public void onBufferReceived(byte[] buffer) {}
             @Override public void onEndOfSpeech() {
                 callVoiceCallback("onNativeSpeechStatus", "PROCESANDO VOZ");
+                // Inicia el plazo de cierre al detectar el final físico del habla.
+                // onResults puede llegar después y reinicia este plazo al agregar texto.
+                voiceHandler.removeCallbacks(finalizeVoiceRunnable);
+                voiceHandler.postDelayed(finalizeVoiceRunnable, VOICE_SILENCE_FINALIZE_MS);
             }
             @Override public void onError(int error) {
                 if (!voiceSessionActive) return;
