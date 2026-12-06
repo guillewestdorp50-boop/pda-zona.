@@ -164,13 +164,52 @@ const connection=document.getElementById('connection');
 // La mirada y los gestos se ejecutan automáticamente desde nexo-motion.js.
 if(nexoModel){nexoModel.removeAttribute('camera-controls');nexoModel.setAttribute('interaction-prompt','none');}
 
-const history=[];
-let busy=false;
+const STORAGE_KEY='nexo.memory.v1';
+const savedState=loadNexoState();
+const history=Array.isArray(savedState.history)?savedState.history.slice(-300):[];
+const profile=savedState.profile&&typeof savedState.profile==='object'?savedState.profile:{name:'',onboardingDone:false,awaitingName:false};
+let memorySummary=typeof savedState.memorySummary==='string'?savedState.memorySummary:'';
+let busy=false, memoryUpdateRunning=false;
+function loadNexoState(){
+ try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};}catch(e){return {};}
+}
+function saveNexoState(){
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-300),profile,memorySummary,updatedAt:new Date().toISOString()}));}
+ catch(e){connection.textContent='MEMORIA LOCAL · SIN ESPACIO';}
+}
 function addMessage(text,who){
  const el=document.createElement('div');el.className='msg '+who;
  const label=document.createElement('small');label.textContent=who==='bot'?'NEXO':'OPERADOR';
  el.appendChild(label);el.appendChild(document.createTextNode(text));
  messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;
+}
+function restoreConversation(){
+ if(history.length){
+  messagesEl.replaceChildren();
+  history.slice(-100).forEach(m=>addMessage(m.content,m.role==='assistant'?'bot':'user'));
+  connection.textContent='MEMORIA LOCAL · RECUPERADA';
+ }
+}
+function extractName(value){
+ let name=String(value||'').trim().replace(/[.!?]+$/,'');
+ name=name.replace(/^(me llamo|mi nombre es|soy|decime|dime)\\s+/i,'').trim();
+ if(name.length>40)name=name.split(/\\s+/).slice(0,3).join(' ');
+ return name;
+}
+async function updateLongTermMemory(){
+ if(memoryUpdateRunning||history.length<8||history.length%10!==0)return;
+ memoryUpdateRunning=true;
+ try{
+  const response=await fetch(API_BASE+'/api/memory',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({messages:history.slice(-40),currentMemory:memorySummary,profile})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(response.ok&&typeof data.memory==='string'&&data.memory.trim()){
+   memorySummary=data.memory.trim().slice(0,5000);saveNexoState();
+  }
+ }catch(e){/* La conversación y el perfil ya están guardados localmente. */}
+ finally{memoryUpdateRunning=false;}
 }
 async function checkCore(){
  try{
@@ -185,19 +224,27 @@ async function sendToNexo(text){
  busy=true;document.getElementById('send').disabled=true;
  connection.textContent='NEXO · PROCESANDO';
  const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está pensando…';messagesEl.appendChild(pending);messagesEl.scrollTop=messagesEl.scrollHeight;
- history.push({role:'user',content:text});
+ if(profile.awaitingName&&!profile.name){
+  profile.name=extractName(text);
+  profile.awaitingName=false;
+  if(profile.name)saveNexoState();
+ }
+ history.push({role:'user',content:text});saveNexoState();
  try{
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history})
+   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary})
   });
   const data=await response.json().catch(()=>({}));
   pending.remove();
   if(!response.ok||!data.reply)throw new Error(data.error||'No se pudo conectar con el núcleo de NEXO.');
   history.push({role:'assistant',content:data.reply});
+  if(!profile.name&&!profile.onboardingDone){profile.onboardingDone=true;profile.awaitingName=true;}
+  saveNexoState();
   addMessage(data.reply,'bot');
   connection.textContent='NÚCLEO IA · EN LÍNEA';
   if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(data.reply);
+  updateLongTermMemory();
  }catch(error){
   pending.remove();
   const message=error.message||'No se pudo conectar con NEXO.';
@@ -211,6 +258,7 @@ document.getElementById('form').addEventListener('submit',e=>{
  e.preventDefault();const text=entry.value.trim();if(!text||busy)return;
  addMessage(text,'user');entry.value='';sendToNexo(text);
 });
+restoreConversation();
 function setNexoMode(mode){
  const hero=document.querySelector('.hero');
  if(window.NexoMotion)window.NexoMotion.setMode(mode);
