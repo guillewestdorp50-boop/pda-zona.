@@ -1,4 +1,4 @@
-// Mantener disparador de compilación NEXO 1.0.114.
+// Disparador de compilación NEXO 1.0.115.
 plugins { id 'com.android.application' }
 
 android {
