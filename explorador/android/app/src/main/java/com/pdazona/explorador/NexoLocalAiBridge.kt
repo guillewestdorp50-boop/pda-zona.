@@ -16,6 +16,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import org.json.JSONObject
@@ -171,7 +173,10 @@ class NexoLocalAiBridge(
     @JavascriptInterface
     fun sendMessage(prompt: String) {
         scope.launch {
-            if (busy) return@launch
+            if (busy) {
+                post("onLocalAIError", JSONObject.quote("El motor local ya está procesando otra solicitud."))
+                return@launch
+            }
             val active = conversation
             if (active == null) {
                 post("onLocalAIError", JSONObject.quote("El motor local todavía no está iniciado."))
@@ -179,20 +184,24 @@ class NexoLocalAiBridge(
             }
             busy = true
             try {
-                val reply = withContext(engineDispatcher) {
-                    val output = StringBuilder()
-                    active.sendMessageAsync(
-                        prompt,
-                        extraContext = mapOf("enable_thinking" to false),
-                        maxOutputToken = 256
-                    ).collect { message ->
-                        val chunk = message.toString()
-                        if (chunk.isNotBlank()) output.append(chunk)
+                val reply = withTimeout(120_000L) {
+                    withContext(engineDispatcher) {
+                        val output = StringBuilder()
+                        active.sendMessageAsync(
+                            prompt,
+                            extraContext = mapOf("enable_thinking" to false),
+                            maxOutputToken = 256
+                        ).collect { message ->
+                            val chunk = message.toString()
+                            if (chunk.isNotBlank()) output.append(chunk)
+                        }
+                        output.toString().trim()
                     }
-                    output.toString().trim()
                 }
                 if (reply.isBlank()) throw IllegalStateException("El motor local no generó una respuesta.")
                 post("onLocalAIReply", JSONObject.quote(reply))
+            } catch (error: TimeoutCancellationException) {
+                post("onLocalAIError", JSONObject.quote("El motor local superó los 120 segundos. Reintentá el mensaje."))
             } catch (error: Exception) {
                 post("onLocalAIError", JSONObject.quote(error.message ?: "Falló la respuesta local"))
             } finally {
