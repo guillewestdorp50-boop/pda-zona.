@@ -192,9 +192,13 @@ function restoreConversation(){
  }
 }
 function extractName(value){
- let name=String(value||'').trim().replace(/[.!?]+$/,'');
- name=name.replace(/^(me llamo|mi nombre es|soy|decime|dime)\\s+/i,'').trim();
- if(name.length>40)name=name.split(/\\s+/).slice(0,3).join(' ');
+ let raw=String(value||'').trim().replace(/[.!?]+$/,'');
+ if(!raw)return '';
+ const explicit=raw.match(/^(?:me llamo|mi nombre es|soy)\\s+(.+)$/i);
+ let name=(explicit?explicit[1]:raw).trim().replace(/[.!?]+$/,'');
+ if(!explicit&&(/\\b(hola|buenas|buenos dias|buenas tardes|buenas noches|querido|querida|gracias|bien|todo bien|como estas)\\b/i.test(name)||name.split(/\\s+/).length>3))return '';
+ if(name.length>40)return '';
+ if(!/^[\\p{L}][\\p{L}'’-]*(?:\\s+[\\p{L}][\\p{L}'’-]*){0,2}$/u.test(name))return '';
  return name;
 }
 async function updateLongTermMemory(){
@@ -224,7 +228,7 @@ async function sendToNexo(text){
  if(busy)return;
  // Bienvenida obligatoria y local: se ejecuta una sola vez en cada instalación/dispositivo.
  // No depende de que el modelo de IA recuerde pedir el nombre.
- if(!profile.name&&!profile.onboardingDone&&!profile.awaitingName){
+ if(!profile.name&&!profile.awaitingName){
   profile.onboardingDone=true;
   profile.awaitingName=true;
   const greeting='¡Hola! ¿Cómo estás? Soy NEXO. Me alegra conocerte. Para empezar, ¿cómo te llamás?';
@@ -242,9 +246,12 @@ async function sendToNexo(text){
  connection.textContent='NEXO · PROCESANDO';
  const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está pensando…';messagesEl.appendChild(pending);messagesEl.scrollTop=messagesEl.scrollHeight;
  if(profile.awaitingName&&!profile.name){
-  profile.name=extractName(text);
-  profile.awaitingName=false;
-  if(profile.name)saveNexoState();
+  const capturedName=extractName(text);
+  if(capturedName){
+   profile.name=capturedName;
+   profile.awaitingName=false;
+   saveNexoState();
+  }
  }
  history.push({role:'user',content:text});saveNexoState();
  try{
