@@ -114,12 +114,14 @@ class NexoLocalAiBridge(
                     if (!modelFile.isFile) throw IllegalStateException("Primero hay que descargar el modelo.")
                     conversation?.close()
                     engine?.close()
+                    val cacheDirectory = File(activity.cacheDir, "nexo-litert-cache")
+                    cacheDirectory.mkdirs()
                     val newEngine = Engine(
                         EngineConfig(
                             modelPath = modelFile.absolutePath,
                             backend = Backend.CPU(),
                             maxNumTokens = 1024,
-                            cacheDir = File(activity.cacheDir, "nexo-litert-cache").absolutePath
+                            cacheDir = cacheDirectory.absolutePath
                         )
                     )
                     newEngine.initialize()
@@ -183,7 +185,10 @@ class NexoLocalAiBridge(
     }
 
     fun destroy() {
-        shutdown()
+        try { conversation?.close() } catch (_: Exception) {}
+        try { engine?.close() } catch (_: Exception) {}
+        conversation = null
+        engine = null
         scope.cancel()
     }
 
