@@ -297,7 +297,7 @@ async function checkNexoUpdate(manual = false) {
         if (payload && payload.ok === true && Array.isArray(payload.releases)) finish(null, payload.releases);
         else finish(new Error(payload && payload.error ? payload.error : 'GitHub no devolvió versiones válidas.'));
       };
-      try { window.AndroidUpdater.fetchReleases(callback, manual); }
+      try { window.AndroidUpdater.fetchReleases(callback); }
       catch (error) { finish(error); }
     });
 
