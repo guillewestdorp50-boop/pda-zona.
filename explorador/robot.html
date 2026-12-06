@@ -185,16 +185,27 @@ function saveNexoState(){
   profile.awaitingName=false;
   saveNexoState();
  }
-function addMessage(text,who){
+function addMessage(text,who,record=null){
  const el=document.createElement('div');el.className='msg '+who;
  const label=document.createElement('small');label.textContent=who==='bot'?'NEXO':'OPERADOR';
- el.appendChild(label);el.appendChild(document.createTextNode(text));
+ el.appendChild(label);
+ if(text)el.appendChild(document.createTextNode(text));
+ if(record&&record.audioId){
+  const audio=document.createElement('audio');audio.controls=true;audio.preload='none';audio.style.display='block';audio.style.width='min(250px,70vw)';audio.style.marginTop='8px';
+  audio.dataset.audioId=record.audioId;
+  const installId=(()=>{try{return window.AndroidApp&&window.AndroidApp.getInstallId?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})();
+  fetch(API_BASE+'/api/audio/'+encodeURIComponent(record.audioId),{headers:{'X-Nexo-Install-Id':installId},cache:'no-store'})
+   .then(r=>{if(!r.ok)throw new Error('audio');return r.blob();})
+   .then(blob=>{audio.src=URL.createObjectURL(blob);})
+   .catch(()=>{audio.title='Audio no disponible en este momento';});
+  el.appendChild(audio);
+ }
  messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;
 }
 function restoreConversation(){
  if(history.length){
   messagesEl.replaceChildren();
-  history.slice(-100).forEach(m=>addMessage(m.content,m.role==='assistant'?'bot':'user'));
+  history.slice(-100).forEach(m=>addMessage(m.content,m.role==='assistant'?'bot':'user',m));
   connection.textContent='MEMORIA LOCAL · RECUPERADA';
  }
 }
@@ -346,32 +357,64 @@ window.onNativeSpeechError=function(message){
  voiceState.textContent='MICRÓFONO LISTO';addMessage(message,'bot');
 };
 const micButton=document.getElementById('mic'),voiceSend=document.getElementById('voiceSend'),voiceCancel=document.getElementById('voiceCancel');
-let voiceHeld=false,voiceLocked=false,voicePointerId=null,voiceStartY=0,webVoiceRecognition=null;
+let voiceHeld=false,voiceLocked=false,voicePointerId=null,voiceStartY=0,voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceSendOnStop=false,voiceStartPending=false;
 function showVoiceControls(locked){voiceLocked=locked;micButton.classList.toggle('locked',locked);micButton.classList.toggle('recording',!locked);micButton.setAttribute('aria-pressed','true');voiceSend.hidden=!locked;voiceCancel.hidden=!locked;}
-function beginVoice(){
- if(voiceHeld||voiceLocked)return;voiceHeld=true;showVoiceControls(false);
- if(window.AndroidSpeech&&window.AndroidSpeech.listen){voiceState.textContent='ACTIVANDO MICRÓFONO';window.AndroidSpeech.listen();return;}
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){voiceHeld=false;micButton.setAttribute('aria-pressed','false');voiceState.textContent='MIC NO DISPONIBLE';addMessage('El reconocimiento de voz no está disponible en este navegador.','bot');return;}
- const rec=new SR();webVoiceRecognition=rec;rec.lang='es-AR';rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=true;
- rec.onresult=e=>{let text='';for(let n=e.resultIndex;n<e.results.length;n++)if(e.results[n].isFinal)text+=e.results[n][0].transcript+' ';if(text.trim())entry.value=(entry.value+' '+text).trim();};
- rec.onerror=()=>{voiceState.textContent='ERROR DE MICRÓFONO';};
- rec.onend=()=>{if(voiceHeld||voiceLocked){try{rec.start()}catch(_){}}};
- try{rec.start()}catch(e){voiceHeld=false;micButton.setAttribute('aria-pressed','false');voiceState.textContent='NO DISPONIBLE';}
+async function beginVoice(){
+ if(voiceHeld||voiceLocked)return;
+ voiceHeld=true;voiceSendOnStop=false;voiceStartPending=true;voiceChunks=[];showVoiceControls(false);
+ try{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)throw new Error('grabación no disponible');
+  voiceStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  const options=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?{mimeType:'audio/webm;codecs=opus'}:MediaRecorder.isTypeSupported('audio/mp4')?{mimeType:'audio/mp4'}:{};
+  voiceRecorder=new MediaRecorder(voiceStream,options);
+  voiceRecorder.ondataavailable=e=>{if(e.data&&e.data.size)voiceChunks.push(e.data);};
+  voiceRecorder.onstop=()=>{
+   const blob=new Blob(voiceChunks,{type:voiceRecorder.mimeType||'audio/webm'});
+   voiceStream&&voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null;voiceRecorder=null;voiceChunks=[];
+   if(voiceSendOnStop&&blob.size>1800)sendVoiceMessage(blob);
+   else voiceState.textContent='LISTO';
+  };
+  voiceRecorder.start(250);voiceStartPending=false;
+  voiceState.textContent='GRABANDO AUDIO…';setNexoMode('listening');
+  if(!voiceHeld){stopVoiceRecording(true);}
+ }catch(error){
+  voiceStartPending=false;voiceHeld=false;voiceLocked=false;voiceStream&&voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null;
+  micButton.classList.remove('recording','locked');micButton.setAttribute('aria-pressed','false');voiceSend.hidden=true;voiceCancel.hidden=true;
+  voiceState.textContent='MICRÓFONO NO DISPONIBLE';setNexoMode('');
+ }
 }
-function finishVoice(send){
- voiceHeld=false;voiceLocked=false;micButton.classList.remove('recording','locked');micButton.setAttribute('aria-pressed','false');voiceSend.hidden=true;voiceCancel.hidden=true;
- if(webVoiceRecognition){const rec=webVoiceRecognition;webVoiceRecognition=null;rec.onend=null;try{rec.stop()}catch(_){}}
- if(window.AndroidSpeech){if(send&&window.AndroidSpeech.stopListening)window.AndroidSpeech.stopListening();else if(!send&&window.AndroidSpeech.cancelListening)window.AndroidSpeech.cancelListening();}
- if(!send){voiceState.textContent='DICTADO CANCELADO';setNexoMode('');}else if(window.AndroidSpeech&&window.AndroidSpeech.stopListening)voiceState.textContent='PROCESANDO TRANSCRIPCIÓN…';else voiceState.textContent='TEXTO LISTO PARA ENVIAR';
+function stopVoiceRecording(send){
+ voiceHeld=false;voiceLocked=false;voiceSendOnStop=send;
+ micButton.classList.remove('recording','locked');micButton.setAttribute('aria-pressed','false');voiceSend.hidden=true;voiceCancel.hidden=true;
+ if(voiceRecorder&&voiceRecorder.state!=='inactive'){voiceState.textContent=send?'ENVIANDO AUDIO…':'GRABACIÓN CANCELADA';voiceRecorder.stop();}
+ else if(!voiceStartPending){voiceStream&&voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null;voiceState.textContent='LISTO';setNexoMode('');}
+}
+async function sendVoiceMessage(blob){
+ const installId=(()=>{try{return window.AndroidApp&&window.AndroidApp.getInstallId?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})();
+ if(!installId){voiceState.textContent='DISPOSITIVO NO IDENTIFICADO';return;}
+ busy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · ESCUCHANDO AUDIO';
+ const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está escuchando tu mensaje…';messagesEl.appendChild(pending);
+ try{
+  const form=new FormData();form.append('audio',blob,'mensaje-voz.'+(blob.type.includes('mp4')?'m4a':'webm'));form.append('installId',installId);
+  const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.audioId||!data.reply)throw new Error(data.error||'No se pudo procesar el audio.');
+  history.push({role:'user',content:data.transcript,audioId:data.audioId,mimeType:data.mimeType});
+  history.push({role:'assistant',content:data.reply});saveNexoState();
+  pending.remove();addMessage(data.transcript,'user',{audioId:data.audioId});addMessage(data.reply,'bot');
+  connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='AUDIO ENVIADO';
+  if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(data.reply);
+  updateLongTermMemory();
+ }catch(error){pending.remove();addMessage(error.message||'No se pudo enviar el audio.','bot');voiceState.textContent='ERROR AL ENVIAR';}
+ finally{busy=false;document.getElementById('send').disabled=false;setNexoMode('');}
 }
 micButton.addEventListener('pointerdown',e=>{e.preventDefault();voicePointerId=e.pointerId;voiceStartY=e.clientY;micButton.setPointerCapture?.(e.pointerId);beginVoice();});
-micButton.addEventListener('pointermove',e=>{if(!voiceHeld||voicePointerId!==e.pointerId||voiceLocked)return;if(voiceStartY-e.clientY>65){voiceHeld=false;showVoiceControls(true);voiceState.textContent='DICTADO BLOQUEADO · TOCÁ TERMINAR CUANDO QUIERAS';}});
-micButton.addEventListener('pointerup',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld)finishVoice(true);});
-micButton.addEventListener('pointercancel',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld)finishVoice(false);});
+micButton.addEventListener('pointermove',e=>{if(!voiceHeld||voicePointerId!==e.pointerId||voiceLocked)return;if(voiceStartY-e.clientY>65){voiceHeld=false;showVoiceControls(true);voiceState.textContent='GRABACIÓN BLOQUEADA · TERMINAR CUANDO QUIERAS';}});
+micButton.addEventListener('pointerup',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld||voiceStartPending)stopVoiceRecording(true);});
+micButton.addEventListener('pointercancel',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld||voiceStartPending)stopVoiceRecording(false);});
 micButton.addEventListener('contextmenu',e=>e.preventDefault());
-voiceSend.addEventListener('click',()=>finishVoice(true));
-voiceCancel.addEventListener('click',()=>finishVoice(false));
+voiceSend.addEventListener('click',()=>stopVoiceRecording(true));
+voiceCancel.addEventListener('click',()=>stopVoiceRecording(false));
 document.getElementById('back').addEventListener('click',()=>{
  setNexoMode('');if(window.AndroidSpeech&&window.AndroidSpeech.stop)window.AndroidSpeech.stop();
  if(window.AndroidApp&&window.AndroidApp.exit)window.AndroidApp.exit();else window.history.back();
