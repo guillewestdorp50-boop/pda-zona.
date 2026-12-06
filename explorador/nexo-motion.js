@@ -63,13 +63,13 @@ import * as THREE from 'three';
   sphere(head,'Carcasa blanca',[0,0.005,0.035],[0.535,0.465,0.375],white);
   // Visera frontal oscura, ojos grandes y anillos turquesa.
   sphere(head,'Panel facial',[0,-0.025,0.345],[0.445,0.315,0.075],dark);
-  const eyes=[];
+  const eyes=[], pupils=[], irises=[];
   for (const x of [-0.205,0.205]) {
     const eye=new THREE.Group(); eye.position.set(x,0.015,0.414); head.add(eye);
     sphere(eye,'Ojo negro',[0,0,0],[0.145,0.158,0.045],eyeBlack);
     torus(eye,'Aro luminoso',[0,0,0.022],0.126,0.018,cyanLight);
-    sphere(eye,'Iris turquesa',[0,0,0.035],[0.092,0.102,0.018],cyan);
-    sphere(eye,'Pupila',[0,0,0.05],[0.052,0.064,0.014],eyeBlack);
+    const iris=sphere(eye,'Iris turquesa',[0,0,0.035],[0.092,0.102,0.018],cyan); irises.push(iris);
+    const pupil=sphere(eye,'Pupila',[0,0,0.05],[0.052,0.064,0.014],eyeBlack); pupils.push(pupil);
     sphere(eye,'Brillo',[ -0.034,0.045,0.068],[0.023,0.027,0.009],eyeWhite);
     eyes.push(eye);
   }
@@ -83,6 +83,8 @@ import * as THREE from 'three';
     new THREE.Vector3(-0.075,-0.205,0.414),new THREE.Vector3(0,-0.23,0.43),new THREE.Vector3(0.075,-0.205,0.414)
   ]);
   const smile=new THREE.Mesh(new THREE.TubeGeometry(smileCurve,20,0.012,8,false),browMat); smile.name='Sonrisa'; head.add(smile);
+  const mouthInterior=sphere(head,'Boca al hablar',[0,-0.205,0.423],[0.105,0.012,0.018],eyeBlack);
+  const mouthGlow=sphere(head,'Interior boca luz',[0,-0.208,0.438],[0.065,0.004,0.006],pink);
   // Sensor frontal superior.
   cylinder(head,'Sensor superior',[0,0.425,0.04],0.105,0.105,0.055,graphite);
   cylinder(head,'Lente sensor',[0,0.458,0.04],0.066,0.066,0.018,cyan,'y');
@@ -113,7 +115,7 @@ import * as THREE from 'three';
   sphere(root,'Cintura',[0,0.60,0],[0.24,0.14,0.19],graphite);
   sphere(root,'Hebilla',[0,0.61,0.19],[0.10,0.07,0.035],orange);
 
-  const arms=[], forearms=[];
+  const arms=[], forearms=[], hands=[];
   for(const side of [-1,1]){
     const shoulder=new THREE.Group(); shoulder.position.set(side*0.37,1.14,0); root.add(shoulder); arms.push(shoulder);
     sphere(shoulder,'Hombro',[0,0,0],[0.15,0.16,0.16],graphite);
@@ -123,7 +125,7 @@ import * as THREE from 'three';
     sphere(elbow,'Codo',[0,0,0],[0.105,0.105,0.11],graphite);
     capsule(elbow,'Antebrazo',[0,-0.15,0],0.09,0.15,white);
     cylinder(elbow,'Pulsera celeste',[0,-0.29,0],0.12,0.12,0.075,cyan);
-    const hand=new THREE.Group(); hand.position.set(0,-0.36,0.015); elbow.add(hand);
+    const hand=new THREE.Group(); hand.position.set(0,-0.36,0.015); elbow.add(hand); hands.push(hand);
     sphere(hand,'Palma',[0,-0.035,0],[0.09,0.09,0.075],graphite);
     for(let f=0;f<3;f++){
       capsule(hand,'Dedo',[ (f-1)*0.052,-0.13,0.012],0.025,0.065,whiteShade);
@@ -131,7 +133,7 @@ import * as THREE from 'three';
     capsule(hand,'Pulgar',[side*-0.105,-0.07,0.015],0.025,0.055,whiteShade);
   }
 
-  const legs=[];
+  const legs=[], feet=[];
   for(const side of [-1,1]){
     const hip=new THREE.Group(); hip.position.set(side*0.145,0.59,0); root.add(hip); legs.push(hip);
     sphere(hip,'Cadera',[0,0,0],[0.13,0.13,0.13],graphite);
@@ -141,7 +143,7 @@ import * as THREE from 'three';
     sphere(knee,'Tapa rodilla',[0,0,0.09],[0.055,0.055,0.025],cyan);
     capsule(knee,'Pantorrilla',[0,-0.16,0],0.09,0.16,white);
     cylinder(knee,'Aro tobillo',[0,-0.30,0],0.105,0.105,0.07,orange);
-    const boot=new THREE.Group(); boot.position.set(0,-0.37,0.045); knee.add(boot);
+    const boot=new THREE.Group(); boot.position.set(0,-0.37,0.045); knee.add(boot); feet.push(boot);
     sphere(boot,'Bota',[0,-0.045,0.06],[0.145,0.105,0.22],white);
     sphere(boot,'Suela celeste',[0,-0.115,0.075],[0.15,0.025,0.22],cyan);
   }
@@ -149,21 +151,32 @@ import * as THREE from 'three';
   // Escala y encuadre.
   root.scale.setScalar(1.0);
   const mode={value:'idle',gaze:'front'};
+  let autoGazeUntil=0, autoGaze='front', nextGazeAt=4.5;
   const clock=new THREE.Clock();
   let blinkStart=-1, blinkLength=0.16, nextBlink=2.6+Math.random()*2.5;
   function resize(){
     const r=hero.getBoundingClientRect(); const w=Math.max(1,r.width),h=Math.max(1,r.height);
     renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
   }
-  function setGaze(name){ mode.gaze=name||'front'; }
+  function setGaze(name){ mode.gaze=name||'front'; autoGazeUntil=clock.elapsedTime+4; }
   function setMode(name){ mode.value=name||'idle'; }
   function animate(){
     requestAnimationFrame(animate);
     const dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
-    if(mode.gaze==='up') head.rotation.x=-0.10;
-    else if(mode.gaze==='down'||mode.gaze==='hands') head.rotation.x=0.11;
-    else head.rotation.x=Math.sin(t*0.65)*0.018;
-    head.rotation.y=Math.sin(t*0.38)*0.025;
+    if(t>=nextGazeAt && t>=autoGazeUntil){
+      const choices=['front','front','hands','feet','front'];
+      autoGaze=choices[Math.floor(Math.random()*choices.length)];
+      nextGazeAt=t+(autoGaze==='front'?3.5+Math.random()*3:1.1+Math.random()*1.1);
+    }
+    const gaze=t<autoGazeUntil?mode.gaze:autoGaze;
+    const lookingHands=gaze==='hands'||(mode.value==='speaking'&&Math.sin(t*0.42)>0.78);
+    const lookingFeet=gaze==='feet'||gaze==='down';
+    head.rotation.x=lookingFeet?0.27:lookingHands?0.16:gaze==='up'?-0.10:Math.sin(t*0.65)*0.018;
+    head.rotation.y=(lookingHands?Math.sin(t*1.2)*0.06:Math.sin(t*0.38)*0.025);
+    const pupilX=lookingHands?0.10:lookingFeet?0:-0.005;
+    const pupilY=lookingFeet?-0.065:lookingHands?-0.045:0;
+    pupils.forEach((p,i)=>{p.position.x=pupilX*(i===0?-1:1);p.position.y=pupilY;});
+    irises.forEach((p,i)=>{p.position.x=pupilX*(i===0?-1:1)*0.72;p.position.y=pupilY*0.72;});
     torso.rotation.z=Math.sin(t*0.8)*0.012;
     torso.position.y=0.91+Math.sin(t*1.6)*0.008;
     // Brazos relajados; al hablar solo acompaña con pequeños gestos abiertos, nunca golpes.
@@ -176,9 +189,20 @@ import * as THREE from 'three';
       arm.rotation.x=listen+Math.sin(t*0.9+i)*0.012;
     });
     forearms.forEach((arm,i)=>{
-      arm.rotation.z=(mode.value==='speaking'?(i===0?0.035:-0.035):0)+Math.sin(t*1.3+i)*0.012;
+      const gesture=mode.value==='speaking'?0.10+Math.max(0,Math.sin(t*2.0+i))*0.13:0;
+      arm.rotation.z=(i===0?gesture:-gesture)+Math.sin(t*1.3+i)*0.012;
+      arm.rotation.x=mode.value==='speaking'?0.06+Math.sin(t*1.7+i)*0.035:0;
     });
+    hands.forEach((hand,i)=>{hand.rotation.z=(mode.value==='speaking'?Math.sin(t*2.2+i)*0.16:Math.sin(t*0.8+i)*0.025);});
     legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*1.25+i*Math.PI)*0.012;});
+    feet.forEach((foot,i)=>{foot.rotation.x=(gaze==='feet'?0.045:0)+Math.sin(t*0.9+i)*0.008;});
+    const talking=mode.value==='speaking';
+    const mouthOpen=talking?(0.025+Math.abs(Math.sin(t*13.5))*0.095):0.012;
+    mouthInterior.scale.y=mouthOpen;
+    mouthGlow.scale.y=talking?0.018+Math.abs(Math.sin(t*13.5))*0.025:0.004;
+    smile.visible=!talking;
+    mouthInterior.visible=talking;
+    mouthGlow.visible=talking;
     if(blinkStart<0&&t>=nextBlink){blinkStart=t;blinkLength=0.13+Math.random()*0.05;}
     let blink=0;
     if(blinkStart>=0){
