@@ -90,12 +90,7 @@ public class MainActivity extends Activity {
                         if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechDone");
                     }
                 });
-                ttsReady = true;
-                if (pendingSpeech != null && !pendingSpeech.trim().isEmpty()) {
-                    tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH, null, "exploradores-voice");
-                    pendingSpeech = null;
-                }
-                // Voz elegida por el usuario: Google español de Estados Unidos, familia ESD.
+                // Elegir primero una voz española instalada y sin conexión.
                 if (tts.getVoices() != null) {
                     for (Voice voice : tts.getVoices()) {
                         if (voice.getLocale() != null
@@ -107,6 +102,14 @@ public class MainActivity extends Activity {
                             break;
                         }
                     }
+                }
+                ttsReady = true;
+                if (pendingSpeech != null && !pendingSpeech.trim().isEmpty()) {
+                    Voice activeVoice = tts.getVoice();
+                    if (activeVoice != null && !activeVoice.isNetworkConnectionRequired()) {
+                        tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH, null, "exploradores-voice");
+                    }
+                    pendingSpeech = null;
                 }
             }
         });
