@@ -125,8 +125,7 @@ Conversación reciente:
         if (!transcript) return json({ error: "No pude reconocer palabras en el audio. Podés intentarlo otra vez." }, 422);
         const replyResult = await env.AI.run(MODEL, {
           messages: [
-            { role: "system", content: SYSTEM_PROMPT + "
-El operador acaba de enviarte un mensaje de voz. Respondé al contenido transcripto con naturalidad, sin mencionar que es una transcripción." },
+            { role: "system", content: SYSTEM_PROMPT + " El operador acaba de enviarte un mensaje de voz. Respondé al contenido transcripto con naturalidad, sin mencionar que es una transcripción." },
             { role: "user", content: transcript }
           ],
           max_tokens: 650,
