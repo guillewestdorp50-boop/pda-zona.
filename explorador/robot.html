@@ -346,6 +346,7 @@ window.onLocalAIError=function(error){
  busy=false;document.getElementById('send').disabled=false;
 };
 localAiButton.addEventListener('click',()=>{
+ if(busy){addMessage('Esperá a que termine la respuesta actual antes de cambiar el motor.','bot');return;}
  if(localAiEnabled){
   localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');
   if(window.AndroidLocalAI&&window.AndroidLocalAI.shutdown)window.AndroidLocalAI.shutdown();
