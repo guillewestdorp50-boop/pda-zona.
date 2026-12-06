@@ -22,6 +22,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import android.os.StatFs
 
 /**
@@ -33,20 +34,24 @@ class NexoLocalAiBridge(
     private val webView: WebView
 ) {
     companion object {
-        private const val MODEL_URL = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+        private const val MODEL_URL = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/f2619f9c7418f43402fbd74a018c507caa33f1c7/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
         private const val MODEL_NAME = "nexo-qwen3-0.6b-int4.litertlm"
+        private const val MODEL_BYTES = 344671744L
+        private const val MODEL_SHA256 = "03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856"
     }
 
     private val engineDispatcher = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "nexo-local-engine") }.asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + engineDispatcher)
     private val modelFile = File(activity.filesDir, MODEL_NAME)
+    private val verifiedMarker = File(activity.filesDir, "$MODEL_NAME.sha256")
     @Volatile private var engine: Engine? = null
     @Volatile private var conversation: Conversation? = null
     @Volatile private var busy = false
 
     @JavascriptInterface
     fun getStatus() {
-        val exists = modelFile.isFile && modelFile.length() >= 320L * 1024L * 1024L
+        val verified = try { verifiedMarker.isFile && verifiedMarker.readText().trim() == MODEL_SHA256 } catch (_: Exception) { false }
+        val exists = verified && modelFile.isFile && modelFile.length() == MODEL_BYTES
         post("onLocalAIStatus", exists.toString())
     }
 
@@ -59,6 +64,8 @@ class NexoLocalAiBridge(
                     if (freeBytes < 700L * 1024L * 1024L) throw IllegalStateException("Necesitás al menos 700 MB libres para instalar el motor local.")
                     val partial = File(activity.filesDir, "$MODEL_NAME.part")
                     partial.delete()
+                    modelFile.delete()
+                    verifiedMarker.delete()
                     val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 20000
                         readTimeout = 60000
@@ -73,7 +80,9 @@ class NexoLocalAiBridge(
                             throw IllegalStateException("Descarga del modelo: HTTP $status")
                         }
                         val total = connection.contentLengthLong
+                        if (total > 0 && total != MODEL_BYTES) throw IllegalStateException("El tamaño del modelo no coincide con la versión verificada.")
                         var downloadedBytes = 0L
+                        val digest = MessageDigest.getInstance("SHA-256")
                         connection.inputStream.use { input ->
                             partial.outputStream().buffered().use { output ->
                                 val buffer = ByteArray(1024 * 1024)
@@ -83,6 +92,7 @@ class NexoLocalAiBridge(
                                 while (input.read(buffer).also { count = it } >= 0) {
                                     if (count == 0) continue
                                     output.write(buffer, 0, count)
+                                    digest.update(buffer, 0, count)
                                     copied += count
                                     downloadedBytes += count
                                     if (total > 0) {
@@ -95,16 +105,17 @@ class NexoLocalAiBridge(
                                 }
                             }
                         }
-                        if (total > 0 && downloadedBytes != total) {
+                        if (downloadedBytes != MODEL_BYTES || partial.length() != MODEL_BYTES) {
                             throw IllegalStateException("La descarga del modelo quedó incompleta.")
                         }
-                        if (partial.length() < 320L * 1024L * 1024L) {
-                            throw IllegalStateException("El archivo descargado está incompleto.")
+                        val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                        if (actualHash != MODEL_SHA256) {
+                            throw IllegalStateException("La verificación SHA-256 del modelo falló.")
                         }
-                        if (modelFile.exists()) modelFile.delete()
                         if (!partial.renameTo(modelFile)) {
                             throw IllegalStateException("No se pudo guardar el modelo en el teléfono.")
                         }
+                        verifiedMarker.writeText(MODEL_SHA256)
                     } finally {
                         connection.disconnect()
                     }
@@ -112,6 +123,8 @@ class NexoLocalAiBridge(
                 post("onLocalModelDownloaded", "true")
             } catch (error: Exception) {
                 File(activity.filesDir, "$MODEL_NAME.part").delete()
+                modelFile.delete()
+                verifiedMarker.delete()
                 post("onLocalModelDownloaded", JSONObject.quote(error.message ?: "Falló la descarga"))
             }
         }
