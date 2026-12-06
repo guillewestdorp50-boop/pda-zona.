@@ -11,11 +11,13 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.Executors
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -34,7 +36,8 @@ class NexoLocalAiBridge(
         private const val MODEL_NAME = "nexo-qwen3-0.6b-int4.litertlm"
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val engineDispatcher = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "nexo-local-engine") }.asCoroutineDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + engineDispatcher)
     private val modelFile = File(activity.filesDir, MODEL_NAME)
     @Volatile private var engine: Engine? = null
     @Volatile private var conversation: Conversation? = null
@@ -110,7 +113,7 @@ class NexoLocalAiBridge(
     fun loadModel(systemInstruction: String) {
         scope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                withContext(engineDispatcher) {
                     if (!modelFile.isFile) throw IllegalStateException("Primero hay que descargar el modelo.")
                     conversation?.close()
                     engine?.close()
@@ -153,7 +156,7 @@ class NexoLocalAiBridge(
             }
             busy = true
             try {
-                val reply = withContext(Dispatchers.Default) {
+                val reply = withContext(engineDispatcher) {
                     val output = StringBuilder()
                     active.sendMessageStream(
                         prompt,
@@ -176,20 +179,23 @@ class NexoLocalAiBridge(
 
     @JavascriptInterface
     fun shutdown() {
-        scope.launch(Dispatchers.IO) {
+        scope.launch {
             try { conversation?.close() } catch (_: Exception) {}
-            try { engine?.close() } catch (_: Exception) {}
             conversation = null
+            try { engine?.close() } catch (_: Exception) {}
             engine = null
         }
     }
 
     fun destroy() {
-        try { conversation?.close() } catch (_: Exception) {}
-        try { engine?.close() } catch (_: Exception) {}
-        conversation = null
-        engine = null
-        scope.cancel()
+        scope.launch {
+            try { conversation?.close() } catch (_: Exception) {}
+            conversation = null
+            try { engine?.close() } catch (_: Exception) {}
+            engine = null
+            scope.cancel()
+            engineDispatcher.close()
+        }
     }
 
     private fun post(callback: String, value: String) {
