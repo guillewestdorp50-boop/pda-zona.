@@ -57,9 +57,9 @@ public class MainActivity extends Activity {
     private boolean voiceSessionActive = false;
     private boolean voiceRestartPending = false;
     private boolean voiceSpeechInProgress = false;
-    private static final long VOICE_SILENCE_FINALIZE_MS = 10000L;
+    private boolean voiceStopRequested = false;
+    private boolean voiceRecognizerListening = false;
     private static final long VOICE_RESTART_DELAY_MS = 250L;
-    private final Runnable finalizeVoiceRunnable = () -> finalizeVoiceSession();
     private final Runnable restartVoiceRunnable = () -> {
         voiceRestartPending = false;
         if (voiceSessionActive && speechRecognizer != null) {
@@ -203,9 +203,7 @@ public class MainActivity extends Activity {
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-AR");
-        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
-        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         return intent;
     }
 
@@ -213,12 +211,6 @@ public class MainActivity extends Activity {
         if (!voiceSessionActive || voiceRestartPending) return;
         voiceRestartPending = true;
         voiceHandler.postDelayed(restartVoiceRunnable, VOICE_RESTART_DELAY_MS);
-    }
-
-    private void scheduleVoiceFinalize() {
-        // El dictado queda abierto hasta que la persona suelta el botón o pulsa ENVIAR VOZ.
-        // No finalizar ni enviar automáticamente por silencio.
-        voiceHandler.removeCallbacks(finalizeVoiceRunnable);
     }
 
     private void startVoiceRecognition() {
@@ -234,26 +226,32 @@ public class MainActivity extends Activity {
         voiceTranscript.setLength(0);
         voiceSessionActive = true;
         voiceSpeechInProgress = false;
+        voiceStopRequested = false;
+        voiceRecognizerListening = false;
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
         speechRecognizer.setRecognitionListener(new RecognitionListener() {
             @Override public void onReadyForSpeech(Bundle params) {
+                voiceRecognizerListening = true;
                 callVoiceCallback("onNativeSpeechStatus", "ESCUCHANDO");
             }
             @Override public void onBeginningOfSpeech() {
                 voiceSpeechInProgress = true;
-                voiceHandler.removeCallbacks(finalizeVoiceRunnable);
                 callVoiceCallback("onNativeSpeechStatus", "ESCUCHANDO");
             }
             @Override public void onRmsChanged(float rmsdB) {}
             @Override public void onBufferReceived(byte[] buffer) {}
             @Override public void onEndOfSpeech() {
+                voiceRecognizerListening = false;
                 callVoiceCallback("onNativeSpeechStatus", "PROCESANDO VOZ");
-                // El usuario decide cuándo terminar y enviar el dictado.
             }
             @Override public void onError(int error) {
                 if (!voiceSessionActive) return;
-                if (voiceSpeechInProgress && voiceTranscript.length() > 0) scheduleVoiceFinalize();
+                voiceRecognizerListening = false;
                 voiceSpeechInProgress = false;
+                if (voiceStopRequested) {
+                    finalizeVoiceSession();
+                    return;
+                }
                 scheduleVoiceRestart();
                 if (voiceTranscript.length() == 0 && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                     && error != SpeechRecognizer.ERROR_NO_MATCH) {
@@ -262,6 +260,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onResults(Bundle results) {
                 if (!voiceSessionActive) return;
+                voiceRecognizerListening = false;
                 voiceSpeechInProgress = false;
                 ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (matches != null && !matches.isEmpty()) {
@@ -270,15 +269,16 @@ public class MainActivity extends Activity {
                         if (voiceTranscript.length() > 0) voiceTranscript.append(" ");
                         voiceTranscript.append(segment);
                         callVoiceCallback("onNativeSpeechStatus", "TE ESCUCHO… PODÉS CONTINUAR");
-                        scheduleVoiceFinalize();
                     }
                 }
-                scheduleVoiceRestart();
+                if (voiceStopRequested) finalizeVoiceSession();
+                else scheduleVoiceRestart();
             }
             @Override public void onPartialResults(Bundle partialResults) {}
             @Override public void onEvent(int eventType, Bundle params) {}
         });
         try {
+            voiceRecognizerListening = true;
             speechRecognizer.startListening(createVoiceIntent());
         } catch (Exception e) {
             stopVoiceSession(false);
@@ -297,7 +297,8 @@ public class MainActivity extends Activity {
     private void stopVoiceSession(boolean deliverPendingText) {
         voiceSessionActive = false;
         voiceSpeechInProgress = false;
-        voiceHandler.removeCallbacks(finalizeVoiceRunnable);
+        voiceStopRequested = false;
+        voiceRecognizerListening = false;
         voiceHandler.removeCallbacks(restartVoiceRunnable);
         voiceRestartPending = false;
         if (speechRecognizer != null) {
@@ -313,7 +314,22 @@ public class MainActivity extends Activity {
     }
 
     private void stopVoiceRecognition() {
-        stopVoiceSession(true);
+        if (!voiceSessionActive) return;
+        voiceStopRequested = true;
+        voiceHandler.removeCallbacks(restartVoiceRunnable);
+        voiceRestartPending = false;
+        if (speechRecognizer != null && voiceRecognizerListening) {
+            try {
+                speechRecognizer.stopListening();
+                callVoiceCallback("onNativeSpeechStatus", "PROCESANDO VOZ");
+            } catch (Exception e) {
+                finalizeVoiceSession();
+            }
+        } else if (!voiceSpeechInProgress) {
+            finalizeVoiceSession();
+        }
+        // Si el reconocedor ya está procesando una frase, onResults/onError
+        // entregará la transcripción completa sin cancelar el motor antes de tiempo.
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
