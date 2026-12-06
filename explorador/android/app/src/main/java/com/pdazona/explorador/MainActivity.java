@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.speech.RecognizerIntent;
+import android.media.MediaRecorder;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognitionListener;
 import android.app.DownloadManager;
@@ -53,6 +57,9 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
     private PermissionRequest pendingAudioPermissionRequest;
+    private MediaRecorder nativeAudioRecorder;
+    private File nativeAudioFile;
+    private boolean pendingNativeAudioStart = false;
     private SpeechRecognizer speechRecognizer;
     private final Handler voiceHandler = new Handler(Looper.getMainLooper());
     private final StringBuilder voiceTranscript = new StringBuilder();
@@ -181,6 +188,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         webView.addJavascriptInterface(new SpeechBridge(), "AndroidSpeech");
+        webView.addJavascriptInterface(new AudioBridge(), "AndroidAudio");
         webView.addJavascriptInterface(new AppBridge(), "AndroidApp");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
         webView.setWebChromeClient(new WebChromeClient() {
@@ -376,6 +384,14 @@ public class MainActivity extends Activity {
                 }
             }
         }
+        if (requestCode == 412) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted && pendingNativeAudioStart) startNativeAudioRecording();
+            else {
+                pendingNativeAudioStart = false;
+                callAudioCallback("onNativeAudioStarted", "false,'Permiso de micrófono denegado'");
+            }
+        }
     }
 
     private void notifyPage(String message) {
@@ -503,6 +519,92 @@ public class MainActivity extends Activity {
 
     }
 
+    private final class AudioBridge {
+        @JavascriptInterface public void startRecording() {
+            runOnUiThread(() -> startNativeAudioRecording());
+        }
+        @JavascriptInterface public void stopRecording() {
+            runOnUiThread(() -> stopNativeAudioRecording(true));
+        }
+        @JavascriptInterface public void cancelRecording() {
+            runOnUiThread(() -> stopNativeAudioRecording(false));
+        }
+    }
+
+    private void callAudioCallback(String callback, String arguments) {
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(
+                "if(window." + callback + ")window." + callback + "(" + arguments + ")", null);
+        });
+    }
+
+    private void startNativeAudioRecording() {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingNativeAudioStart = true;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 412);
+            return;
+        }
+        pendingNativeAudioStart = false;
+        try {
+            if (nativeAudioRecorder != null) stopNativeAudioRecording(false);
+            nativeAudioFile = File.createTempFile("nexo_voice_", ".m4a", getCacheDir());
+            nativeAudioRecorder = Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(this) : new MediaRecorder();
+            nativeAudioRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            nativeAudioRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            nativeAudioRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            nativeAudioRecorder.setAudioEncodingBitRate(96000);
+            nativeAudioRecorder.setAudioSamplingRate(44100);
+            nativeAudioRecorder.setOutputFile(nativeAudioFile.getAbsolutePath());
+            nativeAudioRecorder.prepare();
+            nativeAudioRecorder.start();
+            callAudioCallback("onNativeAudioStarted", "true,''");
+        } catch (Exception error) {
+            releaseNativeAudioRecorder();
+            callAudioCallback("onNativeAudioStarted", "false,'No se pudo iniciar la grabación nativa'");
+        }
+    }
+
+    private void stopNativeAudioRecording(boolean send) {
+        try {
+            if (nativeAudioRecorder == null) {
+                if (!send && nativeAudioFile != null) nativeAudioFile.delete();
+                return;
+            }
+            nativeAudioRecorder.stop();
+            nativeAudioRecorder.reset();
+            nativeAudioRecorder.release();
+            nativeAudioRecorder = null;
+            if (send && nativeAudioFile != null && nativeAudioFile.isFile() && nativeAudioFile.length() > 1500) {
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                try (FileInputStream input = new FileInputStream(nativeAudioFile)) {
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                }
+                String encoded = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
+                callAudioCallback("onNativeAudioReady", "'" + encoded + "','audio/mp4'");
+            } else {
+                callAudioCallback("onNativeAudioCancelled", "");
+            }
+        } catch (Exception error) {
+            callAudioCallback("onNativeAudioError", "'No se pudo finalizar la grabación'");
+        } finally {
+            releaseNativeAudioRecorder();
+        }
+    }
+
+    private void releaseNativeAudioRecorder() {
+        if (nativeAudioRecorder != null) {
+            try { nativeAudioRecorder.reset(); } catch (Exception ignored) {}
+            try { nativeAudioRecorder.release(); } catch (Exception ignored) {}
+            nativeAudioRecorder = null;
+        }
+        if (nativeAudioFile != null && nativeAudioFile.exists()) {
+            nativeAudioFile.delete();
+            nativeAudioFile = null;
+        }
+    }
+
     public final class UpdateBridge {
         @JavascriptInterface public String getVersionName() { return appVersionName(); }
         @JavascriptInterface public void installUpdate(String url) {
@@ -611,12 +713,14 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         stopVoiceSession(false);
+        releaseNativeAudioRecorder();
         if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
         if (downloadReceiver != null) {
             try { unregisterReceiver(downloadReceiver); } catch (Exception ignored) {}
         }
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidSpeech");
+            webView.removeJavascriptInterface("AndroidAudio");
             webView.removeJavascriptInterface("AndroidUpdater");
             webView.destroy();
             webView = null;
