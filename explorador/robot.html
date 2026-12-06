@@ -178,6 +178,12 @@ function saveNexoState(){
  try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-300),profile,memorySummary,memoryMessageCount,updatedAt:new Date().toISOString()}));}
  catch(e){connection.textContent='MEMORIA LOCAL · SIN ESPACIO';}
 }
+ // Si este dispositivo ya conserva una conversación, nunca iniciar el interrogatorio de bienvenida.
+ if(history.length>0&&!profile.name){
+  profile.onboardingDone=true;
+  profile.awaitingName=false;
+  saveNexoState();
+ }
 function addMessage(text,who){
  const el=document.createElement('div');el.className='msg '+who;
  const label=document.createElement('small');label.textContent=who==='bot'?'NEXO':'OPERADOR';
@@ -228,7 +234,7 @@ async function sendToNexo(text){
  if(busy)return;
  // Bienvenida obligatoria y local: se ejecuta una sola vez en cada instalación/dispositivo.
  // No depende de que el modelo de IA recuerde pedir el nombre.
- if(!profile.name&&!profile.awaitingName){
+ if(history.length===0&&!profile.name&&!profile.awaitingName&&!profile.onboardingDone){
   profile.onboardingDone=true;
   profile.awaitingName=true;
   const greeting='¡Hola! ¿Cómo estás? Soy NEXO. Me alegra conocerte. Para empezar, ¿cómo te llamás?';
@@ -263,7 +269,7 @@ async function sendToNexo(text){
   pending.remove();
   if(!response.ok||!data.reply)throw new Error(data.error||'No se pudo conectar con el núcleo de NEXO.');
   history.push({role:'assistant',content:data.reply});
-  if(!profile.name&&!profile.onboardingDone){profile.onboardingDone=true;profile.awaitingName=true;}
+  if(!profile.name&&!profile.onboardingDone){profile.onboardingDone=true;profile.awaitingName=false;}
   saveNexoState();
   addMessage(data.reply,'bot');
   connection.textContent='NÚCLEO IA · EN LÍNEA';
