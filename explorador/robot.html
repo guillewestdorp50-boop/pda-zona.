@@ -218,9 +218,9 @@ async function loadAudioLocally(id){
   request.onerror=()=>reject(request.error||new Error('No se pudo leer el audio local.'));
  });
 }
-function addMessage(text,who,record=null){
+function addMessage(text,who,record=null,timingLabel=null){
  const el=document.createElement('div');el.className='msg '+who;
- const label=document.createElement('small');label.textContent=who==='bot'?'NEXO':'OPERADOR';
+ const label=document.createElement('small');label.textContent=who==='bot'?'NEXO'+(timingLabel?' · '+timingLabel:''):'OPERADOR';
  el.appendChild(label);
  if(text)el.appendChild(document.createTextNode(text));
  if(record&&record.audioId){
@@ -332,6 +332,7 @@ async function sendToNexo(text){
  }
  history.push({role:'user',content:text});saveNexoState();
  try{
+  const requestStartedAt=performance.now();
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})()})
@@ -342,7 +343,9 @@ async function sendToNexo(text){
   history.push({role:'assistant',content:data.reply});
   if(!profile.name&&!profile.onboardingDone){profile.onboardingDone=true;profile.awaitingName=false;}
   saveNexoState();
-  addMessage(data.reply,'bot');
+  const clientElapsedMs=Math.round(performance.now()-requestStartedAt);
+  const timingLabel=(clientElapsedMs/1000).toFixed(1).replace('.',',')+' s'+(Number.isFinite(data.timing?.inferenceMs)?' · IA '+(data.timing.inferenceMs/1000).toFixed(1).replace('.',',')+' s':'');
+  addMessage(data.reply,'bot',null,timingLabel);
   connection.textContent='NÚCLEO IA · EN LÍNEA';
   if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(data.reply);
   updateLongTermMemory();
@@ -457,6 +460,7 @@ async function sendVoiceMessage(blob){
  busy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · ESCUCHANDO AUDIO';
  const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está escuchando tu mensaje…';messagesEl.appendChild(pending);
  try{
+  const requestStartedAt=performance.now();
   const form=new FormData();form.append('audio',blob,'mensaje-voz.'+(blob.type.includes('mp4')?'m4a':'webm'));form.append('installId',installId);
   form.append('messages',JSON.stringify(history.slice(-15)));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));
   const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
@@ -465,7 +469,10 @@ async function sendVoiceMessage(blob){
   await saveAudioLocally(data.audioId,blob);
   history.push({role:'user',content:data.transcript,audioId:data.audioId,mimeType:data.mimeType});
   history.push({role:'assistant',content:data.reply});saveNexoState();
-  pending.remove();addMessage(data.transcript,'user',{audioId:data.audioId});addMessage(data.reply,'bot');
+  pending.remove();addMessage(data.transcript,'user',{audioId:data.audioId});
+  const clientElapsedMs=Math.round(performance.now()-requestStartedAt);
+  const timingLabel=(clientElapsedMs/1000).toFixed(1).replace('.',',')+' s'+(Number.isFinite(data.timing?.inferenceMs)?' · IA '+(data.timing.inferenceMs/1000).toFixed(1).replace('.',',')+' s':'')+(Number.isFinite(data.timing?.transcriptionMs)?' · voz '+(data.timing.transcriptionMs/1000).toFixed(1).replace('.',',')+' s':'');
+  addMessage(data.reply,'bot',null,timingLabel);
   connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='AUDIO ENVIADO';
   if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(data.reply);
   updateLongTermMemory();
