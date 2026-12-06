@@ -141,7 +141,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
-<div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><button id="localAiBtn" type="button">IA: NUBE</button></div>
+<div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><button id="localAiBtn" type="button">IA: CLOUD</button></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Hablar" title="Hablar">◉</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
 </div>
@@ -313,7 +313,7 @@ function activateLocalModel(){
 }
 window.onLocalAIStatus=function(downloaded){
  localModelDownloaded=downloaded===true;
- if(localModelDownloaded){setLocalAiButton('IA: LOCAL LISTA');}
+ if(localModelDownloaded){setLocalAiButton('IA: ACTIVAR LOCAL');}
  else{setLocalAiButton('IA: DESCARGAR');}
  if(localStorage.getItem('nexo.ai.mode')==='local'&&localModelDownloaded)activateLocalModel();
 };
@@ -329,7 +329,7 @@ window.onLocalAILoaded=function(result){
   connection.textContent='MOTOR LOCAL · PRIVADO';
   addMessage('Motor local activo. Tus mensajes de texto se procesan en este teléfono y no se envían a Cloudflare. La transcripción del micrófono puede depender del servicio de voz de Android.','bot');
  }else{
-  localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');setLocalAiButton('IA: DESCARGAR');
+  localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');setLocalAiButton('IA: ACTIVAR LOCAL');
   addMessage('No se pudo iniciar el motor local: '+String(result),'bot');
  }
 };
@@ -351,7 +351,7 @@ localAiButton.addEventListener('click',()=>{
   if(!confirm('Al volver al modo CLOUD, los mensajes nuevos y los datos de contexto podrán enviarse a Cloudflare para generar respuestas. ¿Continuar?'))return;
   localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');
   if(window.AndroidLocalAI&&window.AndroidLocalAI.shutdown)window.AndroidLocalAI.shutdown();
-  setLocalAiButton(localModelDownloaded?'IA: LOCAL LISTA':'IA: DESCARGAR');
+  setLocalAiButton('IA: CLOUD');
   connection.textContent='NÚCLEO IA · NUBE';checkCore();return;
  }
  if(!window.AndroidLocalAI){addMessage('Esta versión no tiene el motor local integrado.','bot');return;}
