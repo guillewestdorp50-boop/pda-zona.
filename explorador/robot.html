@@ -173,7 +173,7 @@ const profile=savedState.profile&&typeof savedState.profile==='object'?savedStat
 let memorySummary=typeof savedState.memorySummary==='string'?savedState.memorySummary:'';
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
 let busy=false, memoryUpdateRunning=false;
-let localAiEnabled=false, localModelDownloaded=false, localPendingMessage=null;
+let localAiEnabled=false, localAiTransition=false, localModelDownloaded=false, localPendingMessage=null;
 function loadNexoState(){
  try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};}catch(e){return {};}
 }
@@ -210,6 +210,13 @@ function extractName(value){
  if(!/^[\p{L}][\p{L}'’-]*(?:\s+[\p{L}][\p{L}'’-]*){0,2}$/u.test(name))return '';
  return name;
 }
+function setLocalAiTransition(active){
+ localAiTransition=active;
+ document.getElementById('entry').disabled=active;
+ document.getElementById('send').disabled=active;
+ document.getElementById('mic').disabled=active;
+ localAiButton.disabled=active;
+}
 async function updateLongTermMemory(){
  if(localAiEnabled)return;
  if(memoryUpdateRunning||history.length-memoryMessageCount<10)return;
@@ -237,6 +244,7 @@ async function checkCore(){
 }
 async function sendToNexo(text){
  if(busy)return;
+ if(localAiTransition){addMessage('NEXO está preparando el motor local. Esperá un momento para enviar el mensaje.','bot');return;}
  // Bienvenida obligatoria y local: se ejecuta una sola vez en cada instalación/dispositivo.
  // No depende de que el modelo de IA recuerde pedir el nombre.
  if(history.length===0&&!profile.name&&!profile.awaitingName&&!profile.onboardingDone){
@@ -308,7 +316,7 @@ function buildLocalSystemInstruction(){
 }
 function activateLocalModel(){
  if(!window.AndroidLocalAI){addMessage('El motor local no está disponible en esta compilación.','bot');return;}
- setLocalAiButton('INICIANDO IA…');localAiButton.disabled=true;
+ setLocalAiButton('INICIANDO IA…');setLocalAiTransition(true);
  window.AndroidLocalAI.loadModel(buildLocalSystemInstruction());
 }
 window.onLocalAIStatus=function(downloaded){
@@ -320,10 +328,10 @@ window.onLocalAIStatus=function(downloaded){
 window.onLocalModelProgress=function(percent){setLocalAiButton('MODELO '+percent+'%');};
 window.onLocalModelDownloaded=function(result){
  if(result===true){localModelDownloaded=true;setLocalAiButton('MODELO LISTO');activateLocalModel();}
- else{localAiButton.disabled=false;setLocalAiButton('IA: DESCARGAR');addMessage('No se pudo descargar el modelo: '+String(result),'bot');}
+ else{setLocalAiTransition(false);setLocalAiButton('IA: DESCARGAR');addMessage('No se pudo descargar el modelo: '+String(result),'bot');}
 };
 window.onLocalAILoaded=function(result){
- localAiButton.disabled=false;
+ setLocalAiTransition(false);
  if(result===true){
   localAiEnabled=true;localStorage.setItem('nexo.ai.mode','local');setLocalAiButton('IA: LOCAL');
   connection.textContent='MOTOR LOCAL · PRIVADO';
@@ -357,7 +365,7 @@ localAiButton.addEventListener('click',()=>{
  if(!window.AndroidLocalAI){addMessage('Esta versión no tiene el motor local integrado.','bot');return;}
  if(localModelDownloaded){activateLocalModel();return;}
  if(confirm('El modelo local ocupa aproximadamente 328 MB y conviene tener al menos 700 MB libres. Se descarga una sola vez y queda guardado en este teléfono. En modo local, el texto no se envía a Cloudflare. La transcripción del micrófono puede depender de Android. ¿Descargar ahora?')){
-  localAiButton.disabled=true;setLocalAiButton('DESCARGANDO…');window.AndroidLocalAI.downloadModel();
+  setLocalAiTransition(true);setLocalAiButton('DESCARGANDO…');window.AndroidLocalAI.downloadModel();
  }
 });
 if(window.AndroidLocalAI&&window.AndroidLocalAI.getStatus)window.AndroidLocalAI.getStatus();
