@@ -55,6 +55,6 @@ preBuild.dependsOn(copyExplorerAssets)
 dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.webkit:webkit:1.12.1'
-    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.19.0'
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.19.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 }
