@@ -9,6 +9,10 @@ on:
       - ".github/workflows/nexo-local-ai-check.yml"
   workflow_dispatch:
 
+concurrency:
+  group: nexo-local-ai-compile-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
