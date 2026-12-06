@@ -174,6 +174,8 @@ let memorySummary=typeof savedState.memorySummary==='string'?savedState.memorySu
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
 let busy=false, memoryUpdateRunning=false;
 let localAiEnabled=false, localAiTransition=false, localAiBlocked=false, localModelDownloaded=false, localPendingMessage=null;
+let localReplyTimeout=null;
+function clearLocalReplyTimeout(){if(localReplyTimeout!==null){clearTimeout(localReplyTimeout);localReplyTimeout=null;}}
 function loadNexoState(){
  try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};}catch(e){return {};}
 }
@@ -275,8 +277,26 @@ async function sendToNexo(text){
  history.push({role:'user',content:text});saveNexoState();
  if(localAiEnabled){
   localPendingMessage=pending;
-  if(window.AndroidLocalAI&&window.AndroidLocalAI.sendMessage){window.AndroidLocalAI.sendMessage(text);return;}
-  throw new Error('El puente del motor local no está disponible.');
+  clearLocalReplyTimeout();
+  localReplyTimeout=setTimeout(()=>{
+   if(!localPendingMessage)return;
+   localPendingMessage.remove();localPendingMessage=null;localReplyTimeout=null;
+   addMessage('El motor local no respondió dentro del tiempo esperado. Podés volver a intentar; tus mensajes siguen en este teléfono.','bot');
+   connection.textContent='MOTOR LOCAL · SIN RESPUESTA';
+   busy=false;document.getElementById('send').disabled=false;
+  },125000);
+  try{
+   if(!window.AndroidLocalAI||!window.AndroidLocalAI.sendMessage)throw new Error('El puente del motor local no está disponible.');
+   window.AndroidLocalAI.sendMessage(text);
+   return;
+  }catch(error){
+   clearLocalReplyTimeout();
+   if(localPendingMessage){localPendingMessage.remove();localPendingMessage=null;}
+   addMessage('No se pudo enviar al motor local: '+(error.message||String(error)),'bot');
+   connection.textContent='MOTOR LOCAL · ERROR';
+   busy=false;document.getElementById('send').disabled=false;
+   return;
+  }
  }
  try{
   const response=await fetch(API_BASE+'/api/chat',{
@@ -345,6 +365,7 @@ window.onLocalAILoaded=function(result){
  }
 };
 window.onLocalAIReply=function(reply){
+ clearLocalReplyTimeout();
  if(localPendingMessage){localPendingMessage.remove();localPendingMessage=null;}
  history.push({role:'assistant',content:String(reply)});saveNexoState();addMessage(String(reply),'bot');
  connection.textContent='MOTOR LOCAL · PRIVADO';
@@ -352,6 +373,7 @@ window.onLocalAIReply=function(reply){
  busy=false;document.getElementById('send').disabled=false;
 };
 window.onLocalAIError=function(error){
+ clearLocalReplyTimeout();
  if(localPendingMessage){localPendingMessage.remove();localPendingMessage=null;}
  addMessage('Motor local: '+String(error),'bot');connection.textContent='MOTOR LOCAL · ERROR';
  busy=false;document.getElementById('send').disabled=false;
