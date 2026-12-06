@@ -173,7 +173,7 @@ const profile=savedState.profile&&typeof savedState.profile==='object'?savedStat
 let memorySummary=typeof savedState.memorySummary==='string'?savedState.memorySummary:'';
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
 let busy=false, memoryUpdateRunning=false;
-let localAiEnabled=false, localAiTransition=false, localModelDownloaded=false, localPendingMessage=null;
+let localAiEnabled=false, localAiTransition=false, localAiBlocked=false, localModelDownloaded=false, localPendingMessage=null;
 function loadNexoState(){
  try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};}catch(e){return {};}
 }
@@ -323,22 +323,25 @@ window.onLocalAIStatus=function(downloaded){
  localModelDownloaded=downloaded===true;
  if(localModelDownloaded){setLocalAiButton('IA: ACTIVAR LOCAL');}
  else{setLocalAiButton('IA: DESCARGAR');}
- if(localStorage.getItem('nexo.ai.mode')==='local'&&localModelDownloaded)activateLocalModel();
+ if(localStorage.getItem('nexo.ai.mode')==='local'){
+  if(localModelDownloaded)activateLocalModel();
+  else{localAiBlocked=true;setLocalAiTransition(true);localAiButton.disabled=false;setLocalAiButton('ELEGIR MOTOR');addMessage('El modo local estaba seleccionado, pero el modelo no está disponible. Elegí descargarlo o volver a CLOUD.','bot');}
+ }
 };
 window.onLocalModelProgress=function(percent){setLocalAiButton('MODELO '+percent+'%');};
 window.onLocalModelDownloaded=function(result){
  if(result===true){localModelDownloaded=true;setLocalAiButton('MODELO LISTO');activateLocalModel();}
- else{setLocalAiTransition(false);setLocalAiButton('IA: DESCARGAR');addMessage('No se pudo descargar el modelo: '+String(result),'bot');}
+ else{localAiBlocked=true;setLocalAiTransition(true);localAiButton.disabled=false;setLocalAiButton('ELEGIR MOTOR');addMessage('No se pudo descargar el modelo: '+String(result)+'. No voy a enviar tus mensajes a CLOUD sin que lo elijas.','bot');}
 };
 window.onLocalAILoaded=function(result){
- setLocalAiTransition(false);
  if(result===true){
+  localAiBlocked=false;setLocalAiTransition(false);
   localAiEnabled=true;localStorage.setItem('nexo.ai.mode','local');setLocalAiButton('IA: LOCAL');
   connection.textContent='MOTOR LOCAL · PRIVADO';
   addMessage('Motor local activo. Tus mensajes de texto se procesan en este teléfono y no se envían a Cloudflare. La transcripción del micrófono puede depender del servicio de voz de Android.','bot');
  }else{
-  localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');setLocalAiButton('IA: ACTIVAR LOCAL');
-  addMessage('No se pudo iniciar el motor local: '+String(result),'bot');
+  localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');localAiBlocked=true;setLocalAiTransition(true);localAiButton.disabled=false;setLocalAiButton('ELEGIR MOTOR');
+  addMessage('No se pudo iniciar el motor local: '+String(result)+'. No voy a cambiar a CLOUD automáticamente.','bot');
  }
 };
 window.onLocalAIReply=function(reply){
@@ -355,9 +358,19 @@ window.onLocalAIError=function(error){
 };
 localAiButton.addEventListener('click',()=>{
  if(busy){addMessage('Esperá a que termine la respuesta actual antes de cambiar el motor.','bot');return;}
+ if(localAiBlocked){
+  if(confirm('El motor local no está disponible. Si elegís CLOUD, tus mensajes se enviarán a Cloudflare. ¿Cambiar a CLOUD?')){
+   localAiBlocked=false;setLocalAiTransition(false);setLocalAiButton('IA: CLOUD');connection.textContent='NÚCLEO IA · NUBE';checkCore();
+  }else{
+   localAiBlocked=false;
+   if(localModelDownloaded)activateLocalModel();
+   else{setLocalAiTransition(true);setLocalAiButton('DESCARGANDO…');window.AndroidLocalAI.downloadModel();}
+  }
+  return;
+ }
  if(localAiEnabled){
   if(!confirm('Al volver al modo CLOUD, los mensajes nuevos y los datos de contexto podrán enviarse a Cloudflare para generar respuestas. ¿Continuar?'))return;
-  localAiEnabled=false;localStorage.removeItem('nexo.ai.mode');
+  localAiEnabled=false;localAiBlocked=false;localStorage.removeItem('nexo.ai.mode');
   if(window.AndroidLocalAI&&window.AndroidLocalAI.shutdown)window.AndroidLocalAI.shutdown();
   setLocalAiButton('IA: CLOUD');
   connection.textContent='NÚCLEO IA · NUBE';checkCore();return;
