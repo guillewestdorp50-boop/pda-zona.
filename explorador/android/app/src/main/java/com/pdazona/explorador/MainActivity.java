@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
         }
     };
     private TextToSpeech tts;
+    private Voice previewRestoreVoice = null;
     private boolean ttsReady = false;
     private String pendingSpeech = null;
     private DownloadManager downloadManager;
@@ -117,9 +118,15 @@ public class MainActivity extends Activity {
                         if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechStart");
                     }
                     @Override public void onDone(String utteranceId) {
+                        if ("exploradores-preview".equals(utteranceId)) {
+                            runOnUiThread(() -> { if (tts != null && previewRestoreVoice != null) tts.setVoice(previewRestoreVoice); previewRestoreVoice = null; });
+                        }
                         if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechDone");
                     }
                     @Override public void onError(String utteranceId) {
+                        if ("exploradores-preview".equals(utteranceId)) {
+                            runOnUiThread(() -> { if (tts != null && previewRestoreVoice != null) tts.setVoice(previewRestoreVoice); previewRestoreVoice = null; });
+                        }
                         if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechDone");
                     }
                 });
@@ -624,6 +631,28 @@ public class MainActivity extends Activity {
                     startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
                 } catch (Exception first) {
                     try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) { }
+                }
+            });
+        }
+        @JavascriptInterface public void previewVoice(String voiceName) {
+            runOnUiThread(() -> {
+                if (tts == null || !ttsReady || voiceName == null) return;
+                for (Voice voice : tts.getVoices()) {
+                    if (voiceName.equals(voice.getName()) && voice.getLocale() != null
+                        && "es".equalsIgnoreCase(voice.getLocale().getLanguage())) {
+                        Voice current = tts.getVoice();
+                        if (current != null && current.getName().equals(voiceName)) {
+                            tts.speak("Hola. Soy NEXO. Esta es una prueba de mi voz.", TextToSpeech.QUEUE_FLUSH, null, "exploradores-preview");
+                            return;
+                        }
+                        previewRestoreVoice = current;
+                        if (tts.setVoice(voice) == TextToSpeech.SUCCESS) {
+                            tts.speak("Hola. Soy NEXO. Esta es una prueba de mi voz.", TextToSpeech.QUEUE_FLUSH, null, "exploradores-preview");
+                        } else {
+                            previewRestoreVoice = null;
+                        }
+                        return;
+                    }
                 }
             });
         }
