@@ -146,7 +146,6 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
 </div>
 <script>
-const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
 const messagesEl=document.getElementById('messages');
 const nexoModel=document.getElementById('nexoModel');
 let nexoAnimations=[];
@@ -173,7 +172,7 @@ const profile=savedState.profile&&typeof savedState.profile==='object'?savedStat
 let memorySummary=typeof savedState.memorySummary==='string'?savedState.memorySummary:'';
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
 let busy=false, memoryUpdateRunning=false;
-let localAiEnabled=false, localAiTransition=false, localAiBlocked=false, localModelDownloaded=false, localPendingMessage=null;
+let localAiEnabled=false, localAiTransition=true, localAiBlocked=true, localModelDownloaded=false, localPendingMessage=null;
 let localReplyTimeout=null;
 function clearLocalReplyTimeout(){if(localReplyTimeout!==null){clearTimeout(localReplyTimeout);localReplyTimeout=null;}}
 function loadNexoState(){
@@ -219,30 +218,13 @@ function setLocalAiTransition(active){
  document.getElementById('mic').disabled=active;
  localAiButton.disabled=active;
 }
-async function updateLongTermMemory(){
- if(localAiEnabled)return;
- if(memoryUpdateRunning||history.length-memoryMessageCount<10)return;
- memoryUpdateRunning=true;
- try{
-  const response=await fetch(API_BASE+'/api/memory',{
-   method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-24).map(m=>({role:m.role,content:String(m.content||'').slice(0,700)})),currentMemory:memorySummary,profile})
-  });
-  const data=await response.json().catch(()=>({}));
-  if(response.ok&&typeof data.memory==='string'&&data.memory.trim()){
-   memorySummary=data.memory.trim().slice(0,5000);memoryMessageCount=history.length;saveNexoState();
-  }
- }catch(e){/* La conversación y el perfil ya están guardados localmente. */}
- finally{memoryUpdateRunning=false;}
+function updateLongTermMemory(){
+ // La memoria y el historial se conservan únicamente en el almacenamiento local del dispositivo.
+ saveNexoState();
 }
-async function checkCore(){
- if(localAiEnabled||localAiBlocked||localAiTransition){connection.textContent=localAiEnabled?'MOTOR LOCAL · PRIVADO':'MOTOR LOCAL · PENDIENTE';return;}
- try{
-  const r=await fetch(API_BASE+'/health',{cache:'no-store'});
-  const d=await r.json();
-  if(d.ok&&d.aiConfigured){connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='LISTO';}
-  else{connection.textContent='NÚCLEO IA · FALTA CONFIGURAR';}
- }catch(e){connection.textContent='NÚCLEO IA · SIN CONEXIÓN';}
+function checkCore(){
+ if(localAiEnabled)connection.textContent='MOTOR LOCAL · PRIVADO';
+ else connection.textContent='MOTOR LOCAL · PENDIENTE';
 }
 async function sendToNexo(text){
  if(busy)return;
@@ -298,29 +280,10 @@ async function sendToNexo(text){
    return;
   }
  }
- try{
-  const response=await fetch(API_BASE+'/api/chat',{
-   method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary})
-  });
-  const data=await response.json().catch(()=>({}));
-  pending.remove();
-  if(!response.ok||!data.reply)throw new Error(data.error||'No se pudo conectar con el núcleo de NEXO.');
-  history.push({role:'assistant',content:data.reply});
-  if(!profile.name&&!profile.onboardingDone){profile.onboardingDone=true;profile.awaitingName=false;}
-  saveNexoState();
-  addMessage(data.reply,'bot');
-  connection.textContent='NÚCLEO IA · EN LÍNEA';
-  if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(data.reply);
-  if(!localAiEnabled)updateLongTermMemory();
- }catch(error){
-  pending.remove();
-  const message=error.message||'No se pudo conectar con NEXO.';
-  addMessage(message,'bot');
-  connection.textContent='NÚCLEO IA · REVISAR CONEXIÓN';
- }finally{
-  busy=false;document.getElementById('send').disabled=false;
- }
+ addMessage('El motor local todavía no está activo. Este mensaje no se enviará a ningún servidor. Activá o descargá la IA local con el botón superior.','bot');
+ connection.textContent='MOTOR LOCAL · PENDIENTE';
+ busy=false;document.getElementById('send').disabled=false;
+ return;
 }
 document.getElementById('form').addEventListener('submit',e=>{
  e.preventDefault();const text=entry.value.trim();if(!text||busy)return;
@@ -329,6 +292,7 @@ document.getElementById('form').addEventListener('submit',e=>{
 restoreConversation();
 
 const localAiButton=document.getElementById('localAiBtn');
+setLocalAiTransition(true);localAiButton.disabled=false;localAiButton.textContent='VERIFICANDO IA LOCAL…';
 function setLocalAiButton(label){localAiButton.textContent=label;}
 function buildLocalSystemInstruction(){
  const recent=history.slice(-6).map(m=>(m.role==='assistant'?'NEXO: ':'OPERADOR: ')+String(m.content||'').slice(0,300)).join('\n');
@@ -341,11 +305,17 @@ function activateLocalModel(){
 }
 window.onLocalAIStatus=function(downloaded){
  localModelDownloaded=downloaded===true;
- if(localModelDownloaded){setLocalAiButton('IA: ACTIVAR LOCAL');}
- else{setLocalAiButton('IA: DESCARGAR');}
- if(localStorage.getItem('nexo.ai.mode')==='local'){
-  if(localModelDownloaded)activateLocalModel();
-  else{localAiBlocked=true;setLocalAiTransition(true);localAiButton.disabled=false;setLocalAiButton('ELEGIR MOTOR');addMessage('El modo local estaba seleccionado, pero el modelo no está disponible. Elegí descargarlo o volver a CLOUD.','bot');}
+ localAiBlocked=true;
+ setLocalAiTransition(true);
+ localAiButton.disabled=false;
+ if(localModelDownloaded){
+  if(localStorage.getItem('nexo.ai.mode')==='local'){
+   activateLocalModel();
+  }else{
+   setLocalAiButton('ACTIVAR IA LOCAL');
+  }
+ }else{
+  setLocalAiButton('DESCARGAR IA LOCAL');
  }
 };
 window.onLocalModelProgress=function(percent){setLocalAiButton('MODELO '+percent+'%');};
@@ -379,28 +349,20 @@ window.onLocalAIError=function(error){
  busy=false;document.getElementById('send').disabled=false;
 };
 localAiButton.addEventListener('click',()=>{
- if(busy){addMessage('Esperá a que termine la respuesta actual antes de cambiar el motor.','bot');return;}
- if(localAiBlocked){
-  if(confirm('El motor local no está disponible. Si elegís CLOUD, tus mensajes se enviarán a Cloudflare. ¿Cambiar a CLOUD?')){
-   localAiBlocked=false;localStorage.removeItem('nexo.ai.mode');setLocalAiTransition(false);setLocalAiButton('IA: CLOUD');connection.textContent='NÚCLEO IA · NUBE';checkCore();
-  }else{
-   localAiBlocked=false;
-   if(localModelDownloaded)activateLocalModel();
-   else{setLocalAiTransition(true);setLocalAiButton('DESCARGANDO…');window.AndroidLocalAI.downloadModel();}
-  }
+ if(busy||localAiTransition&&localAiButton.textContent==='INICIANDO IA…')return;
+ if(localAiEnabled){
+  addMessage('NEXO está trabajando en modo local. Tus mensajes de texto se procesan en este teléfono y no se envían a servidores.','bot');
   return;
  }
- if(localAiEnabled){
-  if(!confirm('Al volver al modo CLOUD, los mensajes nuevos y los datos de contexto podrán enviarse a Cloudflare para generar respuestas. ¿Continuar?'))return;
-  localAiEnabled=false;localAiBlocked=false;localStorage.removeItem('nexo.ai.mode');
-  if(window.AndroidLocalAI&&window.AndroidLocalAI.shutdown)window.AndroidLocalAI.shutdown();
-  setLocalAiButton('IA: CLOUD');
-  connection.textContent='NÚCLEO IA · NUBE';checkCore();return;
+ if(!window.AndroidLocalAI){
+  addMessage('Esta compilación no tiene disponible el motor local. No enviaré tus mensajes a la nube.','bot');
+  return;
  }
- if(!window.AndroidLocalAI){addMessage('Esta versión no tiene el motor local integrado.','bot');return;}
- if(localModelDownloaded){activateLocalModel();return;}
- if(confirm('El modelo local ocupa aproximadamente 329 MB y conviene tener al menos 700 MB libres. Se descarga una sola vez y queda guardado en este teléfono. En modo local, el texto no se envía a Cloudflare. La transcripción del micrófono puede depender de Android. ¿Descargar ahora?')){
-  setLocalAiTransition(true);setLocalAiButton('DESCARGANDO…');window.AndroidLocalAI.downloadModel();
+ if(localModelDownloaded){
+  activateLocalModel();
+ }else{
+  setLocalAiTransition(true);setLocalAiButton('DESCARGANDO IA LOCAL…');
+  window.AndroidLocalAI.downloadModel();
  }
 });
 if(window.AndroidLocalAI&&window.AndroidLocalAI.getStatus)window.AndroidLocalAI.getStatus();
