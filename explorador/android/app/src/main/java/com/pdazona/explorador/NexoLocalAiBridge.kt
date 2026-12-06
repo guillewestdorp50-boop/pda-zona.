@@ -22,6 +22,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import android.os.StatFs
 
 /**
  * Motor local experimental de NEXO.
@@ -45,7 +46,7 @@ class NexoLocalAiBridge(
 
     @JavascriptInterface
     fun getStatus() {
-        val exists = modelFile.isFile && modelFile.length() > 250L * 1024L * 1024L
+        val exists = modelFile.isFile && modelFile.length() >= 320L * 1024L * 1024L
         post("onLocalAIStatus", exists.toString())
     }
 
@@ -54,6 +55,8 @@ class NexoLocalAiBridge(
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
+                    val freeBytes = StatFs(activity.filesDir.path).availableBytes
+                    if (freeBytes < 700L * 1024L * 1024L) throw IllegalStateException("Necesitás al menos 700 MB libres para instalar el motor local.")
                     val partial = File(activity.filesDir, "$MODEL_NAME.part")
                     partial.delete()
                     val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
