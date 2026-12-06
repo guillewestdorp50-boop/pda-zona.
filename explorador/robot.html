@@ -185,6 +185,33 @@ function saveNexoState(){
   profile.awaitingName=false;
   saveNexoState();
  }
+let audioDatabasePromise=null;
+function openAudioDatabase(){
+ if(audioDatabasePromise)return audioDatabasePromise;
+ audioDatabasePromise=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('nexo-audio-v1',1);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('messages'))db.createObjectStore('messages',{keyPath:'id'});};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error('No se pudo abrir el almacenamiento local de audio.'));
+ });
+ return audioDatabasePromise;
+}
+async function saveAudioLocally(id,blob){
+ const db=await openAudioDatabase();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('messages','readwrite');
+  tx.objectStore('messages').put({id,blob,savedAt:Date.now()});
+  tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error||new Error('No se pudo conservar el audio en este teléfono.'));
+ });
+}
+async function loadAudioLocally(id){
+ const db=await openAudioDatabase();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('messages','readonly'),request=tx.objectStore('messages').get(id);
+  request.onsuccess=()=>resolve(request.result?.blob||null);
+  request.onerror=()=>reject(request.error||new Error('No se pudo leer el audio local.'));
+ });
+}
 function addMessage(text,who,record=null){
  const el=document.createElement('div');el.className='msg '+who;
  const label=document.createElement('small');label.textContent=who==='bot'?'NEXO':'OPERADOR';
@@ -193,11 +220,9 @@ function addMessage(text,who,record=null){
  if(record&&record.audioId){
   const audio=document.createElement('audio');audio.controls=true;audio.preload='none';audio.style.display='block';audio.style.width='min(250px,70vw)';audio.style.marginTop='8px';
   audio.dataset.audioId=record.audioId;
-  const installId=(()=>{try{return window.AndroidApp&&window.AndroidApp.getInstallId?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})();
-  fetch(API_BASE+'/api/audio/'+encodeURIComponent(record.audioId),{headers:{'X-Nexo-Install-Id':installId},cache:'no-store'})
-   .then(r=>{if(!r.ok)throw new Error('audio');return r.blob();})
-   .then(blob=>{audio.src=URL.createObjectURL(blob);})
-   .catch(()=>{audio.title='Audio no disponible en este momento';});
+  loadAudioLocally(record.audioId)
+   .then(blob=>{if(blob)audio.src=URL.createObjectURL(blob);else audio.title='El audio no está disponible en este teléfono';})
+   .catch(()=>{audio.title='No se pudo abrir el audio guardado';});
   el.appendChild(audio);
  }
  messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;
@@ -399,6 +424,7 @@ async function sendVoiceMessage(blob){
   const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.audioId||!data.reply)throw new Error(data.error||'No se pudo procesar el audio.');
+  await saveAudioLocally(data.audioId,blob);
   history.push({role:'user',content:data.transcript,audioId:data.audioId,mimeType:data.mimeType});
   history.push({role:'assistant',content:data.reply});saveNexoState();
   pending.remove();addMessage(data.transcript,'user',{audioId:data.audioId});addMessage(data.reply,'bot');
