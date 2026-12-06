@@ -366,14 +366,14 @@ public class MainActivity extends Activity {
                 HttpURLConnection connection = null;
                 JSONObject result = new JSONObject();
                 try {
-                    URL url = new URL("https://raw.githubusercontent.com/guillewestdorp50-boop/pda-zona./exploradores-robot-lab/explorador/update-manifest.json");
+                    URL url = new URL("https://api.github.com/repos/guillewestdorp50-boop/pda-zona./contents/explorador/update-manifest.json?ref=exploradores-robot-lab");
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setRequestMethod("GET");
                     connection.setConnectTimeout(15000);
                     connection.setReadTimeout(20000);
                     connection.setUseCaches(false);
                     connection.setRequestProperty("Cache-Control", "no-cache");
-                    connection.setRequestProperty("Accept", "application/vnd.github+json");
+                    connection.setRequestProperty("Accept", "application/vnd.github.raw+json");
                     connection.setRequestProperty("User-Agent", "Exploradores-Android-Updater");
                     int code = connection.getResponseCode();
                     if (code != HttpURLConnection.HTTP_OK) {
