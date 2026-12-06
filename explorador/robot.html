@@ -132,6 +132,9 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 
 /* Restaurar el robot procedural que se veía en la versión anterior. */
 .hero model-viewer{display:none!important;}
+/* Chat NEXO: mensajes y reproductores sin selección, copiar/pegar ni menú contextual. Los controles de audio siguen operativos. */
+.msg,.msg *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+#messages{-webkit-touch-callout:none}
 #mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#mic.recording{background:#a52d3d;color:#fff}#mic.locked{background:#176b45;color:#fff}#voiceSend,#voiceCancel{font-size:10px;padding:8px 9px}#voiceSend[hidden],#voiceCancel[hidden]{display:none!important}</style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 </head>
@@ -147,6 +150,9 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <script>
 const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
 const messagesEl=document.getElementById('messages');
+messagesEl.addEventListener('contextmenu',event=>{if(event.target.closest('.msg'))event.preventDefault();});
+messagesEl.addEventListener('selectstart',event=>{if(event.target.closest('.msg'))event.preventDefault();});
+messagesEl.addEventListener('dragstart',event=>{if(event.target.closest('.msg'))event.preventDefault();});
 const nexoModel=document.getElementById('nexoModel');
 let nexoAnimations=[];
 if(nexoModel){
