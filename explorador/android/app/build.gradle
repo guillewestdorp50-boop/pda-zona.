@@ -1,4 +1,4 @@
-// Chispa de frente y contexto de mascota NEXO 1.0.122.
+// NEXO 1.0.123: informar correctamente el resultado de descarga al actualizador.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 122
-        versionName '1.0.122'
+        versionCode 123
+        versionName '1.0.123'
     }
 
     signingConfigs {
