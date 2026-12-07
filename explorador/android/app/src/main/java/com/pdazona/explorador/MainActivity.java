@@ -407,7 +407,11 @@ public class MainActivity extends Activity {
             && id != getPreferences(MODE_PRIVATE).getLong("active_download_id", -1))) return;
         DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
         try (android.database.Cursor cursor = downloadManager.query(query)) {
-            if (cursor == null || !cursor.moveToFirst()) return;
+            if (cursor == null || !cursor.moveToFirst()) {
+                finishUpdateDownload(id);
+                notifyPage("Android ya no encuentra esta descarga. Tocá Actualizar para iniciar una nueva.");
+                return;
+            }
             int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
             if (status == DownloadManager.STATUS_SUCCESSFUL) {
                 File apk = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Exploradores-update.apk");
@@ -441,7 +445,8 @@ public class MainActivity extends Activity {
                 }
             }
         } catch (Exception error) {
-            notifyPage("No se pudo comprobar la descarga: " + error.getClass().getSimpleName());
+            finishUpdateDownload(id);
+            notifyPage("Falló el seguimiento de la descarga (" + error.getClass().getSimpleName() + "). Tocá Actualizar para reintentar.");
         }
     }
     private void finishUpdateDownload(long id) {
