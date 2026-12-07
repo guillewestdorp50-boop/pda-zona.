@@ -625,6 +625,28 @@ let nexoUpdateCheckInFlight = false;
 let nexoPendingUpdateUrl = null;
 const nexoUpdateButton = document.getElementById('updateBtn');
 
+// Android comunica el resultado de DownloadManager por este callback.
+// Sin él, la descarga podía finalizar pero la interfaz quedaba en DESCARGANDO.
+window.onNativeUpdateMessage = function(message) {
+  const status = String(message || '');
+  if (/falló|no se pudo|no está disponible|no es válido|por seguridad/i.test(status)) {
+    nexoUpdateButton.disabled = false;
+    nexoUpdateButton.textContent = '↻ REINTENTAR';
+    addMessage(status, 'bot');
+    return;
+  }
+  if (/Descarga completa|Abriendo el instalador/i.test(status)) {
+    nexoUpdateButton.disabled = true;
+    nexoUpdateButton.textContent = 'INSTALANDO…';
+    return;
+  }
+  if (/Descargando/i.test(status)) {
+    nexoUpdateButton.disabled = true;
+    nexoUpdateButton.textContent = 'DESCARGANDO…';
+  }
+};
+
+
 async function checkNexoUpdate(manual = false) {
   if (nexoUpdateCheckInFlight) return;
   if (!window.AndroidUpdater || typeof window.AndroidUpdater.fetchReleases !== 'function') {
