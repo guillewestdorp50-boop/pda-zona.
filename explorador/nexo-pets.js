@@ -136,6 +136,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     const height=size.y;
     const bones=[];
     const legs=[];
+    const rootBone=new THREE.Bone();rootBone.name='Chispa_rig_root';model.add(rootBone);bones.push(rootBone);
     const axisPoint=(along,side,y)=>{
       const p=new THREE.Vector3(center.x, y, center.z);
       if(longAxis==='x'){p.x=center.x+along*length;p.z=center.z+side*width;}
@@ -146,7 +147,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     for(const along of [-.23,.23]){
       for(const side of [-.22,.22]){
         const hip=new THREE.Bone();hip.name='Chispa_'+(along>0?'delantera':'trasera')+'_'+(side>0?'derecha':'izquierda')+'_cadera';
-        hip.position.copy(axisPoint(along,side,height*.43));model.add(hip);bones.push(hip);
+        hip.position.copy(axisPoint(along,side,height*.43));rootBone.add(hip);bones.push(hip);
         const knee=new THREE.Bone();knee.name=hip.name+'_rodilla';knee.position.set(0,-height*.19,0);hip.add(knee);bones.push(knee);
         const ankle=new THREE.Bone();ankle.name=hip.name+'_tobillo';ankle.position.set(0,-height*.16,0);knee.add(ankle);bones.push(ankle);
         legs.push({hip,knee,ankle,along,side});
@@ -176,7 +177,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         const nearLeg=vy<bounds.min.y+height*.51&&bestD<2.4;
         let boneIndex=0;
         if(nearLeg){
-          const base=best*3;
+          const base=1+best*3;
           const ratio=(vy-bounds.min.y)/height;
           boneIndex=base+(ratio>.27?0:ratio>.12?1:2);
         }
