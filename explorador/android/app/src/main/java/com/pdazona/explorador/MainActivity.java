@@ -543,7 +543,7 @@ public class MainActivity extends Activity {
                             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                                 @Override public void onStart(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechStart"); }
                                  @Override public void onDone(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); if (id != null && id.startsWith("nexo-reply:")) onReplySynthesisDone(id.substring("nexo-reply:".length())); }
-                                 @Override public void onError(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); if (id != null && id.startsWith("nexo-reply:")) onReplySynthesisError(id.substring("nexo-reply:".length)); }
+                                 @Override public void onError(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); if (id != null && id.startsWith("nexo-reply:")) onReplySynthesisError(id.substring("nexo-reply:".length())); }
                             });
                             ttsReady = true;
                             getPreferences(MODE_PRIVATE).edit().putString("nexo_tts_engine", engineName).remove("nexo_tts_voice").apply();
@@ -692,11 +692,11 @@ public class MainActivity extends Activity {
     }
     private void synthesizeNexoReply(String text, String replyId) {
         if (text == null || text.trim().isEmpty() || replyId == null || !replyId.matches("[a-zA-Z0-9_-]{1,80}")) {
-            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId == null ? "" : replyId) + ","Texto o identificador inválido"");
+            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId == null ? "" : replyId) + ",\"Texto o identificador inválido\"");
             return;
         }
         if (!ttsReady || tts == null) {
-            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","El motor de voz todavía no está listo"");
+            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ",\"El motor de voz todavía no está listo\"");
             return;
         }
         File target = getReplyAudioFile(replyId);
@@ -716,12 +716,12 @@ public class MainActivity extends Activity {
         });
     }
     private void onReplySynthesisError(String replyId) {
-        callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","No se pudo generar el audio"");
+        callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ",\"No se pudo generar el audio\"");
     }
     private void playNexoReply(String replyId) {
         try {
             File file = getReplyAudioFile(replyId);
-            if (!file.isFile()) { callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","El audio guardado no está disponible""); return; }
+            if (!file.isFile()) { callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ",\"El audio guardado no está disponible\""); return; }
             replyHandler.removeCallbacks(replyProgress);
             if (replyPlayer != null) { replyPlayer.release(); replyPlayer = null; }
             replyPlayer = new MediaPlayer();
@@ -739,12 +739,12 @@ public class MainActivity extends Activity {
             });
             replyPlayer.setOnErrorListener((player, what, extra) -> {
                 replyHandler.removeCallbacks(replyProgress);
-                callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","No se pudo reproducir el mensaje"");
+                callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ",\"No se pudo reproducir el mensaje\"");
                 return true;
             });
             replyPlayer.prepareAsync();
         } catch (Exception error) {
-            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","Error al abrir el mensaje de voz"");
+            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ",\"Error al abrir el mensaje de voz\"");
         }
     }
     private void sendReplyProgress() {
