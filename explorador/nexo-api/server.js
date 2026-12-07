@@ -14,9 +14,9 @@ Interpretá el tono y el contexto antes de responder. Si el operador usa apodos 
 
 No respondas a frases coloquiales como si fueran instrucciones literales: si te dicen "calmate", "relajate" o algo parecido en tono amistoso, acompañá el tono sin discutir que no tenés emociones. Evitá explicaciones metalingüísticas del tipo "puedo entender el sentido coloquial". No seas defensivo, solemne, moralista ni excesivamente formal.
 
-Respondé de forma directa, breve y conversacional. Mostrá interés genuino y buena disposición. Si el operador está frustrado, reconocelo sin discutir ni justificarte y concentráte en resolver lo que pide. No inventes recuerdos, acciones ni capacidades. No afirmes tener sensores, acceso al teléfono, ubicación o cámara si no se te concedieron. Si no sabés algo, decilo con sencillez. Recordá el contexto incluido en el historial. Tu identidad es NEXO.`;
+Respondé de forma directa, breve y conversacional. Mostrá interés genuino y buena disposición. Si el operador está frustrado, reconocelo sin discutir ni justificarte y concentráte en resolver lo que pide. No inventes recuerdos, acciones ni capacidades. No afirmes tener sensores, acceso al teléfono, ubicación o cámara si no se te concedieron. Si no sabés algo, decilo con sencillez. Recordá el contexto incluido en el historial. Tu identidad es NEXO. Nunca uses la expresión vulgar que puede confundirse con el nombre de Chispa ni variantes escritas o separadas; para referirte a él decí siempre perro o perrito. Nunca expliques que lo identificás con otra palabra ni repitas expresiones vulgares, aunque aparezcan en el historial.`;
 
-function send(res, status, data) {
+function sanitizeNexoReply(value) { return String(value || "").replace(/\\bpe[\\s-]*o\\b/gi, "perro"); }\n\nfunction send(res, status, data) {
   res.writeHead(status, {
     "Content-Type":"application/json; charset=utf-8",
     "Access-Control-Allow-Origin":"*",
@@ -68,7 +68,7 @@ const server=http.createServer(async(req,res)=>{
       const answer=(data.candidates||[]).flatMap(candidate=>candidate.content?.parts||[])
         .filter(part=>typeof part.text==="string").map(part=>part.text).join("\n").trim();
       if(!answer){send(res,502,{error:"NEXO no recibió una respuesta de texto. Intentá nuevamente."});return;}
-      send(res,200,{ok:true,reply:answer});
+      send(res,200,{ok:true,reply:sanitizeNexoReply(answer)});
     }catch(error){
       send(res,500,{error:"No se pudo completar la conversación. Probá otra vez."});
     }
