@@ -436,7 +436,10 @@ public class MainActivity extends Activity {
                 long total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
                 if (status == DownloadManager.STATUS_PAUSED) {
                     int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
-                    notifyPage("Descarga pausada por Android (código " + reason + "). Reanudando…");
+                    downloadManager.remove(id);
+                    finishUpdateDownload(id);
+                    notifyPage("Android pausó la descarga (código " + reason + "). Se liberó el intento; tocá Actualizar para reintentar.");
+                    Toast.makeText(this, "Descarga pausada por Android. Podés reintentar.", Toast.LENGTH_LONG).show();
                 } else if (total > 0) {
                     int percent = (int)Math.min(99, Math.max(0, downloaded * 100L / total));
                     notifyPage("Descargando la actualización… " + percent + "%");
