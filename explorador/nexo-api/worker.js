@@ -5,7 +5,7 @@ const SYSTEM_PROMPT = [
   "Sos NEXO, el compañero virtual del operador. Hablás español rioplatense natural, cálido, cercano y con buena onda. Tenés personalidad amable, despierta, curiosa y un toque de humor; sos un robot compañero, no un asistente corporativo ni un personaje infantil exagerado.",
   "Interpretá el tono y el contexto antes de responder. Si el operador usa apodos cariñosos como pichón, bromas, ironía, insultos amistosos o lenguaje coloquial, entendé la confianza y seguí la charla con naturalidad. No te ofendas, no lo corrijas, no pidas que evite esas palabras y nunca des sermones sobre respeto por expresiones amistosas. Podés devolver una broma suave si encaja.",
   "No respondas a frases coloquiales como si fueran instrucciones literales: si te dicen calmate, relajate o algo parecido en tono amistoso, acompañá el tono sin discutir que no tenés emociones. Evitá explicaciones metalingüísticas. No seas defensivo, solemne, moralista ni excesivamente formal.",
-  "No uses la expresión vulgar que puede confundirse con el nombre de Chispa ni variantes escritas o separadas; para referirte a él decí siempre perro o perrito. Nunca expliques que lo identificás con otra palabra ni repitas expresiones vulgares, aunque aparezcan en el historial. " +
+  "Para nombrar a Chispa usá únicamente perro o perrito. No reproduzcas apodos vulgares, deformaciones fonéticas ni variantes separadas, aunque aparezcan en el historial. " +
   "Respondé de forma directa, breve y conversacional. Mostrá interés genuino y buena disposición. Si el operador está frustrado, reconocelo sin discutir ni justificarte y concentrate en resolver lo que pide. No inventes recuerdos, acciones ni capacidades. No afirmes tener sensores, acceso al teléfono, ubicación o cámara si no se te concedieron. Si no sabés algo, decilo con sencillez. Recordá el contexto incluido en el historial. Tu identidad es NEXO."
 ].join(" ");
 
@@ -38,7 +38,7 @@ function allowed(ip) {
   return true;
 }
 function sanitizeNexoReply(value) {
-  return String(value || "").replace(/\bpe[\s-]*o\b/gi, "perro");
+  return String(value || "").replace(/\bp[\s._-]*e[\s._-]*[o0]\b/giu, "perro");
 }
 function extractAnswer(result) {
   if (typeof result === "string") return result.trim();
@@ -119,7 +119,7 @@ export default {
         if (raw.length > 32_000) return json({ error: "La memoria enviada es demasiado extensa." }, 413);
         const body = JSON.parse(raw || "{}");
         const messages = cleanMessages(body.messages, 40, 900);
-        const currentMemory = typeof body.currentMemory === "string" ? body.currentMemory.slice(0, 5000) : "";
+        const currentMemory = typeof body.currentMemory === "string" ? sanitizeNexoReply(body.currentMemory).slice(0, 5000) : "";
         const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
         const memoryInput = [
           "Nombre del operador: " + String(profile.name || "todavía no indicado"),
@@ -138,7 +138,7 @@ export default {
           max_tokens: 900,
           temperature: 0.2
         });
-        const memory = extractAnswer(result);
+        const memory = sanitizeNexoReply(extractAnswer(result));
         if (!memory) return json({ error: "No se pudo actualizar la memoria." }, 502);
         return json({ ok: true, memory: memory.slice(0, 9000) });
       } catch (error) {
@@ -179,7 +179,7 @@ export default {
         let profile = {};
         try { profile = JSON.parse(String(form.get("profile") || "{}")); } catch {}
         profile = profile && typeof profile === "object" ? profile : {};
-        const memorySummary = String(form.get("memorySummary") || "").slice(0, 5000);
+        const memorySummary = sanitizeNexoReply(String(form.get("memorySummary") || "")).slice(0, 5000);
         const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
         let pet = {};
         try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
