@@ -133,8 +133,13 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     const modelScale=.44;
     model.scale.setScalar(modelScale);
     model.position.set(-center.x*modelScale,-bounds.min.y*modelScale,-center.z*modelScale);
+    // Guardar la pose sentada como base; el modelo no tiene esqueleto ni clips.
+    model.userData.sitY=model.position.y;
+    model.userData.sitZ=model.position.z;
+    model.userData.baseScale=modelScale;
     // El modelo ocupa aproximadamente 49 cm de alto junto a NEXO.
-    model.rotation.y=0;
+    model.rotation.set(0,0,0);
+    pet.userData.poseModel=model;
     pet.children.forEach(child=>{child.visible=false;});
     pet.add(model);
     pet.userData.modelLoaded=true;
@@ -143,12 +148,16 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   });
 
   const clock=new THREE.Clock();
-  let nextInteraction=5+Math.random()*4,lastInteraction=-100;
+  let previousFrame=clock.getElapsedTime();
+  let nextInteraction=4+Math.random()*2,lastInteraction=-100;
+  // Ciclo corto y visible: sentado -> de pie -> sentado, con pausas aleatorias.
+  let posture=0,targetPosture=0,nextPostureAt=clock.getElapsedTime()+2+Math.random()*1.5;
   function resize(){const r=hero.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
   const observer=new ResizeObserver(resize);observer.observe(hero);resize();
   function animate(){
     requestAnimationFrame(animate);
     const t=clock.getElapsedTime();
+    const dt=Math.min(.05,Math.max(0,t-previousFrame));previousFrame=t;
     if(active){
       tail.rotation.z=Math.sin(t*5.2)*.55;
       pet.position.y=Math.abs(Math.sin(t*2.2))*.012;
@@ -157,10 +166,25 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       head.rotation.y=Math.sin(t*.8)*.10;
       head.rotation.x=Math.sin(t*1.15)*.035;
       legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*2+i*Math.PI)*.025;});
+      if(t>=nextPostureAt){
+        targetPosture=targetPosture?0:1;
+        nextPostureAt=t+(targetPosture?(2.7+Math.random()*1.2):(2.3+Math.random()*1.8));
+        if(window.NexoMotion)window.NexoMotion.setGaze('front');
+      }
+      posture+=(targetPosture-posture)*(1-Math.exp(-dt*3.2));
+      const poseModel=pet.userData.poseModel;
+      if(poseModel){
+        const amount=posture;
+        poseModel.rotation.x=amount*.48;
+        poseModel.position.y=poseModel.userData.sitY-amount*.025;
+        poseModel.position.z=poseModel.userData.sitZ+amount*.075;
+        const scale=poseModel.userData.baseScale;
+        poseModel.scale.set(scale*(1+amount*.035),scale*(1-amount*.055),scale*(1+amount*.04));
+      }
       if(t>=nextInteraction){
         head.rotation.y=-.24;
         if(window.NexoMotion)window.NexoMotion.setGaze('front');
-        lastInteraction=t;nextInteraction=t+7+Math.random()*5;
+        lastInteraction=t;nextInteraction=t+5+Math.random()*3;
       }
       if(t-lastInteraction>1.3)head.rotation.y=Math.sin(t*.8)*.10;
     }
