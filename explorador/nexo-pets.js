@@ -1,0 +1,146 @@
+import * as THREE from 'three';
+
+(() => {
+  const hero=document.querySelector('.hero');
+  const headerActions=document.querySelector('header>div:last-child');
+  if(!hero||!headerActions||window.NexoPet)return;
+
+  const style=document.createElement('style');
+  style.textContent=`
+    #nexoPetsBtn{border:1px solid #e8bd7b99;border-radius:9px;background:#332719;color:#ffe0ad;padding:7px 9px;font:700 9px ui-monospace,monospace;letter-spacing:.7px}
+    #nexoPetsPanel{position:fixed;z-index:90;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:#020711ed}
+    #nexoPetsPanel.open{display:flex}
+    #nexoPetsCard{width:min(100%,390px);border:1px solid #d6a96c99;border-radius:18px;padding:18px;background:linear-gradient(145deg,#30251a,#091a2a 75%);box-shadow:0 0 35px #d89a4433}
+    #nexoPetsCard h2{margin:0 0 5px;color:#ffe0ad;font:700 14px ui-monospace,monospace;letter-spacing:2px}
+    #nexoPetsCard p{margin:7px 0 14px;color:#a9c4d2;font:12px system-ui;line-height:1.5}
+    .nexo-pet-option{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid #c99a5a88;border-radius:13px;background:#101f2b}
+    .nexo-pet-icon{display:grid;place-items:center;width:58px;height:58px;border-radius:14px;background:linear-gradient(145deg,#62472b,#263b4a);font-size:34px}
+    .nexo-pet-option strong{display:block;color:#fff0d4;font:700 12px ui-monospace,monospace}
+    .nexo-pet-option small{display:block;color:#9db8c8;font:10px system-ui;margin-top:4px}
+    .nexo-pet-actions{display:flex;gap:8px;margin-top:14px}
+    .nexo-pet-actions button{flex:1;border:1px solid #c99a5a;border-radius:9px;padding:10px;background:#4a3521;color:#ffe3b8;font:700 10px ui-monospace,monospace}
+    .nexo-pet-actions button.secondary{border-color:#4a7890;background:#10283a;color:#bcecff}
+    #nexoPetCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+    .hero.pet-active .orbit{opacity:.34}
+    @media(max-width:390px){#nexoPetsBtn{padding:7px 6px;font-size:8px}}
+  `;
+  document.head.appendChild(style);
+
+  const button=document.createElement('button');
+  button.id='nexoPetsBtn';button.type='button';button.textContent='🐾 PETS';
+  const updateButton=document.getElementById('updateBtn');
+  headerActions.insertBefore(button,updateButton||null);
+
+  const panel=document.createElement('div');
+  panel.id='nexoPetsPanel';
+  panel.innerHTML=`<div id="nexoPetsCard" role="dialog" aria-modal="true" aria-label="Mascotas de NEXO">
+    <h2>COMPAÑEROS · PETS</h2>
+    <p>Elegí un compañero para que comparta el espacio con NEXO. Sus movimientos y reacciones suceden en la misma escena.</p>
+    <div class="nexo-pet-option"><div class="nexo-pet-icon">🐶</div><div><strong>CHISPA · PERRITO</strong><small>Curioso, amistoso y siempre atento a NEXO</small></div></div>
+    <div class="nexo-pet-actions"><button id="nexoPetAdopt" type="button">SUMAR A CHISPA</button><button id="nexoPetClose" class="secondary" type="button">CERRAR</button></div>
+    <button id="nexoPetHide" class="secondary" type="button" style="width:100%;margin-top:8px;display:none">OCULTAR MASCOTA</button>
+  </div>`;
+  document.body.appendChild(panel);
+
+  const adopt=panel.querySelector('#nexoPetAdopt');
+  const hide=panel.querySelector('#nexoPetHide');
+  const close=()=>panel.classList.remove('open');
+  button.addEventListener('click',()=>{syncPanel();panel.classList.add('open');});
+  panel.querySelector('#nexoPetClose').addEventListener('click',close);
+  panel.addEventListener('click',e=>{if(e.target===panel)close();});
+  let active=false;
+  try{active=localStorage.getItem('nexo.pet.chispa')==='1';}catch(_){}
+  function syncPanel(){adopt.textContent=active?'✓ CHISPA ESTÁ CON NEXO':'SUMAR A CHISPA';hide.style.display=active?'block':'none';}
+  adopt.addEventListener('click',()=>{
+    active=true;try{localStorage.setItem('nexo.pet.chispa','1');}catch(_){}
+    pet.visible=true;hero.classList.add('pet-active');syncPanel();close();
+    pet.userGreeting=clock.elapsedTime;
+    if(window.NexoMotion)window.NexoMotion.setGaze('front');
+  });
+  hide.addEventListener('click',()=>{
+    active=false;try{localStorage.removeItem('nexo.pet.chispa');}catch(_){}
+    pet.visible=false;hero.classList.remove('pet-active');syncPanel();close();
+  });
+
+  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.setClearColor(0x000000,0);
+  renderer.domElement.id='nexoPetCanvas';
+  hero.insertBefore(renderer.domElement,hero.querySelector('.hud'));
+
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(34,1,.01,100);
+  camera.position.set(0,1.12,5.25);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x55402d,2.1));
+  const key=new THREE.DirectionalLight(0xffedda,2.2);key.position.set(3,5,5);scene.add(key);
+  const fill=new THREE.DirectionalLight(0x8bdcff,1.1);fill.position.set(-4,2,2);scene.add(fill);
+
+  const fur=new THREE.MeshStandardMaterial({color:0xb9783e,roughness:.78});
+  const cream=new THREE.MeshStandardMaterial({color:0xf0d6ad,roughness:.82});
+  const dark=new THREE.MeshStandardMaterial({color:0x34251e,roughness:.5});
+  const noseMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.28});
+  const eyeMat=new THREE.MeshStandardMaterial({color:0x17120f,roughness:.18});
+  const collarMat=new THREE.MeshStandardMaterial({color:0x36cde3,metalness:.28,roughness:.3,emissive:0x087b8b,emissiveIntensity:.25});
+  const sphere=(parent,name,pos,scale,material)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),material);m.name=name;m.position.set(...pos);m.scale.set(...scale);parent.add(m);return m;};
+  const capsule=(parent,name,pos,radius,length,material)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(radius,length,5,12),material);m.name=name;m.position.set(...pos);parent.add(m);return m;};
+
+  const pet=new THREE.Group();pet.position.set(-1.05,0,.12);pet.scale.setScalar(.66);scene.add(pet);
+  sphere(pet,'Cuerpo',[0,.48,0],[.43,.31,.29],fur);
+  sphere(pet,'Pecho',[.22,.43,.19],[.22,.25,.17],cream);
+  const head=new THREE.Group();head.position.set(.28,.79,.08);pet.add(head);
+  sphere(head,'Cabeza',[0,0,0],[.32,.31,.29],fur);
+  sphere(head,'Hocico',[.07,-.105,.245],[.19,.12,.13],cream);
+  sphere(head,'Nariz',[.075,-.065,.36],[.075,.052,.045],noseMat);
+  for(const side of [-1,1]){
+    sphere(head,'Ojo',[side*.145,.075,.25],[.042,.052,.025],eyeMat);
+    sphere(head,'Brillo',[side*.155,.095,.273],[.012,.014,.008],cream);
+    const ear=sphere(head,'Oreja',[side*.235,.245,.02],[.115,.205,.10],dark);
+    ear.rotation.z=side*-.22;
+    const inner=sphere(head,'Interior oreja',[side*.235,.235,.105],[.06,.13,.018],fur);
+    inner.rotation.z=side*-.22;
+  }
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(.22,.035,10,28),collarMat);
+  collar.position.set(.02,.62,.09);collar.rotation.x=Math.PI/2.3;pet.add(collar);
+  sphere(pet,'Medalla',[.05,.59,.31],[.065,.07,.025],collarMat);
+  const legs=[];
+  for(const x of [-.27,.28]){
+    for(const z of [-.16,.18]){
+      const leg=new THREE.Group();leg.position.set(x,.31,z);pet.add(leg);
+      capsule(leg,'Pata',[0,-.14,0],.085,.17,fur);
+      sphere(leg,'Pata inferior',[0,-.25,.025],[.10,.07,.12],cream);
+      legs.push(leg);
+    }
+  }
+  const tail=new THREE.Group();tail.position.set(-.39,.61,-.02);pet.add(tail);
+  const tailPart=capsule(tail,'Cola',[0,.13,0],.075,.22,fur);tailPart.rotation.z=-.85;
+  sphere(tail,'Punta',[0,.27,0],[.075,.075,.075],cream);
+  const petState={visible:active,userGreeting:-100};
+  pet.visible=active;
+  if(active)hero.classList.add('pet-active');
+
+  const clock=new THREE.Clock();
+  let nextInteraction=5+Math.random()*4,lastInteraction=-100;
+  function resize(){const r=hero.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
+  const observer=new ResizeObserver(resize);observer.observe(hero);resize();
+  function animate(){
+    requestAnimationFrame(animate);
+    const t=clock.getElapsedTime();
+    if(active){
+      tail.rotation.z=Math.sin(t*5.2)*.55;
+      pet.position.y=Math.abs(Math.sin(t*2.2))*.018;
+      head.rotation.y=Math.sin(t*.8)*.10;
+      head.rotation.x=Math.sin(t*1.15)*.035;
+      legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*2+i*Math.PI)*.025;});
+      if(t>=nextInteraction){
+        head.rotation.y=-.24;
+        if(window.NexoMotion)window.NexoMotion.setGaze('front');
+        lastInteraction=t;nextInteraction=t+7+Math.random()*5;
+      }
+      if(t-lastInteraction>1.3)head.rotation.y=Math.sin(t*.8)*.10;
+    }
+    renderer.render(scene,camera);
+  }
+  animate();
+  window.NexoPet={show:()=>{active=true;pet.visible=true;hero.classList.add('pet-active');syncPanel();},hide:()=>{active=false;pet.visible=false;hero.classList.remove('pet-active');syncPanel();}};
+})();
