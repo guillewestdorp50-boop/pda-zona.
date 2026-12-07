@@ -1,5 +1,4 @@
 package com.pdazona.explorador;
-
 import android.app.Activity;
 import android.Manifest;
 import android.content.pm.PackageManager;
@@ -54,7 +53,6 @@ import java.net.URL;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-
 public class MainActivity extends Activity {
     private WebView webView;
     private PermissionRequest pendingAudioPermissionRequest;
@@ -98,7 +96,6 @@ public class MainActivity extends Activity {
     private long cachedReleaseCheckAt = 0L;
     private String cachedReleaseResult = null;
     private final List<String> pendingReleaseCallbacks = new ArrayList<>();
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -128,7 +125,6 @@ public class MainActivity extends Activity {
                             runOnUiThread(() -> { if (tts != null && previewRestoreVoice != null) tts.setVoice(previewRestoreVoice); previewRestoreVoice = null; });
                         }
                         if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechDone");
-                        if (utteranceId != null && utteranceId.startsWith("nexo-reply:")) onReplySynthesisError(utteranceId.substring("nexo-reply:".length()));
                         if (utteranceId != null && utteranceId.startsWith("nexo-reply:")) onReplySynthesisDone(utteranceId.substring("nexo-reply:".length()));
                     }
                     @Override public void onError(String utteranceId) {
@@ -168,7 +164,6 @@ public class MainActivity extends Activity {
                 }
             }
         }, savedTtsEngine.isEmpty() ? null : savedTtsEngine);
-
         downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         activeDownloadId = getPreferences(MODE_PRIVATE).getLong("active_download_id", -1);
         downloadReceiver = new BroadcastReceiver() {
@@ -204,7 +199,6 @@ public class MainActivity extends Activity {
         IntentFilter downloadFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, downloadFilter, Context.RECEIVER_EXPORTED);
         else registerReceiver(downloadReceiver, downloadFilter);
-
         webView = new WebView(this);
         setContentView(webView);
         WebSettings settings = webView.getSettings();
@@ -251,14 +245,11 @@ public class MainActivity extends Activity {
         });
         webView.loadUrl("https://appassets.androidplatform.net/assets/robot.html");
     }
-
-
     private void callVoiceCallback(String functionName, String value) {
         if (webView == null) return;
         String payload = JSONObject.quote(value == null ? "" : value);
         runOnUiThread(() -> webView.evaluateJavascript("if(window." + functionName + ")window." + functionName + "(" + payload + ")", null));
     }
-
     private Intent createVoiceIntent() {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -267,13 +258,11 @@ public class MainActivity extends Activity {
         intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         return intent;
     }
-
     private void scheduleVoiceRestart() {
         if (!voiceSessionActive || voiceRestartPending) return;
         voiceRestartPending = true;
         voiceHandler.postDelayed(restartVoiceRunnable, VOICE_RESTART_DELAY_MS);
     }
-
     private void startVoiceRecognition() {
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 410);
@@ -346,7 +335,6 @@ public class MainActivity extends Activity {
             callVoiceCallback("onNativeSpeechError", "No pude iniciar el micrófono. Probá otra vez.");
         }
     }
-
     private void finalizeVoiceSession() {
         if (!voiceSessionActive) return;
         String completeText = voiceTranscript.toString().trim();
@@ -354,7 +342,6 @@ public class MainActivity extends Activity {
         if (!completeText.isEmpty()) callVoiceCallback("onNativeSpeechResult", completeText);
         else callVoiceCallback("onNativeSpeechError", "No llegó ninguna frase reconocible.");
     }
-
     private void stopVoiceSession(boolean deliverPendingText) {
         voiceSessionActive = false;
         voiceSpeechInProgress = false;
@@ -373,7 +360,6 @@ public class MainActivity extends Activity {
             callVoiceCallback("onNativeSpeechResult", completeText);
         }
     }
-
     private void stopVoiceRecognition() {
         if (!voiceSessionActive) return;
         voiceStopRequested = true;
@@ -392,7 +378,6 @@ public class MainActivity extends Activity {
         // Si el reconocedor ya está procesando una frase, onResults/onError
         // entregará la transcripción completa sin cancelar el motor antes de tiempo.
     }
-
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == 410) {
@@ -420,14 +405,12 @@ public class MainActivity extends Activity {
             }
         }
     }
-
     private void notifyPage(String message) {
         if (webView == null) return;
         String safe = message.replace("\\", "\\\\").replace("'", "\\'");
         runOnUiThread(() -> webView.evaluateJavascript(
             "if(window.onNativeUpdateMessage)window.onNativeUpdateMessage('" + safe + "')", null));
     }
-
     private void startUpdateDownload(String url) {
         Uri uri;
         try { uri = Uri.parse(url); } catch (Exception e) {
@@ -461,7 +444,6 @@ public class MainActivity extends Activity {
             notifyPage("No se pudo iniciar la descarga. Intentá nuevamente.");
         }
     }
-
     private void installPendingUpdate() {
         String path = getPreferences(MODE_PRIVATE).getString("pending_update_apk", null);
         if (path == null) return;
@@ -491,19 +473,16 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "No se pudo abrir el instalador.", Toast.LENGTH_LONG).show();
         }
     }
-
     @Override protected void onResume() {
         super.onResume();
         if (getPreferences(MODE_PRIVATE).contains("pending_update_apk")) installPendingUpdate();
     }
-
     private String appVersionName() {
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             return info.versionName == null ? "1.0.0" : info.versionName;
         } catch (Exception e) { return "1.0.0"; }
     }
-
     private final class AppBridge {
         @JavascriptInterface public void exit() { runOnUiThread(() -> finish()); }
         @JavascriptInterface public String getInstallId() {
@@ -516,13 +495,11 @@ public class MainActivity extends Activity {
             return id;
         }
     }
-
     private void notifyNexoSpeech(String callback) {
         runOnUiThread(() -> {
             if (webView != null) webView.evaluateJavascript("if(window." + callback + ")window." + callback + "();", null);
         });
     }
-
     private final class SpeechBridge {
         @JavascriptInterface public void getEngines() {
             runOnUiThread(() -> {
@@ -564,8 +541,8 @@ public class MainActivity extends Activity {
                             tts.setPitch(1.0f);
                             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                                 @Override public void onStart(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechStart"); }
-                                @Override public void onDone(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); }
-                                @Override public void onError(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); }
+                                 @Override public void onDone(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); if (id != null && id.startsWith("nexo-reply:")) onReplySynthesisDone(id.substring("nexo-reply:".length)); }
+                                 @Override public void onError(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); if (id != null && id.startsWith("nexo-reply:")) onReplySynthesisError(id.substring("nexo-reply:".length)); }
                             });
                             ttsReady = true;
                             getPreferences(MODE_PRIVATE).edit().putString("nexo_tts_engine", engineName).remove("nexo_tts_voice").apply();
@@ -683,9 +660,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cancelListening() {
             runOnUiThread(() -> stopVoiceSession(false));
         }
-
     }
-
     private final class AudioBridge {
         @JavascriptInterface public void synthesizeReply(String text, String replyId) {
             runOnUiThread(() -> synthesizeNexoReply(text, replyId));
@@ -709,13 +684,11 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> stopNativeAudioRecording(false));
         }
     }
-
     private File getReplyAudioFile(String replyId) {
         File directory = new File(getFilesDir(), "nexo_replies");
         if (!directory.exists()) directory.mkdirs();
         return new File(directory, replyId + ".wav");
     }
-
     private void synthesizeNexoReply(String text, String replyId) {
         if (text == null || text.trim().isEmpty() || replyId == null || !replyId.matches("[a-zA-Z0-9_-]{1,80}")) {
             callAudioCallback("onNexoReplyError", JSONObject.quote(replyId == null ? "" : replyId) + ","Texto o identificador inválido"");
@@ -729,10 +702,9 @@ public class MainActivity extends Activity {
         if (target.exists()) target.delete();
         int result = tts.synthesizeToFile(text.trim(), new Bundle(), target, "nexo-reply:" + replyId);
         if (result != TextToSpeech.SUCCESS) {
-            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","Android no pudo generar el mensaje de voz"");
+            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ",\"Android no pudo generar el mensaje de voz\"");
         }
     }
-
     private void onReplySynthesisDone(String replyId) {
         runOnUiThread(() -> {
             File file = getReplyAudioFile(replyId);
@@ -742,11 +714,9 @@ public class MainActivity extends Activity {
             } else onReplySynthesisError(replyId);
         });
     }
-
     private void onReplySynthesisError(String replyId) {
         callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","No se pudo generar el audio"");
     }
-
     private void playNexoReply(String replyId) {
         try {
             File file = getReplyAudioFile(replyId);
@@ -776,20 +746,17 @@ public class MainActivity extends Activity {
             callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","Error al abrir el mensaje de voz"");
         }
     }
-
     private void sendReplyProgress() {
         if (replyPlayer != null && !activeReplyId.isEmpty()) {
             callAudioCallback("onNexoReplyProgress", JSONObject.quote(activeReplyId) + "," + replyPlayer.getCurrentPosition() + "," + replyPlayer.getDuration());
         }
     }
-
     private void callAudioCallback(String callback, String arguments) {
         runOnUiThread(() -> {
             if (webView != null) webView.evaluateJavascript(
                 "if(window." + callback + ")window." + callback + "(" + arguments + ")", null);
         });
     }
-
     private void startNativeAudioRecording() {
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingNativeAudioStart = true;
@@ -815,7 +782,6 @@ public class MainActivity extends Activity {
             callAudioCallback("onNativeAudioStarted", "false,'No se pudo iniciar la grabación nativa'");
         }
     }
-
     private void stopNativeAudioRecording(boolean send) {
         try {
             if (nativeAudioRecorder == null) {
@@ -848,7 +814,6 @@ public class MainActivity extends Activity {
             releaseNativeAudioRecorder();
         }
     }
-
     private void releaseNativeAudioRecorder() {
         if (nativeAudioRecorder != null) {
             try { nativeAudioRecorder.reset(); } catch (Exception ignored) {}
@@ -860,7 +825,6 @@ public class MainActivity extends Activity {
             nativeAudioFile = null;
         }
     }
-
     public final class UpdateBridge {
         @JavascriptInterface public String getVersionName() { return appVersionName(); }
         @JavascriptInterface public void installUpdate(String url) {
@@ -953,7 +917,6 @@ public class MainActivity extends Activity {
                 for (String callback : callbacks) deliverReleaseResult(callback, payload);
             }, "exploradores-release-check").start();
         }
-
         private void deliverReleaseResult(String callbackName, String payload) {
             final String script = "if(window." + callbackName + ")window." + callbackName + "(" + payload + ")";
             runOnUiThread(() -> {
@@ -961,12 +924,10 @@ public class MainActivity extends Activity {
             });
         }
     }
-
     @Override public void onBackPressed() {
         if (tts != null) tts.stop();
         super.onBackPressed();
     }
-
     @Override protected void onDestroy() {
         stopVoiceSession(false);
         replyHandler.removeCallbacks(replyProgress);
