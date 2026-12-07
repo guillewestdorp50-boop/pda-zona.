@@ -194,8 +194,10 @@ import * as THREE from 'three';
     const lookingFeet=gazeNow==='feet'||gazeNow==='down';
     head.rotation.x=inspectingHands?0.23*handPose:lookingFeet?0.27:lookingHands?0.16:gazeNow==='up'?-0.10:Math.sin(t*0.65)*0.018;
     head.rotation.y=inspectingHands?(handGestureType==='left'?-0.10:handGestureType==='right'?0.10:0)*handPose:lookingHands?Math.sin(t*1.2)*0.06:Math.sin(t*0.38)*0.025;
-    const pupilX=lookingHands?(handGestureType==='left'?-0.10:handGestureType==='right'?0.10:0)*handPose+0.035:lookingFeet?0:-0.005;
-    const pupilY=lookingFeet?-0.065:lookingHands?-0.055:0;
+    // Mantener iris y pupilas dentro de la superficie del ojo durante las miradas.
+    // El giro de la cabeza expresa la dirección; los ojos solo acompañan con un desplazamiento sutil.
+    const pupilX=lookingHands?(handGestureType==='left'?-0.032:handGestureType==='right'?0.032:0)*handPose+0.012:lookingFeet?0:-0.004;
+    const pupilY=lookingFeet?-0.026:lookingHands?-0.024:0;
     pupils.forEach((p,i)=>{p.position.x=pupilX;p.position.y=pupilY;});
     irises.forEach((p,i)=>{p.position.x=pupilX*0.72;p.position.y=pupilY*0.72;});
     torso.rotation.z=Math.sin(t*0.8)*0.012;
