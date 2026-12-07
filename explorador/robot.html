@@ -350,11 +350,9 @@ async function sendToNexo(text){
    const reply=enabling
     ?"Simulacro activado en este teléfono. Te escucho; vamos a evaluar mis respuestas con empatía. Las protecciones de seguridad siguen activas."
     :"Simulacro finalizado. Vuelvo al modo habitual. Las protecciones de seguridad permanecieron activas.";
-   history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");
-   if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(reply);
+    queueNexoVoiceReply(reply);
   }catch(error){
    const reply=error.message||"No pude verificar la autorización. Probá nuevamente cuando haya conexión.";
-   history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");
   }
   return;
  }
@@ -369,7 +367,6 @@ async function sendToNexo(text){
   saveNexoState();
   messagesEl.replaceChildren();
   addMessage(text,'user');
-  addMessage(greeting,'bot');
   queueNexoVoiceReply(greeting);
   connection.textContent='NÚCLEO IA · EN LÍNEA';
   return;
