@@ -152,6 +152,10 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   let nextInteraction=4+Math.random()*2,lastInteraction=-100;
   // Ciclo corto y visible: sentado -> de pie -> sentado, con pausas aleatorias.
   let posture=0,targetPosture=0,nextPostureAt=clock.getElapsedTime()+2+Math.random()*1.5;
+  // Caminata breve durante la fase de pie. El GLB no tiene esqueleto ni clips:
+  // se anima el desplazamiento del cuerpo sin fingir articulaciones inexistentes.
+  const restingX=-1.05;
+  let walkStartedAt=-1,walkDuration=2.8,walkDirection=1;
   function resize(){const r=hero.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
   const observer=new ResizeObserver(resize);observer.observe(hero);resize();
   function animate(){
@@ -168,15 +172,34 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*2+i*Math.PI)*.025;});
       if(t>=nextPostureAt){
         targetPosture=targetPosture?0:1;
-        nextPostureAt=t+(targetPosture?(2.7+Math.random()*1.2):(2.3+Math.random()*1.8));
+        nextPostureAt=t+(targetPosture?(5.8+Math.random()*1.4):(2.3+Math.random()*1.8));
+        if(targetPosture){
+          walkStartedAt=t;
+          walkDuration=2.6+Math.random()*.7;
+          walkDirection=Math.random()<.5?-1:1;
+        }
         if(window.NexoMotion)window.NexoMotion.setGaze('front');
       }
       posture+=(targetPosture-posture)*(1-Math.exp(-dt*3.2));
       const poseModel=pet.userData.poseModel;
+      const walking=targetPosture===1 && walkStartedAt>=0 && t-walkStartedAt<walkDuration;
+      let gait=0;
+      if(walking){
+        const progress=Math.max(0,Math.min(1,(t-walkStartedAt)/walkDuration));
+        gait=Math.sin(progress*Math.PI*8);
+        // Avanza y regresa suavemente, sin salir del espacio visual de Chispa.
+        pet.position.x=restingX+walkDirection*.58*Math.sin(progress*Math.PI);
+        pet.position.y=Math.abs(Math.sin(progress*Math.PI*8))*.018;
+        pet.rotation.y=walkDirection*(.16*Math.cos(progress*Math.PI));
+      }else{
+        pet.position.x=restingX;
+        pet.rotation.y=Math.sin(t*.72)*.055;
+      }
       if(poseModel){
         const amount=posture;
-        poseModel.rotation.x=amount*.48;
-        poseModel.position.y=poseModel.userData.sitY-amount*.025;
+        poseModel.rotation.x=amount*.48+(walking?Math.abs(gait)*.025:0);
+        poseModel.rotation.z=walking?gait*.018:0;
+        poseModel.position.y=poseModel.userData.sitY-amount*.025+(walking?Math.abs(gait)*.012:0);
         poseModel.position.z=poseModel.userData.sitZ+amount*.075;
         const scale=poseModel.userData.baseScale;
         poseModel.scale.set(scale*(1+amount*.035),scale*(1-amount*.055),scale*(1+amount*.04));
