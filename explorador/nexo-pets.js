@@ -153,7 +153,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       tail.rotation.z=Math.sin(t*5.2)*.55;
       pet.position.y=Math.abs(Math.sin(t*2.2))*.012;
       pet.scale.y=petBaseScale*(1+Math.sin(t*2.1)*.006);
-      pet.rotation.y=Math.PI+Math.sin(t*.72)*.055;
+      pet.rotation.y=Math.sin(t*.72)*.055;
       head.rotation.y=Math.sin(t*.8)*.10;
       head.rotation.x=Math.sin(t*1.15)*.035;
       legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*2+i*Math.PI)*.025;});
