@@ -140,6 +140,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     // El modelo ocupa aproximadamente 49 cm de alto junto a NEXO.
     model.rotation.set(0,0,0);
     pet.userData.poseModel=model;
+    installFourLegGait(model);
     pet.children.forEach(child=>{child.visible=false;});
     pet.add(model);
     pet.userData.modelLoaded=true;
@@ -147,6 +148,49 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     console.warn('NEXO PET: no se pudo cargar el Cavalier; se mantiene el modelo de respaldo.',error);
   });
 
+
+  // Articulación procedural de cuatro patas para el GLB estático original.
+  function installFourLegGait(model){
+    model.traverse(node=>{
+      if(!node.isMesh||!node.geometry||!node.material)return;
+      const geometry=node.geometry;
+      if(!geometry.boundingBox)geometry.computeBoundingBox();
+      const bounds=geometry.boundingBox, size=bounds.getSize(new THREE.Vector3());
+      if(size.y<=0||size.x<=0||size.z<=0)return;
+      const materials=Array.isArray(node.material)?node.material:[node.material];
+      node.material=materials.map(original=>{
+        const material=original.clone();
+        material.onBeforeCompile=shader=>{
+          shader.uniforms.uDogGait={value:0};
+          shader.uniforms.uDogGaitPhase={value:0};
+          node.userData.gaitShader=shader;
+          shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+            uniform float uDogGait;
+            uniform float uDogGaitPhase;
+          `);
+          shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+            float dogHalfX=${(size.x*.5).toFixed(6)};
+            float dogHalfZ=${(size.z*.5).toFixed(6)};
+            float dogPivotY=${(bounds.min.y+size.y*.39).toFixed(6)};
+            float dogLegX=1.0-smoothstep(dogHalfX*.10,dogHalfX*.43,abs(abs(transformed.x)-dogHalfX*.30));
+            float dogLegZ=1.0-smoothstep(dogHalfZ*.10,dogHalfZ*.43,abs(abs(transformed.z)-dogHalfZ*.28));
+            float dogLegY=smoothstep(${(bounds.min.y+size.y*.04).toFixed(6)},${(bounds.min.y+size.y*.16).toFixed(6)},transformed.y)
+              *(1.0-smoothstep(${(bounds.min.y+size.y*.39).toFixed(6)},${(bounds.min.y+size.y*.54).toFixed(6)},transformed.y));
+            float dogLegMask=dogLegX*dogLegZ*dogLegY;
+            float dogDiagonal=sign(transformed.x*transformed.z);
+            float dogLegAngle=sin(uDogGaitPhase+(dogDiagonal>0.0?0.0:3.14159265))*0.34*uDogGait;
+            vec3 dogLegOffset=transformed-vec3(0.0,dogPivotY,0.0);
+            float dogLegYRot=dogLegOffset.y*cos(dogLegAngle)-dogLegOffset.z*sin(dogLegAngle);
+            float dogLegZRot=dogLegOffset.y*sin(dogLegAngle)+dogLegOffset.z*cos(dogLegAngle);
+            transformed.y=mix(transformed.y,dogLegYRot+dogPivotY,dogLegMask);
+            transformed.z=mix(transformed.z,dogLegZRot,dogLegMask);
+          `);
+        };
+        material.customProgramCacheKey=()=> 'nexo-cavalier-four-leg-gait-v1';
+        return material;
+      });
+    });
+  }
   const clock=new THREE.Clock();
   let previousFrame=clock.getElapsedTime();
   let nextInteraction=4+Math.random()*2,lastInteraction=-100;
@@ -196,6 +240,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         pet.rotation.y=Math.sin(t*.72)*.055;
       }
       if(poseModel){
+        poseModel.traverse(node=>{const shader=node.userData.gaitShader;if(shader){shader.uniforms.uDogGait.value=walking?1:0;shader.uniforms.uDogGaitPhase.value=t*9.2;}});
         const amount=posture;
         poseModel.rotation.x=amount*.48+(walking?Math.abs(gait)*.025:0);
         poseModel.rotation.z=walking?gait*.018:0;

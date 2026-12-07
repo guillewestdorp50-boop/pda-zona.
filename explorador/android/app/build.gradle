@@ -1,4 +1,4 @@
-// NEXO 1.0.129: locomoción de Chispa; actualizador protegido sin cambios.
+// NEXO 1.0.130: marcha articulada de Chispa; actualizador protegido sin cambios.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 129
-        versionName '1.0.129'
+        versionCode 130
+        versionName '1.0.130'
     }
 
     signingConfigs {
