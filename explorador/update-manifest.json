@@ -180,15 +180,6 @@
           "browser_download_url": "https://github.com/guillewestdorp50-boop/pda-zona./releases/download/exploradores-v1.0.111/Exploradores-NEXO-1.0.111.apk"
         }
       ]
-    },
-    {
-      "tag_name": "exploradores-v1.0.110",
-      "assets": [
-        {
-          "name": "Exploradores-NEXO-1.0.110.apk",
-          "browser_download_url": "https://github.com/guillewestdorp50-boop/pda-zona./releases/download/exploradores-v1.0.110/Exploradores-NEXO-1.0.110.apk"
-        }
-      ]
     }
   ]
 }
