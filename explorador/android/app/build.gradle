@@ -1,4 +1,4 @@
-// NEXO 1.0.127: descarga de actualizaciones supervisada y recuperable.
+// NEXO 1.0.128: descarga de actualizaciones supervisada y recuperable.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 127
-        versionName '1.0.127'
+        versionCode 128
+        versionName '1.0.128'
     }
 
     signingConfigs {
