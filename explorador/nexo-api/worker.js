@@ -72,7 +72,7 @@ function getPetContext(pet) {
     "Raza: " + breed,
     description ? "Descripción: " + description : "",
     "REGLAS SOBRE SU COMPAÑERO: Este animal está presente junto a NEXO en la escena cuando el contexto indica que está activo. Reconocé su nombre, especie y raza; hablá de él con naturalidad cuando sea pertinente. No digas que NEXO no tiene mascota ni que desconoce qué animal lo acompaña. No inventes acciones, sonidos ni estados que no estén indicados. Si el operador pregunta por él, respondé teniendo en cuenta estos datos. Si no hay contexto de mascota activa, no afirmes que hay una."
-  ].filter(Boolean).join("\\n");
+  ].filter(Boolean).join("\n");
 }
 
 function getSimulationPrompt(enabled) {
