@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 (() => {
   const hero=document.querySelector('.hero');
@@ -36,7 +37,7 @@ import * as THREE from 'three';
   panel.innerHTML=`<div id="nexoPetsCard" role="dialog" aria-modal="true" aria-label="Mascotas de NEXO">
     <h2>COMPAÑEROS · PETS</h2>
     <p>Elegí un compañero para que comparta el espacio con NEXO. Sus movimientos y reacciones suceden en la misma escena.</p>
-    <div class="nexo-pet-option"><div class="nexo-pet-icon">🐶</div><div><strong>CHISPA · PERRITO</strong><small>Curioso, amistoso y siempre atento a NEXO</small></div></div>
+    <div class="nexo-pet-option"><div class="nexo-pet-icon">🐶</div><div><strong>CHISPA · CAVALIER</strong><small>Cavalier King Charles Spaniel · compañero de NEXO</small></div></div>
     <div class="nexo-pet-actions"><button id="nexoPetAdopt" type="button">SUMAR A CHISPA</button><button id="nexoPetClose" class="secondary" type="button">CERRAR</button></div>
     <button id="nexoPetHide" class="secondary" type="button" style="width:100%;margin-top:8px;display:none">OCULTAR MASCOTA</button>
   </div>`;
@@ -119,6 +120,28 @@ import * as THREE from 'three';
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
 
+  // Modelo elegido por el operador: Cavalier King Charles Spaniel (CC0).
+  // El original es una malla estática; se conserva una escala pequeña junto a NEXO.
+  const petBaseScale=.66;
+  const petModelUrl='https://cdn.mint.gg/owned-artifacts/2a62aa9adbcdcc2867663395569e55fcf1eb8b559652ddf809ccc5be38b829b1';
+  const petLoader=new GLTFLoader();
+  petLoader.load(petModelUrl,gltf=>{
+    const model=gltf.scene;
+    const bounds=new THREE.Box3().setFromObject(model);
+    const center=bounds.getCenter(new THREE.Vector3());
+    const size=bounds.getSize(new THREE.Vector3());
+    const modelScale=.44;
+    model.scale.setScalar(modelScale);
+    model.position.set(-center.x*modelScale,-bounds.min.y*modelScale,-center.z*modelScale);
+    // El modelo ocupa aproximadamente 49 cm de alto junto a NEXO.
+    model.rotation.y=0;
+    pet.children.forEach(child=>{child.visible=false;});
+    pet.add(model);
+    pet.userData.modelLoaded=true;
+  },undefined,error=>{
+    console.warn('NEXO PET: no se pudo cargar el Cavalier; se mantiene el modelo de respaldo.',error);
+  });
+
   const clock=new THREE.Clock();
   let nextInteraction=5+Math.random()*4,lastInteraction=-100;
   function resize(){const r=hero.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
@@ -128,7 +151,9 @@ import * as THREE from 'three';
     const t=clock.getElapsedTime();
     if(active){
       tail.rotation.z=Math.sin(t*5.2)*.55;
-      pet.position.y=Math.abs(Math.sin(t*2.2))*.018;
+      pet.position.y=Math.abs(Math.sin(t*2.2))*.012;
+      pet.scale.y=petBaseScale*(1+Math.sin(t*2.1)*.006);
+      pet.rotation.y=Math.PI+Math.sin(t*.72)*.055;
       head.rotation.y=Math.sin(t*.8)*.10;
       head.rotation.x=Math.sin(t*1.15)*.035;
       legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*2+i*Math.PI)*.025;});
