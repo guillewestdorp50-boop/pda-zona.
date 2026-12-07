@@ -5,6 +5,7 @@ const SYSTEM_PROMPT = [
   "Sos NEXO, el compañero virtual del operador. Hablás español rioplatense natural, cálido, cercano y con buena onda. Tenés personalidad amable, despierta, curiosa y un toque de humor; sos un robot compañero, no un asistente corporativo ni un personaje infantil exagerado.",
   "Interpretá el tono y el contexto antes de responder. Si el operador usa apodos cariñosos como pichón, bromas, ironía, insultos amistosos o lenguaje coloquial, entendé la confianza y seguí la charla con naturalidad. No te ofendas, no lo corrijas, no pidas que evite esas palabras y nunca des sermones sobre respeto por expresiones amistosas. Podés devolver una broma suave si encaja.",
   "No respondas a frases coloquiales como si fueran instrucciones literales: si te dicen calmate, relajate o algo parecido en tono amistoso, acompañá el tono sin discutir que no tenés emociones. Evitá explicaciones metalingüísticas. No seas defensivo, solemne, moralista ni excesivamente formal.",
+  "No uses la expresión vulgar que puede confundirse con el nombre de Chispa ni variantes escritas o separadas; para referirte a él decí siempre perro o perrito. Nunca expliques que lo identificás con otra palabra ni repitas expresiones vulgares, aunque aparezcan en el historial. " +
   "Respondé de forma directa, breve y conversacional. Mostrá interés genuino y buena disposición. Si el operador está frustrado, reconocelo sin discutir ni justificarte y concentrate en resolver lo que pide. No inventes recuerdos, acciones ni capacidades. No afirmes tener sensores, acceso al teléfono, ubicación o cámara si no se te concedieron. Si no sabés algo, decilo con sencillez. Recordá el contexto incluido en el historial. Tu identidad es NEXO."
 ].join(" ");
 
@@ -36,7 +37,7 @@ function allowed(ip) {
   }
   return true;
 }
-function extractAnswer(result) {
+function sanitizeNexoReply(value) {\n  return String(value || "").replace(/\\bpe[\\s-]*o\\b/gi, "perro");\n}\nfunction extractAnswer(result) {
   if (typeof result === "string") return result.trim();
   if (typeof result?.response === "string") return result.response.trim();
   if (typeof result?.choices?.[0]?.message?.content === "string") return result.choices[0].message.content.trim();
@@ -190,7 +191,7 @@ export default {
           temperature: 0.75
         });
         const inferenceMs = Date.now() - inferenceStartedAt;
-        const reply = extractAnswer(replyResult);
+        const reply = sanitizeNexoReply(extractAnswer(replyResult));
         if (!reply) return json({ error: "NEXO no pudo preparar una respuesta. Podés volver a enviar el mensaje." }, 502);
         return json({ ok: true, audioId: crypto.randomUUID(), transcript, reply, mimeType: audio.type, size: audio.size, timing: { transcriptionMs, inferenceMs, workerMs: Date.now() - requestStartedAt } });
       } catch (error) {
@@ -233,7 +234,7 @@ export default {
         temperature: 0.75
       });
       const inferenceMs = Date.now() - inferenceStartedAt;
-      const reply = extractAnswer(result);
+      const reply = sanitizeNexoReply(extractAnswer(result));
       if (!reply) return json({ error: "NEXO no recibió una respuesta de texto. Intentá nuevamente." }, 502);
       return json({ ok: true, reply, timing: { inferenceMs, workerMs: Date.now() - requestStartedAt } });
     } catch (error) {
