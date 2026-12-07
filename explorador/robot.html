@@ -345,7 +345,25 @@ async function checkCore(){
 function getActivePetContext(){
  try{
   if(localStorage.getItem('nexo.pet.chispa')!=='1')return null;
-  return {active:true,name:'Chispa',species:'perro',breed:'Cavalier King Charles Spaniel',description:'Cavalier pequeño de compañía, de pelaje sedoso y orejas largas; compañero de NEXO.'};
+  return {
+   active:true,
+   name:'Chispa',
+   species:'perro',
+   breed:'Cavalier King Charles Spaniel',
+   breedGroup:'Toy / perro de compañía',
+   origin:'Reino Unido',
+   size:'Pequeño',
+   height:'30 a 33 cm aproximadamente a la cruz',
+   weight:'6 a 8 kg aproximadamente',
+   lifespan:'12 a 15 años como referencia general de la raza',
+   coat:'Pelo sedoso, de longitud media, con flecos en orejas, pecho, patas y cola',
+   colors:'Blenheim (castaño y blanco), tricolor (negro, blanco y fuego), rubí, y negro y fuego',
+   temperament:'Afectuoso, sociable, dulce, amistoso, juguetón y adaptable; suele disfrutar de la compañía humana',
+   exercise:'Actividad moderada diaria; paseos y juegos acordes a su tamaño y condición',
+   grooming:'Cepillado varias veces por semana; revisar y mantener limpias y secas las orejas largas',
+   health:'La raza puede tener predisposición a enfermedad de la válvula mitral, siringomielia, problemas oculares y luxación de rótula. Son riesgos de raza, no diagnósticos de Chispa.',
+   description:'Chispa es el compañero de NEXO. El modelo 3D representa un Cavalier King Charles Spaniel; no permite determinar edad, sexo, peso real ni estado de salud individual.'
+  };
  }catch(_){return null;}
 }
 async function sendToNexo(text){
