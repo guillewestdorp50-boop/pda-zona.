@@ -1,4 +1,4 @@
-// Ajuste de mirada y pupilas NEXO 1.0.119.
+// Primera mascota 3D interactiva NEXO 1.0.120.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 119
-        versionName '1.0.119'
+        versionCode 120
+        versionName '1.0.120'
     }
 
     signingConfigs {
@@ -38,6 +38,7 @@ tasks.register('copyExplorerAssets', Copy) {
     from("$rootDir/../index.html") { rename { "index.html" } }
     from("$rootDir/../robot.html") { rename { "robot.html" } }
     from("$rootDir/../nexo-motion.js")
+    from("$rootDir/../nexo-pets.js")
     from("$rootDir/../three.min.js")
     from("$rootDir/../models") { into "models" }
     into("$projectDir/src/main/assets")
