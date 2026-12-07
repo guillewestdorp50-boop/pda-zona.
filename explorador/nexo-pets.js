@@ -37,7 +37,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   panel.innerHTML=`<div id="nexoPetsCard" role="dialog" aria-modal="true" aria-label="Mascotas de NEXO">
     <h2>COMPAÑEROS · PETS</h2>
     <p>Elegí un compañero para que comparta el espacio con NEXO. Sus movimientos y reacciones suceden en la misma escena.</p>
-    <div class="nexo-pet-option"><div class="nexo-pet-icon">🐶</div><div><strong>CHISPA · CAVALIER</strong><small>Cavalier King Charles Spaniel · compañero de NEXO</small></div></div>
+    <div class="nexo-pet-option"><div class="nexo-pet-icon">🐶</div><div><strong>CHISPA · BEAGLE</strong><small>Beagle · compañero de NEXO</small></div></div>
     <div class="nexo-pet-actions"><button id="nexoPetAdopt" type="button">SUMAR A CHISPA</button><button id="nexoPetClose" class="secondary" type="button">CERRAR</button></div>
     <button id="nexoPetHide" class="secondary" type="button" style="width:100%;margin-top:8px;display:none">OCULTAR MASCOTA</button>
   </div>`;
@@ -125,6 +125,81 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const petBaseScale=.66;
   const petModelUrl='https://cdn.mint.gg/owned-artifacts/2a62aa9adbcdcc2867663395569e55fcf1eb8b559652ddf809ccc5be38b829b1';
   const petLoader=new GLTFLoader();
+  // Rig procedural: crea cuatro cadenas óseas y asigna pesos a los vértices
+  // de las patas del GLB, aunque el archivo original no traiga armature.
+  function addProceduralLegRig(model, bounds){
+    const size=bounds.getSize(new THREE.Vector3());
+    const center=bounds.getCenter(new THREE.Vector3());
+    const longAxis=size.x>=size.z?'x':'z';
+    const length=longAxis==='x'?size.x:size.z;
+    const width=longAxis==='x'?size.z:size.x;
+    const height=size.y;
+    const bones=[];
+    const legs=[];
+    const axisPoint=(along,side,y)=>{
+      const p=new THREE.Vector3(center.x, y, center.z);
+      if(longAxis==='x'){p.x=center.x+along*length;p.z=center.z+side*width;}
+      else{p.z=center.z+along*length;p.x=center.x+side*width;}
+      return p;
+    };
+    // Cuatro caderas: dos delanteras y dos traseras, cada una con rodilla y tobillo.
+    for(const along of [-.23,.23]){
+      for(const side of [-.22,.22]){
+        const hip=new THREE.Bone();hip.name='Chispa_'+(along>0?'delantera':'trasera')+'_'+(side>0?'derecha':'izquierda')+'_cadera';
+        hip.position.copy(axisPoint(along,side,height*.43));model.add(hip);bones.push(hip);
+        const knee=new THREE.Bone();knee.name=hip.name+'_rodilla';knee.position.set(0,-height*.19,0);hip.add(knee);bones.push(knee);
+        const ankle=new THREE.Bone();ankle.name=hip.name+'_tobillo';ankle.position.set(0,-height*.16,0);knee.add(ankle);bones.push(ankle);
+        legs.push({hip,knee,ankle,along,side});
+      }
+    }
+    model.updateMatrixWorld(true);
+    let converted=0;
+    model.traverse(mesh=>{
+      if(!mesh.isMesh||!mesh.geometry||!mesh.geometry.attributes.position||mesh.isSkinnedMesh)return;
+      const geometry=mesh.geometry.clone();
+      const relative=new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(mesh.matrixWorld);
+      geometry.applyMatrix4(relative);
+      const pos=geometry.attributes.position;
+      const skinIndices=new Uint16Array(pos.count*4);
+      const skinWeights=new Float32Array(pos.count*4);
+      for(let i=0;i<pos.count;i++){
+        const vx=pos.getX(i),vy=pos.getY(i),vz=pos.getZ(i);
+        let best=null,bestD=Infinity;
+        for(let j=0;j<legs.length;j++){
+          const leg=legs[j],anchor=axisPoint(leg.along,leg.side,height*.43);
+          const alongDist=longAxis==='x'?Math.abs(vx-anchor.x):Math.abs(vz-anchor.z);
+          const sideDist=longAxis==='x'?Math.abs(vz-anchor.z):Math.abs(vx-anchor.x);
+          const d=(alongDist/(length*.17))**2+(sideDist/(width*.22))**2;
+          if(d<bestD){bestD=d;best=j;}
+        }
+        const leg=legs[best];
+        const nearLeg=vy<bounds.min.y+height*.51&&bestD<2.4;
+        let boneIndex=0;
+        if(nearLeg){
+          const base=best*3;
+          const ratio=(vy-bounds.min.y)/height;
+          boneIndex=base+(ratio>.27?0:ratio>.12?1:2);
+        }
+        const offset=i*4;skinIndices[offset]=boneIndex;skinWeights[offset]=1;
+      }
+      geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skinIndices,4));
+      geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
+      const skinned=new THREE.SkinnedMesh(geometry,mesh.material);
+      skinned.name=mesh.name||'Chispa_mesh_rig';
+      skinned.position.set(0,0,0);skinned.quaternion.identity();skinned.scale.set(1,1,1);
+      mesh.visible=false;model.add(skinned);
+      model.updateMatrixWorld(true);
+      const skeleton=new THREE.Skeleton(bones);
+      skinned.bind(skeleton,skinned.matrixWorld);
+      skinned.frustumCulled=false;
+      converted++;
+    });
+    if(!converted)throw new Error('No se encontraron mallas compatibles para el rig de Chispa');
+    model.userData.legRig={bones,legs,longAxis,height,length,width};
+    return model.userData.legRig;
+  }
+
+  let chispaRig=null;
   petLoader.load(petModelUrl,gltf=>{
     const model=gltf.scene;
     const bounds=new THREE.Box3().setFromObject(model);
@@ -133,18 +208,22 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     const modelScale=.44;
     model.scale.setScalar(modelScale);
     model.position.set(-center.x*modelScale,-bounds.min.y*modelScale,-center.z*modelScale);
-    // Guardar la pose sentada como base; el modelo no tiene esqueleto ni clips.
     model.userData.sitY=model.position.y;
     model.userData.sitZ=model.position.z;
     model.userData.baseScale=modelScale;
-    // El modelo ocupa aproximadamente 49 cm de alto junto a NEXO.
     model.rotation.set(0,0,0);
+    try{
+      chispaRig=addProceduralLegRig(model,bounds);
+      console.info('NEXO PET: rig procedural de cuatro patas creado',chispaRig);
+    }catch(error){
+      console.warn('NEXO PET: no se pudo crear el rig de patas; se conserva el modelo original.',error);
+    }
     pet.userData.poseModel=model;
     pet.children.forEach(child=>{child.visible=false;});
     pet.add(model);
     pet.userData.modelLoaded=true;
   },undefined,error=>{
-    console.warn('NEXO PET: no se pudo cargar el Cavalier; se mantiene el modelo de respaldo.',error);
+    console.warn('NEXO PET: no se pudo cargar el modelo de Chispa; se mantiene el modelo de respaldo.',error);
   });
 
 
