@@ -1,4 +1,4 @@
-// Burbujas de audio NEXO 1.0.117.
+// Movimiento de boca sincronizado con audio NEXO 1.0.118.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 117
-        versionName '1.0.117'
+        versionCode 118
+        versionName '1.0.118'
     }
 
     signingConfigs {
