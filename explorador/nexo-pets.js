@@ -134,7 +134,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     model.scale.setScalar(modelScale);
     model.position.set(-center.x*modelScale,-bounds.min.y*modelScale,-center.z*modelScale);
     // El modelo ocupa aproximadamente 49 cm de alto junto a NEXO.
-    model.rotation.y=Math.PI;
+    model.rotation.y=0;
     pet.children.forEach(child=>{child.visible=false;});
     pet.add(model);
     pet.userData.modelLoaded=true;
