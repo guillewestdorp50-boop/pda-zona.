@@ -642,7 +642,8 @@ window.onNativeUpdateMessage = function(message) {
   }
   if (/Descargando/i.test(status)) {
     nexoUpdateButton.disabled = true;
-    nexoUpdateButton.textContent = 'DESCARGANDO…';
+    const progress = status.match(/(\d{1,3})%/);
+    nexoUpdateButton.textContent = progress ? 'DESCARGANDO ' + progress[1] + '%' : 'DESCARGANDO…';
   }
 };
 
