@@ -1,4 +1,4 @@
-// Disparador de compilación NEXO 1.0.115.
+// Generación de mensajes de voz NEXO 1.0.116.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 115
-        versionName '1.0.115'
+        versionCode 116
+        versionName '1.0.116'
     }
 
     signingConfigs {
