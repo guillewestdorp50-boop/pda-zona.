@@ -5,6 +5,7 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.speech.RecognizerIntent;
 import android.media.MediaRecorder;
+import android.media.MediaPlayer;
 import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
@@ -83,6 +84,11 @@ public class MainActivity extends Activity {
     };
     private TextToSpeech tts;
     private Voice previewRestoreVoice = null;
+    private MediaPlayer replyPlayer;
+    private File activeReplyFile;
+    private String activeReplyId = "";
+    private final Handler replyHandler = new Handler(Looper.getMainLooper());
+    private final Runnable replyProgress = new Runnable() { @Override public void run() { if (replyPlayer != null && replyPlayer.isPlaying()) { callAudioCallback("onNexoReplyProgress", JSONObject.quote(activeReplyId) + "," + replyPlayer.getCurrentPosition() + "," + replyPlayer.getDuration()); replyHandler.postDelayed(this, 250); } } };
     private boolean ttsReady = false;
     private String pendingSpeech = null;
     private DownloadManager downloadManager;
@@ -122,6 +128,8 @@ public class MainActivity extends Activity {
                             runOnUiThread(() -> { if (tts != null && previewRestoreVoice != null) tts.setVoice(previewRestoreVoice); previewRestoreVoice = null; });
                         }
                         if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechDone");
+                        if (utteranceId != null && utteranceId.startsWith("nexo-reply:")) onReplySynthesisError(utteranceId.substring("nexo-reply:".length()));
+                        if (utteranceId != null && utteranceId.startsWith("nexo-reply:")) onReplySynthesisDone(utteranceId.substring("nexo-reply:".length()));
                     }
                     @Override public void onError(String utteranceId) {
                         if ("exploradores-preview".equals(utteranceId)) {
@@ -679,6 +687,18 @@ public class MainActivity extends Activity {
     }
 
     private final class AudioBridge {
+        @JavascriptInterface public void synthesizeReply(String text, String replyId) {
+            runOnUiThread(() -> synthesizeNexoReply(text, replyId));
+        }
+        @JavascriptInterface public void playReply(String replyId) {
+            runOnUiThread(() -> playNexoReply(replyId));
+        }
+        @JavascriptInterface public void pauseReply() {
+            runOnUiThread(() -> { if (replyPlayer != null && replyPlayer.isPlaying()) replyPlayer.pause(); });
+        }
+        @JavascriptInterface public void seekReply(int positionMs) {
+            runOnUiThread(() -> { if (replyPlayer != null) { replyPlayer.seekTo(Math.max(0, positionMs)); sendReplyProgress(); } });
+        }
         @JavascriptInterface public void startRecording() {
             runOnUiThread(() -> startNativeAudioRecording());
         }
@@ -687,6 +707,79 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void cancelRecording() {
             runOnUiThread(() -> stopNativeAudioRecording(false));
+        }
+    }
+
+    private File getReplyAudioFile(String replyId) {
+        File directory = new File(getFilesDir(), "nexo_replies");
+        if (!directory.exists()) directory.mkdirs();
+        return new File(directory, replyId + ".wav");
+    }
+
+    private void synthesizeNexoReply(String text, String replyId) {
+        if (text == null || text.trim().isEmpty() || replyId == null || !replyId.matches("[a-zA-Z0-9_-]{1,80}")) {
+            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId == null ? "" : replyId) + ","Texto o identificador inválido"");
+            return;
+        }
+        if (!ttsReady || tts == null) {
+            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","El motor de voz todavía no está listo"");
+            return;
+        }
+        File target = getReplyAudioFile(replyId);
+        if (target.exists()) target.delete();
+        int result = tts.synthesizeToFile(text.trim(), new Bundle(), target, "nexo-reply:" + replyId);
+        if (result != TextToSpeech.SUCCESS) {
+            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","Android no pudo generar el mensaje de voz"");
+        }
+    }
+
+    private void onReplySynthesisDone(String replyId) {
+        runOnUiThread(() -> {
+            File file = getReplyAudioFile(replyId);
+            if (file.isFile() && file.length() > 1000) {
+                callAudioCallback("onNexoReplyReady", JSONObject.quote(replyId) + "," + file.length());
+                playNexoReply(replyId);
+            } else onReplySynthesisError(replyId);
+        });
+    }
+
+    private void onReplySynthesisError(String replyId) {
+        callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","No se pudo generar el audio"");
+    }
+
+    private void playNexoReply(String replyId) {
+        try {
+            File file = getReplyAudioFile(replyId);
+            if (!file.isFile()) { callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","El audio guardado no está disponible""); return; }
+            replyHandler.removeCallbacks(replyProgress);
+            if (replyPlayer != null) { replyPlayer.release(); replyPlayer = null; }
+            replyPlayer = new MediaPlayer();
+            replyPlayer.setDataSource(file.getAbsolutePath());
+            activeReplyFile = file;
+            activeReplyId = replyId;
+            replyPlayer.setOnPreparedListener(player -> {
+                player.start();
+                callAudioCallback("onNexoReplyStarted", JSONObject.quote(replyId) + "," + player.getDuration());
+                replyHandler.post(replyProgress);
+            });
+            replyPlayer.setOnCompletionListener(player -> {
+                replyHandler.removeCallbacks(replyProgress);
+                callAudioCallback("onNexoReplyCompleted", JSONObject.quote(replyId));
+            });
+            replyPlayer.setOnErrorListener((player, what, extra) -> {
+                replyHandler.removeCallbacks(replyProgress);
+                callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","No se pudo reproducir el mensaje"");
+                return true;
+            });
+            replyPlayer.prepareAsync();
+        } catch (Exception error) {
+            callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ","Error al abrir el mensaje de voz"");
+        }
+    }
+
+    private void sendReplyProgress() {
+        if (replyPlayer != null && !activeReplyId.isEmpty()) {
+            callAudioCallback("onNexoReplyProgress", JSONObject.quote(activeReplyId) + "," + replyPlayer.getCurrentPosition() + "," + replyPlayer.getDuration());
         }
     }
 
@@ -876,6 +969,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         stopVoiceSession(false);
+        replyHandler.removeCallbacks(replyProgress);
+        if (replyPlayer != null) { try { replyPlayer.release(); } catch (Exception ignored) {} replyPlayer = null; }
+        if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {} }
         releaseNativeAudioRecorder();
         if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
         if (downloadReceiver != null) {
