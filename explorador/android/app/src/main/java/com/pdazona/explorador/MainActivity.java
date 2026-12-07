@@ -91,6 +91,15 @@ public class MainActivity extends Activity {
     private String pendingSpeech = null;
     private DownloadManager downloadManager;
     private long activeDownloadId = -1;
+    private final Handler updateDownloadHandler = new Handler(Looper.getMainLooper());
+    private final Runnable updateDownloadPoll = new Runnable() {
+        @Override public void run() {
+            long id = activeDownloadId;
+            if (id <= 0) return;
+            checkUpdateDownload(id);
+            if (activeDownloadId == id) updateDownloadHandler.postDelayed(this, 900);
+        }
+    };
     private BroadcastReceiver downloadReceiver;
     private boolean releaseCheckInProgress = false;
     private long cachedReleaseCheckAt = 0L;
@@ -171,35 +180,13 @@ public class MainActivity extends Activity {
             @Override public void onReceive(Context context, Intent intent) {
                 if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
                 long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
-                long savedId = getPreferences(MODE_PRIVATE).getLong("active_download_id", -1);
-                if (id != activeDownloadId && id != savedId) return;
-                DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
-                try (android.database.Cursor cursor = downloadManager.query(query)) {
-                    if (cursor != null && cursor.moveToFirst()) {
-                        int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-                        if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                            File apk = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Exploradores-update.apk");
-                            getPreferences(MODE_PRIVATE).edit()
-                                .remove("active_download_id")
-                                .putString("pending_update_apk", apk.getAbsolutePath()).apply();
-                            activeDownloadId = -1;
-                            notifyPage("Descarga completa. Abriendo el instalador…");
-                            Toast.makeText(MainActivity.this, "Actualización descargada. Preparando instalación…", Toast.LENGTH_LONG).show();
-                            installPendingUpdate();
-                        } else if (status == DownloadManager.STATUS_FAILED) {
-                            int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
-                            getPreferences(MODE_PRIVATE).edit().remove("active_download_id").apply();
-                            activeDownloadId = -1;
-                            notifyPage("La descarga falló (código " + reason + "). Tocá Actualizar para reintentar.");
-                            Toast.makeText(MainActivity.this, "No se pudo descargar la actualización. Probá de nuevo.", Toast.LENGTH_LONG).show();
-                        }
-                    }
-                }
+                checkUpdateDownload(id);
             }
         };
         IntentFilter downloadFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, downloadFilter, Context.RECEIVER_EXPORTED);
         else registerReceiver(downloadReceiver, downloadFilter);
+        if (activeDownloadId > 0) updateDownloadHandler.post(updateDownloadPoll);
         webView = new WebView(this);
         setContentView(webView);
         WebSettings settings = webView.getSettings();
@@ -412,6 +399,56 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> webView.evaluateJavascript(
             "if(window.onNativeUpdateMessage)window.onNativeUpdateMessage('" + safe + "')", null));
     }
+    // DownloadManager no garantiza que la pantalla siga recibiendo el broadcast
+    // mientras el proceso se recrea. Consultamos el ID persistido y usamos el
+    // mismo cierre tanto para el sondeo como para ACTION_DOWNLOAD_COMPLETE.
+    private void checkUpdateDownload(long id) {
+        if (id <= 0 || (id != activeDownloadId
+            && id != getPreferences(MODE_PRIVATE).getLong("active_download_id", -1))) return;
+        DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
+        try (android.database.Cursor cursor = downloadManager.query(query)) {
+            if (cursor == null || !cursor.moveToFirst()) return;
+            int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                File apk = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Exploradores-update.apk");
+                if (!apk.isFile() || apk.length() == 0) {
+                    finishUpdateDownload(id);
+                    notifyPage("Android informó que terminó, pero el APK no está disponible. Tocá Actualizar para reintentar.");
+                    return;
+                }
+                getPreferences(MODE_PRIVATE).edit().remove("active_download_id")
+                    .putString("pending_update_apk", apk.getAbsolutePath()).apply();
+                finishUpdateDownload(id);
+                notifyPage("Descarga completa. Abriendo el instalador…");
+                Toast.makeText(this, "Actualización descargada. Preparando instalación…", Toast.LENGTH_LONG).show();
+                installPendingUpdate();
+            } else if (status == DownloadManager.STATUS_FAILED) {
+                int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                finishUpdateDownload(id);
+                notifyPage("La descarga falló (código " + reason + "). Tocá Actualizar para reintentar.");
+                Toast.makeText(this, "No se pudo descargar la actualización. Probá de nuevo.", Toast.LENGTH_LONG).show();
+            } else {
+                long downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                long total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                if (status == DownloadManager.STATUS_PAUSED) {
+                    int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                    notifyPage("Descarga pausada por Android (código " + reason + "). Reanudando…");
+                } else if (total > 0) {
+                    int percent = (int)Math.min(99, Math.max(0, downloaded * 100L / total));
+                    notifyPage("Descargando la actualización… " + percent + "%");
+                } else {
+                    notifyPage("Descargando la actualización…");
+                }
+            }
+        } catch (Exception error) {
+            notifyPage("No se pudo comprobar la descarga: " + error.getClass().getSimpleName());
+        }
+    }
+    private void finishUpdateDownload(long id) {
+        if (activeDownloadId == id) activeDownloadId = -1;
+        getPreferences(MODE_PRIVATE).edit().remove("active_download_id").apply();
+        updateDownloadHandler.removeCallbacks(updateDownloadPoll);
+    }
     private void startUpdateDownload(String url) {
         Uri uri;
         try { uri = Uri.parse(url); } catch (Exception e) {
@@ -439,7 +476,9 @@ public class MainActivity extends Activity {
                 .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "Exploradores-update.apk");
             activeDownloadId = downloadManager.enqueue(request);
             getPreferences(MODE_PRIVATE).edit().putLong("active_download_id", activeDownloadId).apply();
-            notifyPage("Descargando la actualización. Te avisaremos cuando esté lista.");
+            updateDownloadHandler.removeCallbacks(updateDownloadPoll);
+            updateDownloadHandler.post(updateDownloadPoll);
+            notifyPage("Descargando la actualización… 0%");
             Toast.makeText(this, "Descargando actualización de Exploradores…", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             notifyPage("No se pudo iniciar la descarga. Intentá nuevamente.");
