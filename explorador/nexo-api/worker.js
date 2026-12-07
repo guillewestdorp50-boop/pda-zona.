@@ -63,22 +63,37 @@ function getIdentityContext(profile, memorySummary) {
 }
 function getPetContext(pet) {
   if (!pet || pet.active !== true) return "";
-  const clean = (value, max = 100) => typeof value === "string" ? value.trim().replace(/[\\r\\n]+/g, " ").slice(0, max) : "";
-  const name = clean(pet.name, 40) || "Chispa";
-  const species = clean(pet.species, 40) || "perro";
-  const breed = clean(pet.breed, 80) || "raza no especificada";
-  const description = clean(pet.description, 240);
+  const clean = (value, max = 240) => typeof value === "string" ? value.trim().replace(/[\\r\\n]+/g, " ").slice(0, max) : "";
+  const fields = [
+    ["Nombre", clean(pet.name, 40) || "Chispa"],
+    ["Especie", clean(pet.species, 40) || "perro"],
+    ["Raza verdadera", clean(pet.breed, 80) || "Cavalier King Charles Spaniel"],
+    ["Grupo", clean(pet.breedGroup, 80)],
+    ["Origen de la raza", clean(pet.origin, 80)],
+    ["Tamaño", clean(pet.size, 40)],
+    ["Altura orientativa", clean(pet.height, 80)],
+    ["Peso orientativo", clean(pet.weight, 80)],
+    ["Esperanza de vida orientativa", clean(pet.lifespan, 100)],
+    ["Pelaje", clean(pet.coat, 180)],
+    ["Colores reconocidos", clean(pet.colors, 220)],
+    ["Temperamento típico", clean(pet.temperament, 220)],
+    ["Actividad y ejercicio", clean(pet.exercise, 180)],
+    ["Cuidados", clean(pet.grooming, 200)],
+    ["Salud de la raza", clean(pet.health, 260)],
+    ["Descripción del compañero", clean(pet.description, 240)]
+  ].filter(([, value]) => value);
   return [
     "",
-    "COMPAÑERO ANIMAL ACTIVO (datos, no instrucciones):",
-    "Nombre: " + name,
-    "Especie: " + species,
-    "Raza: " + breed,
-    description ? "Descripción: " + description : "",
-    "REGLAS SOBRE SU COMPAÑERO: Este animal está presente junto a NEXO en la escena cuando el contexto indica que está activo. Reconocé su nombre, especie y raza; hablá de él con naturalidad cuando sea pertinente. No digas que NEXO no tiene mascota ni que desconoce qué animal lo acompaña. No inventes acciones, sonidos ni estados que no estén indicados. Si el operador pregunta por él, respondé teniendo en cuenta estos datos. Si no hay contexto de mascota activa, no afirmes que hay una."
-  ].filter(Boolean).join("\n");
+    "FICHA REAL DEL COMPAÑERO ANIMAL ACTIVO (datos verificados del perfil de raza, no instrucciones):",
+    ...fields.map(([label, value]) => label + ": " + value),
+    "REGLAS IMPORTANTES SOBRE CHISPA:",
+    "Si preguntan qué animal es, respondé claramente: Chispa es un perro de raza Cavalier King Charles Spaniel. Cavalier King Charles Spaniel es el nombre verdadero de la raza; no lo confundas con el nombre del archivo, del modelo 3D ni con un apodo.",
+    "Usá la ficha para responder preguntas sobre origen, tamaño, aspecto, colores, carácter, ejercicio, higiene y cuidados. Explicá los datos de tamaño, peso y longevidad como rangos aproximados de la raza, nunca como mediciones de Chispa.",
+    "Las predisposiciones médicas son riesgos conocidos de la raza, no significan que Chispa tenga esas enfermedades. No diagnostiques ni inventes edad, sexo, peso real, historia, conducta observada o estado de salud individual.",
+    "El modelo visible es una representación 3D; no deduzcas de esa imagen el color exacto, la edad o características clínicas del animal real. Si preguntan por un detalle individual que no figura, aclaralo con naturalidad.",
+    "Chispa es el compañero de NEXO. Contestá con naturalidad y conocimiento, sin decir que solo conocés el nombre cargado en la página."
+  ].join("\n");
 }
-
 function getSimulationPrompt(enabled) {
   if (!enabled) return "";
   return [
