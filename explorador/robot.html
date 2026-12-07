@@ -197,7 +197,8 @@ const connection=document.getElementById('connection');
 // La mirada y los gestos se ejecutan automáticamente desde nexo-motion.js.
 if(nexoModel){nexoModel.removeAttribute('camera-controls');nexoModel.setAttribute('interaction-prompt','none');}
 
-function sanitizeNexoText(value){return String(value||'').replace(/\\bpe[\\s-]*o\\b/gi,'perro');}\nconst STORAGE_KEY='nexo.memory.v1';
+function sanitizeNexoText(value){return String(value||'').replace(/\bpe[\s-]*o\b/gi,'perro');}
+const STORAGE_KEY='nexo.memory.v1';
 const savedState=loadNexoState();
 const history=Array.isArray(savedState.history)?savedState.history.slice(-300).map(item=>{const clean={...item};const original=String(clean.content||'');clean.content=sanitizeNexoText(original);if(clean.content!==original&&clean.replyAudioId)delete clean.replyAudioId;return clean;}):[];
 const profile=savedState.profile&&typeof savedState.profile==='object'?savedState.profile:{name:'',onboardingDone:false,awaitingName:false};
