@@ -397,9 +397,9 @@ async function sendToNexo(text){
   saveNexoState();
   const clientElapsedMs=Math.round(performance.now()-requestStartedAt);
   const timingLabel=(clientElapsedMs/1000).toFixed(1).replace('.',',')+' s'+(Number.isFinite(data.timing?.inferenceMs)?' · IA '+(data.timing.inferenceMs/1000).toFixed(1).replace('.',',')+' s':'');
-  addMessage(data.reply,'bot',null,timingLabel);
+
   connection.textContent='NÚCLEO IA · EN LÍNEA';
-  queueNexoVoiceReply(data.reply);
+  queueNexoVoiceReply(data.reply,timingLabel);
   updateLongTermMemory();
  }catch(error){
   pending.remove();
