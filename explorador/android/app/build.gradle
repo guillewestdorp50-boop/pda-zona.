@@ -1,4 +1,4 @@
-// Movimiento de boca sincronizado con audio NEXO 1.0.118.
+// Ajuste de mirada y pupilas NEXO 1.0.119.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 118
-        versionName '1.0.118'
+        versionCode 119
+        versionName '1.0.119'
     }
 
     signingConfigs {
