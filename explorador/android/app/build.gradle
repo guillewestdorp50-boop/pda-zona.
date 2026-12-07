@@ -1,4 +1,4 @@
-// NEXO 1.0.123: informar correctamente el resultado de descarga al actualizador.
+// NEXO 1.0.124: ciclo automático de postura de Chispa.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 123
-        versionName '1.0.123'
+        versionCode 124
+        versionName '1.0.124'
     }
 
     signingConfigs {
