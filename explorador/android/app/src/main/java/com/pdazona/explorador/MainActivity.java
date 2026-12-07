@@ -720,6 +720,14 @@ public class MainActivity extends Activity {
     }
     private void playNexoReply(String replyId) {
         try {
+            if (replyPlayer != null && activeReplyId.equals(replyId)) {
+                if (!replyPlayer.isPlaying()) {
+                    replyPlayer.start();
+                    callAudioCallback("onNexoReplyStarted", JSONObject.quote(replyId) + "," + replyPlayer.getDuration());
+                    replyHandler.post(replyProgress);
+                }
+                return;
+            }
             File file = getReplyAudioFile(replyId);
             if (!file.isFile()) { callAudioCallback("onNexoReplyError", JSONObject.quote(replyId) + ",\"El audio guardado no está disponible\""); return; }
             replyHandler.removeCallbacks(replyProgress);
@@ -933,7 +941,6 @@ public class MainActivity extends Activity {
         stopVoiceSession(false);
         replyHandler.removeCallbacks(replyProgress);
         if (replyPlayer != null) { try { replyPlayer.release(); } catch (Exception ignored) {} replyPlayer = null; }
-        if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {} }
         releaseNativeAudioRecorder();
         if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
         if (downloadReceiver != null) {
