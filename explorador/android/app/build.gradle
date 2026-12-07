@@ -1,4 +1,4 @@
-// NEXO 1.0.133: ficha completa de Chispa; actualizador protegido sin cambios.
+// NEXO 1.0.134: raza Beagle real de Chispa; actualizador protegido sin cambios.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 133
-        versionName '1.0.133'
+        versionCode 134
+        versionName '1.0.134'
     }
 
     signingConfigs {
