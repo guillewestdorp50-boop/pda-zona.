@@ -132,6 +132,7 @@ public class MainActivity extends Activity {
                             runOnUiThread(() -> { if (tts != null && previewRestoreVoice != null) tts.setVoice(previewRestoreVoice); previewRestoreVoice = null; });
                         }
                         if ("exploradores-voice".equals(utteranceId)) notifyNexoSpeech("onNativeSpeechDone");
+                        if (utteranceId != null && utteranceId.startsWith("nexo-reply:")) onReplySynthesisError(utteranceId.substring("nexo-reply:".length()));
                     }
                 });
                 // Recuperar la voz elegida; si no existe, conservar el perfil anterior como predeterminado.
@@ -541,7 +542,7 @@ public class MainActivity extends Activity {
                             tts.setPitch(1.0f);
                             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                                 @Override public void onStart(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechStart"); }
-                                 @Override public void onDone(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); if (id != null && id.startsWith("nexo-reply:")) onReplySynthesisDone(id.substring("nexo-reply:".length)); }
+                                 @Override public void onDone(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); if (id != null && id.startsWith("nexo-reply:")) onReplySynthesisDone(id.substring("nexo-reply:".length())); }
                                  @Override public void onError(String id) { if ("exploradores-voice".equals(id)) notifyNexoSpeech("onNativeSpeechDone"); if (id != null && id.startsWith("nexo-reply:")) onReplySynthesisError(id.substring("nexo-reply:".length)); }
                             });
                             ttsReady = true;
