@@ -284,6 +284,20 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         const scale=poseModel.userData.baseScale;
         poseModel.scale.set(scale*(1+amount*.035),scale*(1-amount*.055),scale*(1+amount*.04));
       }
+      // Caminata alternada: diagonales opuestas, flexión de rodilla y apoyo.
+      if(chispaRig){
+        const stride=walking?Math.sin(t*7.2):0;
+        chispaRig.legs.forEach(leg=>{
+          const diagonal=(leg.along*leg.side>0)?0:Math.PI;
+          const phase=t*7.2+diagonal;
+          const swing=walking?Math.sin(phase):0;
+          const lift=walking?Math.max(0,Math.cos(phase)):.0;
+          const axis=chispaRig.longAxis==='x'?'z':'x';
+          leg.hip.rotation[axis]=swing*.34;
+          leg.knee.rotation[axis]=-.12-lift*.48;
+          leg.ankle.rotation[axis]=lift*.20-swing*.06;
+        });
+      }
       if(t>=nextInteraction){
         head.rotation.y=-.24;
         if(window.NexoMotion)window.NexoMotion.setGaze('front');
