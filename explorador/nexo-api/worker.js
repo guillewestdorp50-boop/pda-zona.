@@ -37,7 +37,10 @@ function allowed(ip) {
   }
   return true;
 }
-function sanitizeNexoReply(value) {\n  return String(value || "").replace(/\\bpe[\\s-]*o\\b/gi, "perro");\n}\nfunction extractAnswer(result) {
+function sanitizeNexoReply(value) {
+  return String(value || "").replace(/\bpe[\s-]*o\b/gi, "perro");
+}
+function extractAnswer(result) {
   if (typeof result === "string") return result.trim();
   if (typeof result?.response === "string") return result.response.trim();
   if (typeof result?.choices?.[0]?.message?.content === "string") return result.choices[0].message.content.trim();
