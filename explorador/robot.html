@@ -61,7 +61,7 @@ header{display:flex;align-items:center;justify-content:space-between;border-bott
 .msg{max-width:88%;padding:10px 12px;border-radius:13px;font-size:14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.bot{align-self:flex-start;background:#0b2b43;border:1px solid #27bfe855;color:#d8f8ff;border-bottom-left-radius:3px}
 .msg.user{align-self:flex-end;background:#103f66;border:1px solid #48bfff88;color:#fff;border-bottom-right-radius:3px}
-.msg small{display:block;font:9px ui-monospace,monospace;color:#65cce5;margin-bottom:4px;letter-spacing:1px}
+.msg small{display:block;font:9px ui-monospace,monospace;color:#65cce5;margin-bottom:4px;letter-spacing:1px}.voice-reply{display:flex;align-items:center;gap:8px;min-width:min(245px,68vw);margin-top:7px}.voice-reply button{border:1px solid #48cde9;border-radius:50%;width:34px;height:34px;background:#0b4663;color:#baf7ff;font-size:15px}.voice-reply input{width:100%;min-width:70px;accent-color:#57e7f7}.voice-reply time{font:9px ui-monospace,monospace;color:#9bdce9;white-space:nowrap}.voice-transcript{display:block;margin-top:7px;border:0;background:transparent;color:#78d7e8;font:9px ui-monospace,monospace;padding:2px 0;text-decoration:underline}.voice-transcript-text{display:none;margin-top:5px;color:#c3e8ef;font-size:12px;white-space:pre-wrap}.voice-transcript-text.open{display:block}
 .composer{display:flex;gap:7px;padding:10px;border-top:1px solid #1e719055;background:#061322}
 #entry{flex:1;min-width:0;border:1px solid #267da0;border-radius:12px;background:#020b16;color:#e6fbff;padding:12px;font:14px system-ui;outline:none}
 #entry:focus{border-color:var(--cyan);box-shadow:0 0 12px #00bfff33}
@@ -244,21 +244,50 @@ async function loadAudioLocally(id){
   request.onerror=()=>reject(request.error||new Error('No se pudo leer el audio local.'));
  });
 }
-function addMessage(text,who,record=null,timingLabel=null){
- const el=document.createElement('div');el.className='msg '+who;
- const label=document.createElement('small');label.textContent=who==='bot'?'NEXO'+(timingLabel?' · '+timingLabel:''):'OPERADOR';
- el.appendChild(label);
- if(text)el.appendChild(document.createTextNode(text));
- if(record&&record.audioId){
-  const audio=document.createElement('audio');audio.controls=true;audio.preload='none';audio.style.display='block';audio.style.width='min(250px,70vw)';audio.style.marginTop='8px';
-  audio.dataset.audioId=record.audioId;
-  loadAudioLocally(record.audioId)
-   .then(blob=>{if(blob)audio.src=URL.createObjectURL(blob);else audio.title='El audio no está disponible en este teléfono';})
-   .catch(()=>{audio.title='No se pudo abrir el audio guardado';});
-  el.appendChild(audio);
+function formatVoiceTime(ms){
+  const total=Math.max(0,Math.floor((Number(ms)||0)/1000));
+  return Math.floor(total/60)+':'+String(total%60).padStart(2,'0');
  }
- messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;
-}
+ function addMessage(text,who,record=null,timingLabel=null){
+  const el=document.createElement('div');el.className='msg '+who;
+  const label=document.createElement('small');label.textContent=who==='bot'?'NEXO'+(timingLabel?' · '+timingLabel:''):'OPERADOR';
+  el.appendChild(label);
+  if(record&&record.replyAudioId&&who==='bot'){
+   const id=record.replyAudioId;
+   const player=document.createElement('div');player.className='voice-reply';player.dataset.replyId=id;
+   const play=document.createElement('button');play.type='button';play.textContent='▶';play.setAttribute('aria-label','Reproducir mensaje de voz');
+   const seek=document.createElement('input');seek.type='range';seek.min='0';seek.max='1000';seek.value='0';seek.setAttribute('aria-label','Progreso del mensaje');
+   const time=document.createElement('time');time.textContent='0:00';
+   let duration=0;
+   play.addEventListener('click',()=>{if(play.dataset.playing==='true'){window.AndroidAudio&&window.AndroidAudio.pauseReply&&window.AndroidAudio.pauseReply();play.dataset.playing='false';play.textContent='▶';}else if(window.AndroidAudio&&window.AndroidAudio.playReply){window.AndroidAudio.playReply(id);play.dataset.playing='true';play.textContent='Ⅱ';}});
+   seek.addEventListener('change',()=>{if(window.AndroidAudio&&window.AndroidAudio.seekReply)window.AndroidAudio.seekReply(Number(seek.value));});
+   player.append(play,seek,time);el.appendChild(player);
+   const transcriptButton=document.createElement('button');transcriptButton.type='button';transcriptButton.className='voice-transcript';transcriptButton.textContent='VER TRANSCRIPCIÓN';
+   const transcript=document.createElement('div');transcript.className='voice-transcript-text';transcript.textContent=text||'';
+   transcriptButton.addEventListener('click',()=>{transcript.classList.toggle('open');transcriptButton.textContent=transcript.classList.contains('open')?'OCULTAR TRANSCRIPCIÓN':'VER TRANSCRIPCIÓN';});
+   el.append(transcriptButton,transcript);
+  }else if(text){el.appendChild(document.createTextNode(text));}
+  if(record&&record.audioId){
+   const audio=document.createElement('audio');audio.controls=true;audio.preload='none';audio.style.display='block';audio.style.width='min(250px,70vw)';audio.style.marginTop='8px';audio.dataset.audioId=record.audioId;
+   loadAudioLocally(record.audioId).then(blob=>{if(blob)audio.src=URL.createObjectURL(blob);else audio.title='El audio no está disponible en este teléfono';}).catch(()=>{audio.title='No se pudo abrir el audio guardado';});
+   el.appendChild(audio);
+  }
+  messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;
+ }
+ window.onNexoReplyReady=function(id){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(p){const t=p.querySelector('time');if(t)t.textContent='LISTO';}};
+ window.onNexoReplyStarted=function(id,total){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(!p)return;const b=p.querySelector('button');if(b){b.dataset.playing='true';b.textContent='Ⅱ';}const seek=p.querySelector('input');if(seek)seek.max=String(Math.max(1,total));const time=p.querySelector('time');if(time)time.textContent='0:00 / '+formatVoiceTime(total);};
+ window.onNexoReplyProgress=function(id,position,total){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(!p)return;const seek=p.querySelector('input');if(seek){seek.max=String(Math.max(1,total));seek.value=String(position);}const time=p.querySelector('time');if(time)time.textContent=formatVoiceTime(position)+' / '+formatVoiceTime(total);};
+ window.onNexoReplyCompleted=function(id){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(!p)return;const b=p.querySelector('button');if(b){b.dataset.playing='false';b.textContent='▶';}const seek=p.querySelector('input');if(seek)seek.value=seek.max;};
+ window.onNexoReplyError=function(id,message){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(p){const t=p.querySelector('time');if(t)t.textContent='AUDIO NO DISPONIBLE';}const m=history.find(x=>x.replyAudioId===id);if(m&&window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(m.content);};
+ function queueNexoVoiceReply(reply){
+  if(!window.AndroidAudio||typeof window.AndroidAudio.synthesizeReply!=='function'){queueNexoVoiceReply(reply);return;}
+  const id='reply_'+Date.now()+'_'+Math.floor(Math.random()*1000000);
+  const item={role:'assistant',content:reply,replyAudioId:id};
+  const last=history[history.length-1];
+  if(last&&last.role==='assistant'&&last.content===reply)Object.assign(last,{replyAudioId:id});else history.push(item);
+  saveNexoState();addMessage(reply,'bot',{replyAudioId:id});window.AndroidAudio.synthesizeReply(reply,id);
+ }
+
 function restoreConversation(){
  if(history.length){
   messagesEl.replaceChildren();
@@ -341,7 +370,7 @@ async function sendToNexo(text){
   messagesEl.replaceChildren();
   addMessage(text,'user');
   addMessage(greeting,'bot');
-  if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(greeting);
+  queueNexoVoiceReply(greeting);
   connection.textContent='NÚCLEO IA · EN LÍNEA';
   return;
  }
@@ -373,7 +402,7 @@ async function sendToNexo(text){
   const timingLabel=(clientElapsedMs/1000).toFixed(1).replace('.',',')+' s'+(Number.isFinite(data.timing?.inferenceMs)?' · IA '+(data.timing.inferenceMs/1000).toFixed(1).replace('.',',')+' s':'');
   addMessage(data.reply,'bot',null,timingLabel);
   connection.textContent='NÚCLEO IA · EN LÍNEA';
-  if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(data.reply);
+  queueNexoVoiceReply(data.reply);
   updateLongTermMemory();
  }catch(error){
   pending.remove();
