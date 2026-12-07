@@ -72,7 +72,7 @@ function getPetContext(pet) {
     "Raza: " + breed,
     description ? "Descripción: " + description : "",
     "REGLAS SOBRE SU COMPAÑERO: Este animal está presente junto a NEXO en la escena cuando el contexto indica que está activo. Reconocé su nombre, especie y raza; hablá de él con naturalidad cuando sea pertinente. No digas que NEXO no tiene mascota ni que desconoce qué animal lo acompaña. No inventes acciones, sonidos ni estados que no estén indicados. Si el operador pregunta por él, respondé teniendo en cuenta estos datos. Si no hay contexto de mascota activa, no afirmes que hay una."
-  ].filter(Boolean).join("\\n");
+  ].filter(Boolean).join("\n");
 }
 
 function getSimulationPrompt(enabled) {
@@ -176,7 +176,9 @@ export default {
         try { profile = JSON.parse(String(form.get("profile") || "{}")); } catch {}
         profile = profile && typeof profile === "object" ? profile : {};
         const memorySummary = String(form.get("memorySummary") || "").slice(0, 5000);
-        const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);\n        let pet = {};\n        try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
+        const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
+        let pet = {};
+        try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
         const inferenceStartedAt = Date.now();
         const replyResult = await env.AI.run(MODEL, {
           messages: [
@@ -215,7 +217,8 @@ export default {
       const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
       const memorySummary = typeof body.memorySummary === "string" ? body.memorySummary.slice(0, 5000) : "";
       const installId = typeof body.installId === "string" ? body.installId.trim() : "";
-      const simulationMode = body.simulationMode === true && SIMULACRO_INSTALL_IDS.has(installId);\n      const pet = body.pet && typeof body.pet === "object" ? body.pet : {};
+      const simulationMode = body.simulationMode === true && SIMULACRO_INSTALL_IDS.has(installId);
+      const pet = body.pet && typeof body.pet === "object" ? body.pet : {};
 
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
         return json({ error: "No llegó un mensaje válido." }, 400);
