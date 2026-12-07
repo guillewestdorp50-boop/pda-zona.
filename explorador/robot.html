@@ -329,7 +329,7 @@ async function updateLongTermMemory(){
   });
   const data=await response.json().catch(()=>({}));
   if(response.ok&&typeof data.memory==='string'&&data.memory.trim()){
-   memorySummary=data.memory.trim().slice(0,5000);memoryMessageCount=history.length;saveNexoState();
+   memorySummary=sanitizeNexoText(data.memory).trim().slice(0,5000);memoryMessageCount=history.length;saveNexoState();
   }
  }catch(e){/* La conversación y el perfil ya están guardados localmente. */}
  finally{memoryUpdateRunning=false;}
@@ -412,7 +412,7 @@ async function sendToNexo(text){
   const data=await response.json().catch(()=>({}));
   pending.remove();
   if(!response.ok||!data.reply)throw new Error(data.error||'No se pudo conectar con el núcleo de NEXO.');
-  history.push({role:'assistant',content:data.reply});
+  data.reply=sanitizeNexoText(data.reply); history.push({role:'assistant',content:data.reply});
   if(!profile.name&&!profile.onboardingDone){profile.onboardingDone=true;profile.awaitingName=false;}
   saveNexoState();
   const clientElapsedMs=Math.round(performance.now()-requestStartedAt);
@@ -540,7 +540,7 @@ async function sendVoiceMessage(blob){
   if(!response.ok||!data.audioId||!data.reply)throw new Error(data.error||'No se pudo procesar el audio.');
   await saveAudioLocally(data.audioId,blob);
   history.push({role:'user',content:data.transcript,audioId:data.audioId,mimeType:data.mimeType});
-  history.push({role:'assistant',content:data.reply});saveNexoState();
+  data.reply=sanitizeNexoText(data.reply); history.push({role:'assistant',content:data.reply});saveNexoState();
   pending.remove();addMessage(data.transcript,'user',{audioId:data.audioId});
   const clientElapsedMs=Math.round(performance.now()-requestStartedAt);
   const timingLabel=(clientElapsedMs/1000).toFixed(1).replace('.',',')+' s'+(Number.isFinite(data.timing?.inferenceMs)?' · IA '+(data.timing.inferenceMs/1000).toFixed(1).replace('.',',')+' s':'')+(Number.isFinite(data.timing?.transcriptionMs)?' · voz '+(data.timing.transcriptionMs/1000).toFixed(1).replace('.',',')+' s':'');
