@@ -279,13 +279,13 @@ function formatVoiceTime(ms){
  window.onNexoReplyProgress=function(id,position,total){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(!p)return;const seek=p.querySelector('input');if(seek){seek.max=String(Math.max(1,total));seek.value=String(position);}const time=p.querySelector('time');if(time)time.textContent=formatVoiceTime(position)+' / '+formatVoiceTime(total);};
  window.onNexoReplyCompleted=function(id){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(!p)return;const b=p.querySelector('button');if(b){b.dataset.playing='false';b.textContent='▶';}const seek=p.querySelector('input');if(seek)seek.value=seek.max;};
  window.onNexoReplyError=function(id,message){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(p){const t=p.querySelector('time');if(t)t.textContent='AUDIO NO DISPONIBLE';}const m=history.find(x=>x.replyAudioId===id);if(m&&window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(m.content);};
- function queueNexoVoiceReply(reply){
-  if(!window.AndroidAudio||typeof window.AndroidAudio.synthesizeReply!=='function'){queueNexoVoiceReply(reply);return;}
+ function queueNexoVoiceReply(reply,timingLabel=null){
+  if(!window.AndroidAudio||typeof window.AndroidAudio.synthesizeReply!=='function'){addMessage(reply,'bot',null,timingLabel);if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(reply);return;}
   const id='reply_'+Date.now()+'_'+Math.floor(Math.random()*1000000);
   const item={role:'assistant',content:reply,replyAudioId:id};
   const last=history[history.length-1];
   if(last&&last.role==='assistant'&&last.content===reply)Object.assign(last,{replyAudioId:id});else history.push(item);
-  saveNexoState();addMessage(reply,'bot',{replyAudioId:id});window.AndroidAudio.synthesizeReply(reply,id);
+  saveNexoState();addMessage(reply,'bot',{replyAudioId:id},timingLabel);window.AndroidAudio.synthesizeReply(reply,id);
  }
 
 function restoreConversation(){
@@ -527,9 +527,8 @@ async function sendVoiceMessage(blob){
   pending.remove();addMessage(data.transcript,'user',{audioId:data.audioId});
   const clientElapsedMs=Math.round(performance.now()-requestStartedAt);
   const timingLabel=(clientElapsedMs/1000).toFixed(1).replace('.',',')+' s'+(Number.isFinite(data.timing?.inferenceMs)?' · IA '+(data.timing.inferenceMs/1000).toFixed(1).replace('.',',')+' s':'')+(Number.isFinite(data.timing?.transcriptionMs)?' · voz '+(data.timing.transcriptionMs/1000).toFixed(1).replace('.',',')+' s':'');
-  addMessage(data.reply,'bot',null,timingLabel);
   connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='AUDIO ENVIADO';
-  if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(data.reply);
+  queueNexoVoiceReply(data.reply,timingLabel);
   updateLongTermMemory();
  }catch(error){pending.remove();addMessage(error.message||'No se pudo enviar el audio.','bot');voiceState.textContent='ERROR AL ENVIAR';}
  finally{busy=false;document.getElementById('send').disabled=false;setNexoMode('');}
