@@ -138,31 +138,28 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       }
     }
     if(samples.length<12)throw new Error('No hay suficientes vértices bajos para localizar las cuatro patas');
-    const mean=samples.reduce((a,p)=>({x:a.x+p.x/samples.length,z:a.z+p.z/samples.length}),{x:0,z:0});
-    const dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
-    let first=samples[0],firstDistance=-1;
-    for(const p of samples){const d=dist2(p,mean);if(d>firstDistance){first=p;firstDistance=d;}}
-    const anchors=[{x:first.x,z:first.z}];
-    while(anchors.length<4){
-      let chosen=samples[0],farthest=-1;
-      for(const p of samples){
-        const d=Math.min(...anchors.map(a=>dist2(p,a)));
-        if(d>farthest){chosen=p;farthest=d;}
-      }
-      anchors.push({x:chosen.x,z:chosen.z});
+    // Dividir los vértices bajos por los dos ejes del plano del suelo.
+    // El k-means anterior podía colapsar dos grupos en una misma pata y dejar
+    // otra sin triángulos; los cuatro cuadrantes conservan los cuatro apoyos.
+    const median=(values)=>{
+      const sorted=values.slice().sort((a,b)=>a-b);
+      const middle=Math.floor(sorted.length/2);
+      return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])/2;
+    };
+    const middleX=median(samples.map(p=>p.x));
+    const middleZ=median(samples.map(p=>p.z));
+    const groups=[[],[],[],[]];
+    for(const p of samples){
+      const index=(p.x>=middleX?1:0)+(p.z>=middleZ?2:0);
+      groups[index].push(p);
     }
-    for(let pass=0;pass<18;pass++){
-      const groups=[[],[],[],[]];
-      for(const p of samples){
-        let best=0,bestDistance=dist2(p,anchors[0]);
-        for(let k=1;k<4;k++){const d=dist2(p,anchors[k]);if(d<bestDistance){best=k;bestDistance=d;}}
-        groups[best].push(p);
-      }
-      if(groups.some(group=>!group.length))throw new Error('No se pudieron distinguir cuatro zonas de apoyo');
-      for(let k=0;k<4;k++){
-        anchors[k]=groups[k].reduce((a,p)=>({x:a.x+p.x/groups[k].length,z:a.z+p.z/groups[k].length}),{x:0,z:0});
-      }
+    if(groups.some(group=>group.length<3)){
+      throw new Error('La geometría baja no permite identificar cuatro apoyos separados');
     }
+    const anchors=groups.map(group=>group.reduce((a,p)=>({
+      x:a.x+p.x/group.length,
+      z:a.z+p.z/group.length
+    }),{x:0,z:0}));
     const alongValue=p=>longAxis==='x'?p.x:p.z;
     const sideValue=p=>longAxis==='x'?p.z:p.x;
     anchors.sort((a,b)=>alongValue(a)-alongValue(b)||sideValue(a)-sideValue(b));
@@ -333,15 +330,14 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       pet.userData.modelLoaded=true;
       if(active)startRenderLoop();
     }catch(error){
-      // El GLB sigue siendo Chispa aunque el rig falle: mostrarlo sin articulación,
-      // nunca sustituirlo por una mascota geométrica de respaldo.
-      console.error('NEXO PET: Chispa cargó, pero no se pudo crear el rig articulado.',error);
-      pet.userData.poseModel=model;
-      pet.add(model);
-      pet.userData.modelLoaded=true;
+      // No presentar como funcional un Chispa sin articulaciones. No hay
+      // mascota geométrica alternativa ni Cavalier inmóvil como falso éxito.
+      console.error('NEXO PET: no se pudo crear el rig articulado de Chispa.',error);
+      pet.userData.poseModel=null;
+      pet.userData.modelLoaded=false;
+      pet.visible=false;
       const status=panel.querySelector('#nexoPetStatus');
-      if(status)status.textContent='Chispa está cargado, pero sus articulaciones no pudieron inicializarse.';
-      if(active)startRenderLoop();
+      if(status)status.textContent='No se pudieron inicializar las cuatro patas de Chispa. No se mostrará una versión inmóvil.';
     }
   },undefined,error=>{
     console.error('NEXO PET: no se pudo cargar el modelo auténtico de Chispa.',error);
