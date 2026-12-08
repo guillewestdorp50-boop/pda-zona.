@@ -227,7 +227,7 @@ export default {
         const inferenceStartedAt = Date.now();
         const replyResult = await env.AI.run(MODEL, {
           messages: [
-            { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getPetContext(pet) + getSimulationPrompt(simulationMode) },
+            { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getPetContext(pet) + (petActionRequest === "mute" ? "\\n\\nORDEN LOCAL DE CHISPA: El operador te pidió que le indiques a Chispa que haga silencio. Respondé únicamente con la frase exacta: Silencio, Chispa." : petActionRequest === "unmute" ? "\\n\\nORDEN LOCAL DE CHISPA: El operador te pidió que habilites nuevamente los ladridos de Chispa. Respondé únicamente con la frase exacta: Gracias, Chispa." : "") + getSimulationPrompt(simulationMode) },
             ...priorMessages,
             { role: "user", content: transcript }
           ],
@@ -264,6 +264,7 @@ export default {
       const installId = typeof body.installId === "string" ? body.installId.trim() : "";
       const simulationMode = body.simulationMode === true && SIMULACRO_INSTALL_IDS.has(installId);
       const pet = body.pet && typeof body.pet === "object" ? body.pet : {};
+      const petActionRequest = body.petActionRequest === "mute" || body.petActionRequest === "unmute" ? body.petActionRequest : null;
 
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
         return json({ error: "No llegó un mensaje válido." }, 400);
