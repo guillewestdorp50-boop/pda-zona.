@@ -1,4 +1,4 @@
-// NEXO 1.0.141: corte geométrico de las cuatro patas originales de Chispa; actualizador sin cambios.
+// NEXO 1.0.141: corte geométrico de las cuatro patas originales y corrección de índices del rig de Chispa.
 plugins { id 'com.android.application' }
 
 android {
