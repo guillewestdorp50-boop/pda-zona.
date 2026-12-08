@@ -86,6 +86,22 @@ function cleanMessages(input, limit, contentLimit) {
     .map(m => ({ role: m.role, content: m.content.slice(0, contentLimit) }));
 }
 
+function detectVoicePetAction(transcript) {
+  const normalized = String(transcript || "")
+    .toLocaleLowerCase("es-AR")
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[¿?¡!,.;:]/g, "")
+    .replace(/\\s+/g, " ")
+    .trim();
+  const mentionsPet = /\\b(chispa|perro|perrito|mascota)\\b/.test(normalized);
+  const addressesNexo = /\\b(nexo|podrias|podes|puedes|decile|decirle|pedile|pedirle|avisale|ordenale)\\b/.test(normalized);
+  if (!mentionsPet || !addressesNexo) return null;
+  if (/\\b(silencio|callate|callado|callada|no ladres|no ladre|deje de ladrar|deja de ladrar|pare de ladrar|dejar de ladrar|no haga ruido|no hagas ruido)\\b/.test(normalized)) return "mute";
+  if (/\\b(vuelv[ae] a ladrar|pueda ladrar|puede ladrar|ladre libremente|ladra libremente|haga ruido|ladrar de nuevo|que ladre)\\b/.test(normalized)) return "unmute";
+  return null;
+}
+
 export default {
   async fetch(request, env) {
     const requestStartedAt = Date.now();
@@ -222,6 +238,7 @@ export default {
         profile = profile && typeof profile === "object" ? profile : {};
         const memorySummary = sanitizeNexoReply(String(form.get("memorySummary") || "")).slice(0, 5000);
         const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
+        const petActionRequest = detectVoicePetAction(transcript);
         let pet = {};
         try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
         const inferenceStartedAt = Date.now();
