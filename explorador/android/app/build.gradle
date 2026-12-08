@@ -1,4 +1,4 @@
-// NEXO 1.0.162: ajuste mínimo de despeje frontal de Chispa.
+// NEXO 1.0.163: comandos de silencio y escala mediana de Chispa.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,7 +9,7 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 162
+        versionCode 163
         versionName '1.0.162'
     }
 
