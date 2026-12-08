@@ -1,4 +1,4 @@
-// NEXO 1.0.135: raza Beagle real de Chispa; actualizador protegido sin cambios.
+// NEXO 1.0.136: raza Beagle real de Chispa; actualizador protegido sin cambios.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 135
-        versionName '1.0.135'
+        versionCode 136
+        versionName '1.0.136'
     }
 
     signingConfigs {
