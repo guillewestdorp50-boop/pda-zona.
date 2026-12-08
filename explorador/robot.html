@@ -355,7 +355,7 @@ function getActivePetContext(){
 async function sendToNexo(text){
  if(busy)return;
  const command=String(text||"").trim().toLocaleLowerCase("es-AR");
- const normalizedCommand=command.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[.,!?¡¿;:]/g,"").replace(/\\s+/g," ").trim();
+ const normalizedCommand=command.replace(/[.,!?¡¿;:]/g,"").replace(/\s+/g," ").trim();
  if(normalizedCommand==="silencio chispa"||normalizedCommand==="silencio chispa un ratito"){
   try{if(window.NexoPet&&typeof window.NexoPet.muteBarking==="function")window.NexoPet.muteBarking();else localStorage.setItem("nexo.pet.chispa.barkMuted","1");}catch(e){}
   const reply="Entendido. Chispa se queda tranquilo y sin ladrar. Cuando quieras, decime «Gracias, Chispa».";
