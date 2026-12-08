@@ -201,6 +201,18 @@ export default {
         const transcript = String(transcription?.text || "").trim();
         if (!transcript) return json({ error: "No pude reconocer palabras en el audio. Podés intentarlo otra vez." }, 422);
 
+        // Comandos locales exactos de Chispa: se procesan antes del historial y del modelo.
+        // Igual que los comandos de modo de NEXO, no generan respuesta ni consumen inferencia.
+        const normalizedVoiceCommand = transcript.toLocaleLowerCase("es-AR")
+          .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+          .replace(/[.,!?¡¿;:]/g, "").replace(/\\s+/g, " ").trim();
+        if (normalizedVoiceCommand === "silencio chispa" || normalizedVoiceCommand === "silencio chispa un ratito") {
+          return json({ ok: true, controlCommand: "mute_chispa", transcript });
+        }
+        if (normalizedVoiceCommand === "gracias chispa") {
+          return json({ ok: true, controlCommand: "unmute_chispa", transcript });
+        }
+
         const priorMessages = cleanMessages(
           (() => { try { return JSON.parse(String(form.get("messages") || "[]")); } catch { return []; } })(),
           15,
