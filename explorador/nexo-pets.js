@@ -135,7 +135,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     const height=size.y;
     const bones=[];
     const legs=[];
-    const rootBone=new THREE.Bone();rootBone.name='Chispa_rig_root';model.add(rootBone);
+    const rootBone=new THREE.Bone();rootBone.name='Chispa_rig_root';model.add(rootBone);bones.push(rootBone);
     model.updateMatrixWorld(true);
     const sources=[];
     model.traverse(mesh=>{
