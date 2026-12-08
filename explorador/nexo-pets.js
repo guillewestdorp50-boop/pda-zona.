@@ -362,7 +362,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     {x:-.68,z:-.15,radius:.055,speed:.18,pause:1.1,action:'lookRight'},
     {x:-.90,z:-.27,radius:.055,speed:.19,pause:1.8,action:'sniff'},
     {x:-1.13,z:-.08,radius:.055,speed:.20,pause:1.4,action:'faceNexo'},
-    {x:-1.05,z:.12,radius:.055,speed:.18,pause:2.2,action:'lookLeft'}
+    {x:restingX,z:.12,radius:.055,speed:.18,pause:2.2,action:'lookLeft'}
   ];
   let routeIndex=0,routePhase='walk',routePauseUntil=0,routeAction='faceNexo';
   let routeTargetYaw=0;
