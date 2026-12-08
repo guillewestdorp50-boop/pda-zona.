@@ -353,7 +353,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const clock=new THREE.Clock();
   let previousFrame=0,frameHandle=0;
   let nextInteraction=5+Math.random()*3,lastInteraction=-100;
-  // Postura recreada: de pie es el estado principal; sentarse sigue siendo una pausa breve.
+  // Postura cuadrúpeda reforzada: la grupa debe quedar elevada y las patas traseras extendidas durante la marcha; sentarse solo es una pausa breve.
   // La navegación usa puntos invisibles y radios de llegada, sin tocar el rig de cuatro patas.
   let posture=0,targetPosture=0,nextPostureAt=clock.getElapsedTime()+12+Math.random()*4;
   const restingX=-1.05;
@@ -423,7 +423,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         poseModel.rotation.x=posture*.07+(sniffing ? .10 : 0)+(walking?Math.abs(gait)*.012:0);
         poseModel.rotation.z=0;
         // Al levantarse, el tronco recupera altura; al sentarse desciende suavemente.
-        poseModel.position.y=poseModel.userData.sitY+(1-posture)*.035-posture*.018+(walking?Math.abs(gait)*.006:0);
+        // Elevar el tronco de forma visible en apoyo cuadrúpedo; el GLB de origen
+        // viene con una silueta baja y la extensión leve anterior no liberaba la grupa.
+        poseModel.position.y=poseModel.userData.sitY+(1-posture)*.105-posture*.018+(walking?Math.abs(gait)*.012:0);
         poseModel.position.z=poseModel.userData.sitZ;
         poseModel.scale.setScalar(poseModel.userData.baseScale);
       }
@@ -439,9 +441,11 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
           const axis=chispaRig.longAxis==='x'?'z':'x';
           // Pose erguida nueva: extensión activa de las patas traseras y apoyo frontal.
           // La pose sentada se mezcla encima sin sustituir ni resegmentar ninguna pata.
-          const standHip=fore?-.035:.20;
-          const standKnee=fore?.035:-.30;
-          const standAnkle=fore?.015:.10;
+          // Extensión más marcada de las patas traseras para sacar la grupa
+          // de la silueta sentada del GLB; las delanteras mantienen apoyo estable.
+          const standHip=fore?-.06:.62;
+          const standKnee=fore?.025:-.88;
+          const standAnkle=fore?.015:.26;
           const sitHip=fore?.08:-.48;
           const sitKnee=fore?.04:.72;
           const sitAnkle=fore?.02:.18;
