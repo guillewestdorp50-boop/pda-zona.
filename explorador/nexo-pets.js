@@ -171,9 +171,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   // Ruta alrededor de NEXO: z positivo pasa delante y z negativo por detrás.
   const route=[
     {x:-1.00,z:.28,pause:1.4,action:'Idle'},
-    {x:-.72,z:1.00,pause:1.1,action:'Bark'},
-    {x:-.22,z:1.08,pause:1.0,action:'Idle'},
-    {x:.55,z:1.00,pause:1.2,action:'Idle'},
+    {x:-.72,z:1.02,pause:1.1,action:'Bark'},
+    {x:-.22,z:1.10,pause:1.0,action:'Idle'},
+    {x:.55,z:1.02,pause:1.2,action:'Idle'},
     {x:1.02,z:.25,pause:1.4,action:'Idle'},
     {x:.78,z:-.42,pause:1.2,action:'Sit'},
     {x:.22,z:-.58,pause:1.0,action:'Idle'},
