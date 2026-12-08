@@ -163,25 +163,35 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       const pos=geometry.attributes.position;
       const skinIndices=new Uint16Array(pos.count*4);
       const skinWeights=new Float32Array(pos.count*4);
+      const smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};
       for(let i=0;i<pos.count;i++){
         const vx=pos.getX(i),vy=pos.getY(i),vz=pos.getZ(i);
-        let best=null,bestD=Infinity;
+        let best=0,bestD=Infinity;
         for(let j=0;j<legs.length;j++){
           const leg=legs[j],anchor=axisPoint(leg.along,leg.side,height*.43);
           const alongDist=longAxis==='x'?Math.abs(vx-anchor.x):Math.abs(vz-anchor.z);
           const sideDist=longAxis==='x'?Math.abs(vz-anchor.z):Math.abs(vx-anchor.x);
-          const d=(alongDist/(length*.17))**2+(sideDist/(width*.22))**2;
+          const d=(alongDist/(length*.19))**2+(sideDist/(width*.25))**2;
           if(d<bestD){bestD=d;best=j;}
         }
-        const leg=legs[best];
-        const nearLeg=vy<bounds.min.y+height*.51&&bestD<2.4;
-        let boneIndex=0;
-        if(nearLeg){
-          const base=1+best*3;
-          const ratio=(vy-bounds.min.y)/height;
-          boneIndex=base+(ratio>.27?0:ratio>.12?1:2);
-        }
-        const offset=i*4;skinIndices[offset]=boneIndex;skinWeights[offset]=1;
+        const base=1+best*3;
+        // Influencia gradual: el torso permanece rígido y la transición hacia
+        // cada pata se reparte entre cadera, rodilla y tobillo sin cortes duros.
+        const radial=smooth(2.8,0.65,bestD);
+        const lower=smooth(bounds.min.y+height*.56,bounds.min.y+height*.18,vy);
+        const influence=Math.min(.96,radial*lower);
+        const ratio=(vy-bounds.min.y)/height;
+        const kneeBlend=smooth(.48,.27,ratio);
+        const ankleBlend=smooth(.24,.08,ratio);
+        const hipWeight=influence*(1-kneeBlend);
+        const kneeWeight=influence*kneeBlend*(1-ankleBlend);
+        const ankleWeight=influence*kneeBlend*ankleBlend;
+        const rootWeight=1-hipWeight-kneeWeight-ankleWeight;
+        const offset=i*4;
+        skinIndices[offset]=0;skinWeights[offset]=rootWeight;
+        skinIndices[offset+1]=base;skinWeights[offset+1]=hipWeight;
+        skinIndices[offset+2]=base+1;skinWeights[offset+2]=kneeWeight;
+        skinIndices[offset+3]=base+2;skinWeights[offset+3]=ankleWeight;
       }
       geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skinIndices,4));
       geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
@@ -282,8 +292,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         poseModel.rotation.z=walking?gait*.018:0;
         poseModel.position.y=poseModel.userData.sitY-amount*.025+(walking?Math.abs(gait)*.012:0);
         poseModel.position.z=poseModel.userData.sitZ+amount*.075;
+        // Escala constante: evita que el cuerpo y las patas se estiren como goma.
         const scale=poseModel.userData.baseScale;
-        poseModel.scale.set(scale*(1+amount*.035),scale*(1-amount*.055),scale*(1+amount*.04));
+        poseModel.scale.setScalar(scale);
       }
       // Caminata alternada: diagonales opuestas, flexión de rodilla y apoyo.
       if(chispaRig){
