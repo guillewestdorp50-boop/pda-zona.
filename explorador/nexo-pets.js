@@ -296,18 +296,23 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         const scale=poseModel.userData.baseScale;
         poseModel.scale.setScalar(scale);
       }
-      // Caminata alternada: diagonales opuestas, flexión de rodilla y apoyo.
+      // Marcha de cuatro tiempos: cada pata recibe una fase distinta.
+      // Evita que las diagonales se muevan juntas como una sola pieza.
       if(chispaRig){
-        const stride=walking?Math.sin(t*7.2):0;
+        const cadence=t*5.6;
         chispaRig.legs.forEach(leg=>{
-          const diagonal=(leg.along*leg.side>0)?0:Math.PI;
-          const phase=t*7.2+diagonal;
+          const fore=leg.along>0;
+          const right=leg.side>0;
+          const phaseOffset=(fore?0:Math.PI)+(right?Math.PI/2:0);
+          const phase=cadence+phaseOffset;
           const swing=walking?Math.sin(phase):0;
-          const lift=walking?Math.max(0,Math.cos(phase)):.0;
+          const lift=walking?Math.pow(Math.max(0,Math.cos(phase)),1.35):0;
           const axis=chispaRig.longAxis==='x'?'z':'x';
-          leg.hip.rotation[axis]=swing*.34;
-          leg.knee.rotation[axis]=-.12-lift*.48;
-          leg.ankle.rotation[axis]=lift*.20-swing*.06;
+          // Hombro/cadera adelanta y retrasa; rodilla recoge la pata
+          // durante el vuelo y el tobillo compensa el apoyo.
+          leg.hip.rotation[axis]=swing*.52;
+          leg.knee.rotation[axis]=-.035-lift*.62;
+          leg.ankle.rotation[axis]=-.13*swing+lift*.27;
         });
       }
       if(t>=nextInteraction){
