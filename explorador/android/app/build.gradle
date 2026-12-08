@@ -1,4 +1,4 @@
-// NEXO 1.0.147: habilitar selección y copia de mensajes en el chat.
+// NEXO 1.0.150: navegación de Chispa mediante waypoints.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 149
-        versionName '1.0.149'
+        versionCode 150
+        versionName '1.0.150'
     }
 
     signingConfigs {
