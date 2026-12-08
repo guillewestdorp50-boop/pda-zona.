@@ -80,9 +80,6 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   // Chispa es el Cavalier King Charles Spaniel cargado desde el GLB.
   // No se crea ningún perro geométrico de respaldo: si el GLB falla, no aparece otro modelo.
   const pet=new THREE.Group();pet.position.set(-1.05,0,.12);pet.scale.setScalar(.66);scene.add(pet);
-  const head=new THREE.Group();
-  const tail=new THREE.Group();
-  const legs=[];
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
 
@@ -373,13 +370,10 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       if(!active||!heroVisible||document.hidden)return;
       const t=clock.getElapsedTime();
       const dt=Math.min(.05,Math.max(0,t-previousFrame));previousFrame=t;
-      tail.rotation.z=Math.sin(t*5.2)*.48;
       pet.position.x=restingX;
       pet.position.y=Math.sin(t*2.2)*.006;
       pet.scale.y=petBaseScale;
       pet.rotation.y=Math.sin(t*.72)*.035;
-      head.rotation.y=Math.sin(t*.8)*.075;
-      head.rotation.x=Math.sin(t*1.15)*.025;
       if(t>=nextPostureAt){
         targetPosture=targetPosture?0:1;
         nextPostureAt=t+(targetPosture?(5+Math.random()*2):(8+Math.random()*5));
@@ -419,11 +413,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         });
       }
       if(t>=nextInteraction){
-        head.rotation.y=-.20;
         if(window.NexoMotion)window.NexoMotion.setGaze('front');
         lastInteraction=t;nextInteraction=t+5+Math.random()*4;
       }
-      if(t-lastInteraction>1.2)head.rotation.y=Math.sin(t*.8)*.075;
       renderer.render(scene,camera);
       frameHandle=requestAnimationFrame(frame);
     };
