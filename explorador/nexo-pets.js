@@ -353,12 +353,19 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const clock=new THREE.Clock();
   let previousFrame=0,frameHandle=0;
   let nextInteraction=5+Math.random()*3,lastInteraction=-100;
-  // Postura recreada desde cero: de pie es el estado principal; sentarse es una pausa breve.
-  // No cambia el rig ni la asignación de vértices de las cuatro patas.
+  // Postura recreada: de pie es el estado principal; sentarse sigue siendo una pausa breve.
+  // La navegación usa puntos invisibles y radios de llegada, sin tocar el rig de cuatro patas.
   let posture=0,targetPosture=0,nextPostureAt=clock.getElapsedTime()+12+Math.random()*4;
-  let nextWalkAt=clock.getElapsedTime()+3+Math.random()*4;
-  let walkUntil=0;
   const restingX=-1.05;
+  const route=[
+    {x:-.70,z:.12,radius:.055,speed:.22,pause:1.5,action:'faceNexo'},
+    {x:-.68,z:-.15,radius:.055,speed:.18,pause:1.1,action:'lookRight'},
+    {x:-.90,z:-.27,radius:.055,speed:.19,pause:1.8,action:'sniff'},
+    {x:-1.13,z:-.08,radius:.055,speed:.20,pause:1.4,action:'faceNexo'},
+    {x:-1.05,z:.12,radius:.055,speed:.18,pause:2.2,action:'lookLeft'}
+  ];
+  let routeIndex=0,routePhase='walk',routePauseUntil=0,routeAction='faceNexo';
+  let routeTargetYaw=0;
   let heroVisible=true;
   function resize(){const r=hero.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
   const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(hero);resize();
@@ -371,27 +378,48 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       if(!active||!heroVisible||document.hidden)return;
       const t=clock.getElapsedTime();
       const dt=Math.min(.05,Math.max(0,t-previousFrame));previousFrame=t;
-      pet.position.x=restingX;
       pet.position.y=Math.sin(t*2.2)*.006;
       pet.scale.y=petBaseScale;
-      pet.rotation.y=Math.sin(t*.72)*.035;
-      if(t>=nextPostureAt){
+      if(routePhase==='pause'&&t>=nextPostureAt){
         targetPosture=targetPosture?0:1;
-        // Chispa permanece de pie la mayor parte del tiempo y se sienta solo un rato.
+        // Las transiciones de postura ocurren en una parada, nunca a mitad del recorrido.
         nextPostureAt=t+(targetPosture?(3.5+Math.random()*1.5):(18+Math.random()*9));
-        if(window.NexoMotion)window.NexoMotion.setGaze('front');
       }
       posture+=(targetPosture-posture)*(1-Math.exp(-dt*1.65));
-      if(!targetPosture&&t>=nextWalkAt){
-        walkUntil=t+2.1+Math.random()*.8;
-        nextWalkAt=walkUntil+5+Math.random()*7;
+
+      // Cada waypoint tiene una zona de llegada invisible. Al entrar en su radio,
+      // Chispa frena, ejecuta la acción asignada y espera antes de seguir.
+      const waypoint=route[routeIndex];
+      if(routePhase==='walk'&&posture<.15){
+        const dx=waypoint.x-pet.position.x,dz=waypoint.z-pet.position.z;
+        const distance=Math.hypot(dx,dz);
+        if(distance<=waypoint.radius){
+          routePhase='pause';
+          routePauseUntil=t+waypoint.pause;
+          routeAction=waypoint.action;
+          if(routeAction==='faceNexo')routeTargetYaw=Math.atan2(-pet.position.x,-pet.position.z);
+          else if(routeAction==='lookRight')routeTargetYaw=pet.rotation.y+.58;
+          else if(routeAction==='lookLeft')routeTargetYaw=pet.rotation.y-.58;
+          else routeTargetYaw=pet.rotation.y;
+        }else{
+          const step=Math.min(distance,waypoint.speed*dt);
+          pet.position.x+=(dx/distance)*step;
+          pet.position.z+=(dz/distance)*step;
+          routeTargetYaw=Math.atan2(dx,dz);
+        }
+      }else if(routePhase==='pause'&&t>=routePauseUntil&&posture<.15&&targetPosture===0){
+        routeIndex=(routeIndex+1)%route.length;
+        routePhase='walk';
       }
-      const walking=targetPosture<.15&&t<walkUntil;
+      const yawDelta=Math.atan2(Math.sin(routeTargetYaw-pet.rotation.y),Math.cos(routeTargetYaw-pet.rotation.y));
+      pet.rotation.y+=yawDelta*(1-Math.exp(-dt*5.5));
+      const walking=routePhase==='walk'&&posture<.15;
+      const sniffing=routePhase==='pause'&&routeAction==='sniff'&&t<routePauseUntil;
       const gait=walking?Math.sin(t*5.0):0;
       const poseModel=pet.userData.poseModel;
       if(poseModel){
         // La postura se resuelve en las articulaciones; el tronco apenas acompaña.
-        poseModel.rotation.x=posture*.07+(walking?Math.abs(gait)*.012:0);
+        poseModel.rotation.x=posture*.07+(sniffing?.10:0)+(walking?Math.abs(gait)*.012:0);
         poseModel.rotation.z=0;
         // Al levantarse, el tronco recupera altura; al sentarse desciende suavemente.
         poseModel.position.y=poseModel.userData.sitY+(1-posture)*.035-posture*.018+(walking?Math.abs(gait)*.006:0);
