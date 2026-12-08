@@ -137,12 +137,11 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     const legs=[];
     const rootBone=new THREE.Bone();rootBone.name='Chispa_rig_root';model.add(rootBone);bones.push(rootBone);
     const axisPoint=(along,side,y)=>{
-      const p=new THREE.Vector3(center.x, y, center.z);
+      const p=new THREE.Vector3(center.x,y,center.z);
       if(longAxis==='x'){p.x=center.x+along*length;p.z=center.z+side*width;}
       else{p.z=center.z+along*length;p.x=center.x+side*width;}
       return p;
     };
-    // Cuatro caderas: dos delanteras y dos traseras, cada una con rodilla y tobillo.
     for(const along of [-.23,.23]){
       for(const side of [-.22,.22]){
         const hip=new THREE.Bone();hip.name='Chispa_'+(along>0?'delantera':'trasera')+'_'+(side>0?'derecha':'izquierda')+'_cadera';
@@ -153,70 +152,112 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       }
     }
     model.updateMatrixWorld(true);
-    let converted=0;
+    const smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};
+    const skeleton=new THREE.Skeleton(bones);
+    let converted=0,removedTriangles=0,legTriangles=0;
+    const sources=[];
     model.traverse(mesh=>{
-      if(!mesh.isMesh||!mesh.geometry||!mesh.geometry.attributes.position||mesh.isSkinnedMesh)return;
+      if(mesh.isMesh&&mesh.geometry&&mesh.geometry.attributes.position&&!mesh.isSkinnedMesh)sources.push(mesh);
+    });
+    const makePart=(sourceGeometry,indices,name,legIndex)=>{
+      if(!indices.length)return null;
+      const part=sourceGeometry.clone();
+      part.setIndex(indices);
+      const count=part.attributes.position.count;
+      const si=new Uint16Array(count*4),sw=new Float32Array(count*4);
+      const oldIndex=sourceGeometry.getAttribute('skinIndex');
+      const oldWeight=sourceGeometry.getAttribute('skinWeight');
+      if(oldIndex&&oldWeight){
+        part.setAttribute('skinIndex',oldIndex.clone());
+        part.setAttribute('skinWeight',oldWeight.clone());
+      }else{
+        for(let i=0;i<count;i++){
+          si[i*4]=0;sw[i*4]=1;
+        }
+        part.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));
+        part.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+      }
+      const skinned=new THREE.SkinnedMesh(part,sourceMaterials.get(sourceGeometry));
+      skinned.name=name;skinned.position.set(0,0,0);skinned.quaternion.identity();skinned.scale.set(1,1,1);
+      skinned.frustumCulled=false;model.add(skinned);model.updateMatrixWorld(true);skinned.bind(skeleton,skinned.matrixWorld);
+      return skinned;
+    };
+    const sourceMaterials=new Map();
+    for(const mesh of sources){
       const geometry=mesh.geometry.clone();
       const relative=new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(mesh.matrixWorld);
       geometry.applyMatrix4(relative);
       const pos=geometry.attributes.position;
-      const skinIndices=new Uint16Array(pos.count*4);
-      const skinWeights=new Float32Array(pos.count*4);
-      const smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};
-      for(let i=0;i<pos.count;i++){
+      const count=pos.count;
+      const influences=Array.from({length:4},()=>new Float32Array(count));
+      const skinIndices=new Uint16Array(count*4),skinWeights=new Float32Array(count*4);
+      for(let i=0;i<count;i++){
         const vx=pos.getX(i),vy=pos.getY(i),vz=pos.getZ(i);
-        let best=0,bestD=Infinity;
+        const scores=[];
         for(let j=0;j<legs.length;j++){
           const leg=legs[j],anchor=axisPoint(leg.along,leg.side,height*.43);
           const alongDist=longAxis==='x'?Math.abs(vx-anchor.x):Math.abs(vz-anchor.z);
           const sideDist=longAxis==='x'?Math.abs(vz-anchor.z):Math.abs(vx-anchor.x);
           const d=(alongDist/(length*.13))**2+(sideDist/(width*.16))**2;
-          if(d<bestD){bestD=d;best=j;}
+          const radial=smooth(1.45,.42,d);
+          const lower=smooth(bounds.min.y+height*.72,bounds.min.y+height*.30,vy);
+          const hipAnchor=axisPoint(leg.along,leg.side,bounds.min.y+height*.70);
+          const belowHip=smooth(height*.06,height*.27,hipAnchor.y-vy);
+          influences[j][i]=Math.min(.94,radial*lower*belowHip);
+          scores.push(influences[j][i]);
         }
+        let best=0;
+        for(let j=1;j<4;j++)if(scores[j]>scores[best])best=j;
         const base=1+best*3;
-        // Influencia gradual: el torso permanece rígido y la transición hacia
-        // cada pata se reparte entre cadera, rodilla y tobillo sin cortes duros.
-        const radial=smooth(1.45,.42,bestD);
-        const lower=smooth(bounds.min.y+height*.72,bounds.min.y+height*.30,vy);
-        const hipAnchor=axisPoint(legs[best].along,legs[best].side,bounds.min.y+height*.70);
-        const belowHip=smooth(height*.06,height*.27,hipAnchor.y-vy);
-        // Mantiene el vientre y el tronco rígidos: solo entran en el rig
-        // los vértices próximos a una pata y por debajo de su cadera.
-        const influence=Math.min(.94,radial*lower*belowHip);
+        const influence=scores[best];
         const ratio=(vy-bounds.min.y)/height;
-        const kneeBlend=smooth(.48,.27,ratio);
-        const ankleBlend=smooth(.24,.08,ratio);
+        const kneeBlend=smooth(.48,.27,ratio),ankleBlend=smooth(.24,.08,ratio);
         const hipWeight=influence*(1-kneeBlend);
         const kneeWeight=influence*kneeBlend*(1-ankleBlend);
         const ankleWeight=influence*kneeBlend*ankleBlend;
-        const rootWeight=1-hipWeight-kneeWeight-ankleWeight;
-        const offset=i*4;
-        skinIndices[offset]=0;skinWeights[offset]=rootWeight;
-        skinIndices[offset+1]=base;skinWeights[offset+1]=hipWeight;
-        skinIndices[offset+2]=base+1;skinWeights[offset+2]=kneeWeight;
-        skinIndices[offset+3]=base+2;skinWeights[offset+3]=ankleWeight;
+        const off=i*4;
+        skinIndices[off]=0;skinWeights[off]=1-hipWeight-kneeWeight-ankleWeight;
+        skinIndices[off+1]=base;skinWeights[off+1]=hipWeight;
+        skinIndices[off+2]=base+1;skinWeights[off+2]=kneeWeight;
+        skinIndices[off+3]=base+2;skinWeights[off+3]=ankleWeight;
       }
       geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skinIndices,4));
       geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
-      const skinned=new THREE.SkinnedMesh(geometry,mesh.material);
-      skinned.name=mesh.name||'Chispa_mesh_rig';
-      skinned.userData.nexoRiggedMesh=true;
-      skinned.position.set(0,0,0);skinned.quaternion.identity();skinned.scale.set(1,1,1);
-      mesh.visible=false;model.add(skinned);
-      model.updateMatrixWorld(true);
-      const skeleton=new THREE.Skeleton(bones);
-      skinned.bind(skeleton,skinned.matrixWorld);
-      skinned.frustumCulled=false;
-      converted++;
-    });
-    if(!converted)throw new Error('No se encontraron mallas compatibles para el rig de Chispa');
-    // El GLB original puede dejar visibles piezas rígidas (incluidas patas fijas).
-    // Una vez creada la copia deformable, ocultamos todas las mallas fuente para
-    // que solo se renderice una geometría: la versión articulada del rig.
-    model.traverse(node=>{
-      if(node.isMesh && !node.userData.nexoRiggedMesh) node.visible=false;
-    });
-    model.userData.legRig={bones,legs,longAxis,height,length,width};
+      const raw=geometry.index?Array.from(geometry.index.array):Array.from({length:count},(_,i)=>i);
+      const body=[],limbs=[[],[],[],[]];
+      for(let t=0;t+2<raw.length;t+=3){
+        const a=raw[t],b=raw[t+1],c=raw[t+2];
+        const avg=influences.map(arr=>(arr[a]+arr[b]+arr[c])/3);
+        let best=0,second=0;
+        for(let k=1;k<4;k++){if(avg[k]>avg[best]){second=best;best=k;}else if(avg[k]>avg[second]||second===best)second=k;}
+        // La clasificación usa las mismas cuatro caderas y el mismo campo de
+        // influencia del rig: cada triángulo pertenece al tronco o a una sola pata.
+        if(avg[best]>=.16 && avg[best]>=avg[second]*1.08){
+          limbs[best].push(a,b,c);legTriangles++;
+        }else body.push(a,b,c);
+      }
+      sourceMaterials.set(geometry,mesh.material);
+      const bodyMesh=makePart(geometry,body,(mesh.name||'Chispa')+'_tronco',-1);
+      if(bodyMesh){
+        const bw=bodyMesh.geometry.attributes.skinWeight.array;
+        const bi=bodyMesh.geometry.attributes.skinIndex.array;
+        for(let i=0;i<bodyMesh.geometry.attributes.position.count;i++){
+          bi[i*4]=0;bi[i*4+1]=0;bi[i*4+2]=0;bi[i*4+3]=0;
+          bw[i*4]=1;bw[i*4+1]=0;bw[i*4+2]=0;bw[i*4+3]=0;
+        }
+        bodyMesh.geometry.attributes.skinIndex.needsUpdate=true;
+        bodyMesh.geometry.attributes.skinWeight.needsUpdate=true;
+      }
+      limbs.forEach((indices,i)=>{
+        if(indices.length)makePart(geometry,indices,(mesh.name||'Chispa')+'_pata_articulada_'+(i+1),i);
+      });
+      removedTriangles+=raw.length/3-body.length/3;
+      mesh.parent.remove(mesh);mesh.geometry.dispose();converted++;
+      geometry.dispose();
+    }
+    if(!converted||!legTriangles)throw new Error('No se pudo separar la geometría de las cuatro patas');
+    model.userData.legRig={bones,legs,longAxis,height,length,width,removedTriangles,legTriangles};
+    console.info('NEXO PET: tronco y cuatro patas separados físicamente',model.userData.legRig);
     return model.userData.legRig;
   }
 
