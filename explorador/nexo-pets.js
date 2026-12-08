@@ -181,6 +181,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     const skeleton=new THREE.Skeleton(bones);
     let converted=0,removedTriangles=0,legTriangles=0;
     const limbCounts=[0,0,0,0];
+    let discardedRedRigidTriangles=0;
     const makePart=(sourceGeometry,indices,name,legIndex)=>{
       if(!indices.length)return null;
       const part=sourceGeometry.clone();
@@ -250,7 +251,6 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       // lo que ese apoyo corresponde al lado X negativo. La pata azul (X+)
       // queda expresamente fuera de este filtro.
       const redLegIndex=longAxis==='z'?legs.findIndex(leg=>leg.side<0):-1;
-      let discardedRedRigidTriangles=0;
       for(let t=0;t+2<raw.length;t+=3){
         const a=raw[t],b=raw[t+1],c=raw[t+2];
         const avg=influences.map(arr=>(arr[a]+arr[b]+arr[c])/3);
