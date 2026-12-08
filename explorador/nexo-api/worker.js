@@ -204,8 +204,7 @@ export default {
         // Comandos locales exactos de Chispa: se procesan antes del historial y del modelo.
         // Igual que los comandos de modo de NEXO, no generan respuesta ni consumen inferencia.
         const normalizedVoiceCommand = transcript.toLocaleLowerCase("es-AR")
-          .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
-          .replace(/[.,!?¡¿;:]/g, "").replace(/\\s+/g, " ").trim();
+          .replace(/[.,!?¡¿;:]/g, "").split(/\s+/).filter(Boolean).join(" ").trim();
         if (normalizedVoiceCommand === "silencio chispa" || normalizedVoiceCommand === "silencio chispa un ratito") {
           return json({ ok: true, controlCommand: "mute_chispa", transcript });
         }
