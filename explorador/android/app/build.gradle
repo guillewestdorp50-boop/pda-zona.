@@ -1,4 +1,4 @@
-// NEXO 1.0.141: corte geométrico de las cuatro patas originales y corrección de índices del rig de Chispa.
+// NEXO 1.0.142: asignación de triángulos ambiguos de patas al apoyo más cercano.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 141
-        versionName '1.0.141'
+        versionCode 142
+        versionName '1.0.142'
     }
 
     signingConfigs {
