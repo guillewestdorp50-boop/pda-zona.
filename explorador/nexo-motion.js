@@ -150,6 +150,9 @@ import * as THREE from 'three';
 
   // Escala y encuadre.
   root.scale.setScalar(1.0);
+  const robotGroundBounds = new THREE.Box3().setFromObject(root);
+  root.position.y -= robotGroundBounds.min.y;
+  let petFrameUpdate = null;
   const mode={value:'idle',gaze:'front'};
   let autoGazeUntil=0, autoGaze='front', nextGazeAt=4.5;
   const clock=new THREE.Clock();
@@ -243,9 +246,11 @@ import * as THREE from 'three';
       else blink=Math.sin(Math.PI*Math.max(0,p));
     }
     eyes.forEach(eye=>{eye.scale.y=1-blink*0.94;});
+    if (petFrameUpdate) petFrameUpdate(dt,t);
     renderer.render(scene,camera);
   }
   const observer=new ResizeObserver(resize); observer.observe(hero); resize();
+  window.NexoScene={scene,camera,renderer,root,registerPetFrame(callback){petFrameUpdate=typeof callback==='function'?callback:null;}};
   window.NexoMotion={setGaze,setMode};
   hero.classList.add('model-ready');
   const oldViewer=document.getElementById('nexoModel'); if(oldViewer) oldViewer.style.display='none';
