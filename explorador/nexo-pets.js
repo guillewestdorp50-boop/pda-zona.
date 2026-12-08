@@ -135,30 +135,91 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     const height=size.y;
     const bones=[];
     const legs=[];
-    const rootBone=new THREE.Bone();rootBone.name='Chispa_rig_root';model.add(rootBone);bones.push(rootBone);
-    const axisPoint=(along,side,y)=>{
-      const p=new THREE.Vector3(center.x,y,center.z);
-      if(longAxis==='x'){p.x=center.x+along*length;p.z=center.z+side*width;}
-      else{p.z=center.z+along*length;p.x=center.x+side*width;}
-      return p;
-    };
-    for(const along of [-.23,.23]){
-      for(const side of [-.22,.22]){
-        const hip=new THREE.Bone();hip.name='Chispa_'+(along>0?'delantera':'trasera')+'_'+(side>0?'derecha':'izquierda')+'_cadera';
-        hip.position.copy(axisPoint(along,side,bounds.min.y+height*.70));rootBone.add(hip);bones.push(hip);
-        const knee=new THREE.Bone();knee.name=hip.name+'_rodilla';knee.position.set(0,-height*.22,0);hip.add(knee);bones.push(knee);
-        const ankle=new THREE.Bone();ankle.name=hip.name+'_tobillo';ankle.position.set(0,-height*.19,0);knee.add(ankle);bones.push(ankle);
-        legs.push({hip,knee,ankle,along,side});
+    const rootBone=new THREE.Bone();rootBone.name='Chispa_rig_root';model.add(rootBone);
+    model.updateMatrixWorld(true);
+    const sources=[];
+    model.traverse(mesh=>{
+      if(mesh.isMesh&&mesh.geometry&&mesh.geometry.attributes.position)sources.push(mesh);
+    });
+    const inverseModel=new THREE.Matrix4().copy(model.matrixWorld).invert();
+    const prepared=sources.map(mesh=>{
+      const geometry=mesh.geometry.clone();
+      if(mesh.isSkinnedMesh&&mesh.skeleton){
+        const sourcePosition=mesh.geometry.attributes.position;
+        const bakedPosition=geometry.attributes.position;
+        const vertex=new THREE.Vector3();
+        for(let i=0;i<sourcePosition.count;i++){
+          vertex.fromBufferAttribute(sourcePosition,i);
+          mesh.applyBoneTransform(i,vertex);
+          bakedPosition.setXYZ(i,vertex.x,vertex.y,vertex.z);
+        }
+        bakedPosition.needsUpdate=true;
+        geometry.deleteAttribute('skinIndex');
+        geometry.deleteAttribute('skinWeight');
       }
+      const relative=new THREE.Matrix4().copy(inverseModel).multiply(mesh.matrixWorld);
+      geometry.applyMatrix4(relative);
+      return {mesh,geometry};
+    });
+    // Detecta las cuatro zonas reales de apoyo usando los vértices más bajos
+    // del modelo, en vez de suponer que las patas están en cuatro porcentajes fijos.
+    const samples=[];
+    const lowLimit=bounds.min.y+height*.34;
+    for(const item of prepared){
+      const p=item.geometry.attributes.position;
+      const stride=Math.max(1,Math.floor(p.count/3000));
+      for(let i=0;i<p.count;i+=stride){
+        const y=p.getY(i);
+        if(y<=lowLimit)samples.push({x:p.getX(i),z:p.getZ(i)});
+      }
+    }
+    if(samples.length<12)throw new Error('No hay suficientes vértices bajos para localizar las cuatro patas');
+    const mean=samples.reduce((a,p)=>({x:a.x+p.x/samples.length,z:a.z+p.z/samples.length}),{x:0,z:0});
+    const dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
+    let first=samples[0],firstDistance=-1;
+    for(const p of samples){const d=dist2(p,mean);if(d>firstDistance){first=p;firstDistance=d;}}
+    const anchors=[{x:first.x,z:first.z}];
+    while(anchors.length<4){
+      let chosen=samples[0],farthest=-1;
+      for(const p of samples){
+        const d=Math.min(...anchors.map(a=>dist2(p,a)));
+        if(d>farthest){chosen=p;farthest=d;}
+      }
+      anchors.push({x:chosen.x,z:chosen.z});
+    }
+    for(let pass=0;pass<18;pass++){
+      const groups=[[],[],[],[]];
+      for(const p of samples){
+        let best=0,bestDistance=dist2(p,anchors[0]);
+        for(let k=1;k<4;k++){const d=dist2(p,anchors[k]);if(d<bestDistance){best=k;bestDistance=d;}}
+        groups[best].push(p);
+      }
+      if(groups.some(group=>!group.length))throw new Error('No se pudieron distinguir cuatro zonas de apoyo');
+      for(let k=0;k<4;k++){
+        anchors[k]=groups[k].reduce((a,p)=>({x:a.x+p.x/groups[k].length,z:a.z+p.z/groups[k].length}),{x:0,z:0});
+      }
+    }
+    const alongValue=p=>longAxis==='x'?p.x:p.z;
+    const sideValue=p=>longAxis==='x'?p.z:p.x;
+    anchors.sort((a,b)=>alongValue(a)-alongValue(b)||sideValue(a)-sideValue(b));
+    const middleAlong=(Math.min(...anchors.map(alongValue))+Math.max(...anchors.map(alongValue)))/2;
+    const middleSide=(Math.min(...anchors.map(sideValue))+Math.max(...anchors.map(sideValue)))/2;
+    for(const anchor of anchors){
+      const along=alongValue(anchor)>=middleAlong?1:-1;
+      const side=sideValue(anchor)>=middleSide?1:-1;
+      const hip=new THREE.Bone();
+      hip.name='Chispa_'+(along>0?'delantera':'trasera')+'_'+(side>0?'derecha':'izquierda')+'_cadera';
+      hip.position.set(anchor.x,bounds.min.y+height*.70,anchor.z);
+      rootBone.add(hip);bones.push(hip);
+      const knee=new THREE.Bone();knee.name=hip.name+'_rodilla';knee.position.set(0,-height*.22,0);hip.add(knee);bones.push(knee);
+      const ankle=new THREE.Bone();ankle.name=hip.name+'_tobillo';ankle.position.set(0,-height*.19,0);knee.add(ankle);bones.push(ankle);
+      legs.push({hip,knee,ankle,along,side,anchor});
     }
     model.updateMatrixWorld(true);
     const smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};
     const skeleton=new THREE.Skeleton(bones);
     let converted=0,removedTriangles=0,legTriangles=0;
-    const sources=[];
-    model.traverse(mesh=>{
-      if(mesh.isMesh&&mesh.geometry&&mesh.geometry.attributes.position&&!mesh.isSkinnedMesh)sources.push(mesh);
-    });
+    const limbCounts=[0,0,0,0];
     const makePart=(sourceGeometry,indices,name,legIndex)=>{
       if(!indices.length)return null;
       const part=sourceGeometry.clone();
@@ -183,10 +244,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       return skinned;
     };
     const sourceMaterials=new Map();
-    for(const mesh of sources){
-      const geometry=mesh.geometry.clone();
-      const relative=new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(mesh.matrixWorld);
-      geometry.applyMatrix4(relative);
+    for(const item of prepared){
+      const mesh=item.mesh;
+      const geometry=item.geometry;
       const pos=geometry.attributes.position;
       const count=pos.count;
       const influences=Array.from({length:4},()=>new Float32Array(count));
@@ -195,14 +255,13 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         const vx=pos.getX(i),vy=pos.getY(i),vz=pos.getZ(i);
         const scores=[];
         for(let j=0;j<legs.length;j++){
-          const leg=legs[j],anchor=axisPoint(leg.along,leg.side,height*.43);
-          const alongDist=longAxis==='x'?Math.abs(vx-anchor.x):Math.abs(vz-anchor.z);
-          const sideDist=longAxis==='x'?Math.abs(vz-anchor.z):Math.abs(vx-anchor.x);
-          const d=(alongDist/(length*.13))**2+(sideDist/(width*.16))**2;
-          const radial=smooth(1.45,.42,d);
-          const lower=smooth(bounds.min.y+height*.72,bounds.min.y+height*.30,vy);
-          const hipAnchor=axisPoint(leg.along,leg.side,bounds.min.y+height*.70);
-          const belowHip=smooth(height*.06,height*.27,hipAnchor.y-vy);
+          const leg=legs[j],anchor=leg.anchor;
+          const dx=(vx-anchor.x)/(length*.13);
+          const dz=(vz-anchor.z)/(width*.13);
+          const d=dx*dx+dz*dz;
+          const radial=smooth(1.8,.48,d);
+          const lower=smooth(bounds.min.y+height*.76,bounds.min.y+height*.28,vy);
+          const belowHip=smooth(height*.03,height*.31,leg.hip.position.y-vy);
           influences[j][i]=Math.min(.94,radial*lower*belowHip);
           scores.push(influences[j][i]);
         }
@@ -228,11 +287,11 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       for(let t=0;t+2<raw.length;t+=3){
         const a=raw[t],b=raw[t+1],c=raw[t+2];
         const avg=influences.map(arr=>(arr[a]+arr[b]+arr[c])/3);
-        let best=0,second=0;
-        for(let k=1;k<4;k++){if(avg[k]>avg[best]){second=best;best=k;}else if(avg[k]>avg[second]||second===best)second=k;}
-        // La clasificación usa las mismas cuatro caderas y el mismo campo de
-        // influencia del rig: cada triángulo pertenece al tronco o a una sola pata.
-        if(avg[best]>=.16 && avg[best]>=avg[second]*1.08){
+        const ranked=[0,1,2,3].sort((x,y)=>avg[y]-avg[x]);
+        const best=ranked[0],second=ranked[1];
+        const triangleY=(pos.getY(a)+pos.getY(b)+pos.getY(c))/3;
+        // Se corta la geometría inferior próxima a cada apoyo; lo ambiguo queda en el tronco.
+        if(avg[best]>=.075 && avg[best]>=avg[second]*1.06 && triangleY<bounds.min.y+height*.78){
           limbs[best].push(a,b,c);legTriangles++;
         }else body.push(a,b,c);
       }
@@ -249,13 +308,16 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         bodyMesh.geometry.attributes.skinWeight.needsUpdate=true;
       }
       limbs.forEach((indices,i)=>{
-        if(indices.length)makePart(geometry,indices,(mesh.name||'Chispa')+'_pata_articulada_'+(i+1),i);
+        if(indices.length){
+          limbCounts[i]+=indices.length;
+          makePart(geometry,indices,(mesh.name||'Chispa')+'_pata_articulada_'+(i+1),i);
+        }
       });
       removedTriangles+=raw.length/3-body.length/3;
       mesh.parent.remove(mesh);mesh.geometry.dispose();converted++;
       geometry.dispose();
     }
-    if(!converted||!legTriangles)throw new Error('No se pudo separar la geometría de las cuatro patas');
+    if(!converted||!legTriangles||limbCounts.some(count=>count<3))throw new Error('No se pudieron separar las cuatro patas originales completas');
     model.userData.legRig={bones,legs,longAxis,height,length,width,removedTriangles,legTriangles};
     console.info('NEXO PET: tronco y cuatro patas separados físicamente',model.userData.legRig);
     return model.userData.legRig;
