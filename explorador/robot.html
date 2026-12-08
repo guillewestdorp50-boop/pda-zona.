@@ -550,7 +550,21 @@ async function sendVoiceMessage(blob){
   form.append('messages',JSON.stringify(history.slice(-15)));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));
   const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
   const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data.audioId||!data.reply)throw new Error(data.error||'No se pudo procesar el audio.');
+  if(!response.ok)throw new Error(data.error||'No se pudo procesar el audio.');
+  if(data.controlCommand==="mute_chispa"||data.controlCommand==="unmute_chispa"){
+   try{
+    if(data.controlCommand==="mute_chispa"){
+     if(window.NexoPet&&typeof window.NexoPet.muteBarking==="function")window.NexoPet.muteBarking();
+     else localStorage.setItem("nexo.pet.chispa.barkMuted","1");
+    }else{
+     if(window.NexoPet&&typeof window.NexoPet.enableBarking==="function")window.NexoPet.enableBarking();
+     else localStorage.removeItem("nexo.pet.chispa.barkMuted");
+    }
+   }catch(e){}
+   pending.remove();connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='LISTO';
+   return;
+  }
+  if(!data.audioId||!data.reply)throw new Error(data.error||'No se pudo procesar el audio.');
   await saveAudioLocally(data.audioId,blob);
   history.push({role:'user',content:data.transcript,audioId:data.audioId,mimeType:data.mimeType});
   data.reply=sanitizeNexoText(data.reply); history.push({role:'assistant',content:data.reply});saveNexoState();
