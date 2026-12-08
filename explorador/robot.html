@@ -355,6 +355,17 @@ function getActivePetContext(){
 async function sendToNexo(text){
  if(busy)return;
  const command=String(text||"").trim().toLocaleLowerCase("es-AR");
+ const normalizedCommand=command.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[.,!?¡¿;:]/g,"").replace(/\\s+/g," ").trim();
+ if(normalizedCommand==="silencio chispa"||normalizedCommand==="silencio chispa un ratito"){
+  try{if(window.NexoPet&&typeof window.NexoPet.muteBarking==="function")window.NexoPet.muteBarking();else localStorage.setItem("nexo.pet.chispa.barkMuted","1");}catch(e){}
+  const reply="Entendido. Chispa se queda tranquilo y sin ladrar. Cuando quieras, decime «Gracias, Chispa».";
+  history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");connection.textContent="NÚCLEO IA · EN LÍNEA";return;
+ }
+ if(normalizedCommand==="gracias chispa"){
+  try{if(window.NexoPet&&typeof window.NexoPet.enableBarking==="function")window.NexoPet.enableBarking();else localStorage.removeItem("nexo.pet.chispa.barkMuted");}catch(e){}
+  const reply="¡De nada! Chispa vuelve a tener permiso para ladrar cuando quiera.";
+  history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");connection.textContent="NÚCLEO IA · EN LÍNEA";return;
+ }
  const SIM_KEY="nexo.simulacro.enabled";
  const getPrivateInstallId=()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}};
  const setLocalMode=value=>{try{localStorage.setItem(SIM_KEY,value?"1":"0");}catch(e){}};
@@ -754,6 +765,6 @@ nexoUpdateButton.addEventListener('click', () => {
 setTimeout(() => checkNexoUpdate(false), 5000);
 </script>
 
-<script type="module" src="./nexo-motion.js?v=1.0.162-front-clearance"></script>
-<script type="module" src="./nexo-pets.js?v=1.0.162-front-clearance"></script>
+<script type="module" src="./nexo-motion.js?v=1.0.163-chispa-medium"></script>
+<script type="module" src="./nexo-pets.js?v=1.0.163-chispa-medium"></script>
 </body></html>
