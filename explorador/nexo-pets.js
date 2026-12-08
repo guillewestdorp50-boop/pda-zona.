@@ -290,8 +290,11 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         const ranked=[0,1,2,3].sort((x,y)=>avg[y]-avg[x]);
         const best=ranked[0],second=ranked[1];
         const triangleY=(pos.getY(a)+pos.getY(b)+pos.getY(c))/3;
-        // Se corta la geometría inferior próxima a cada apoyo; lo ambiguo queda en el tronco.
-        if(avg[best]>=.075 && avg[best]>=avg[second]*1.06 && triangleY<bounds.min.y+height*.78){
+        // En la zona baja, cada triángulo se asigna al apoyo más cercano.
+        // No exigir una ventaja artificial del 6%: esa condición dejaba piezas
+        // de una pata en el tronco cuando dos apoyos tenían puntuaciones similares.
+        // El umbral mínimo y el límite vertical protegen el cuerpo.
+        if(avg[best]>=.045 && triangleY<bounds.min.y+height*.78){
           limbs[best].push(a,b,c);legTriangles++;
         }else body.push(a,b,c);
       }
