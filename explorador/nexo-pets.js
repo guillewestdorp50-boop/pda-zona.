@@ -417,14 +417,6 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
           leg.knee.rotation[axis]=lift*.72+sitKnee;
           leg.ankle.rotation[axis]=-.18*swing-lift*.30-posture*(fore?.02:.18);
         });
-      }else{
-        // Respaldo procedural: patas separadas, sin desplazamiento de cinta.
-        legs.forEach((leg,i)=>{
-          const fore=i<2;
-          const side=i%2===0?1:-1;
-          const phase=t*4.8+(fore?0:Math.PI)+(side>0?Math.PI/2:-Math.PI/2);
-          leg.rotation.z=(walking?Math.sin(phase)*.20:0)+posture*(fore?.02:-.20);
-        });
       }
       if(t>=nextInteraction){
         head.rotation.y=-.20;
