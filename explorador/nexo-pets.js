@@ -297,6 +297,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         poseModel.scale.setScalar(scale);
       }
       // Marcha de cuatro tiempos: cada pata recibe una fase distinta.
+      // Ajuste NEXO 1.0.137: ciclo independiente para las cuatro extremidades.
       // Evita que las diagonales se muevan juntas como una sola pieza.
       if(chispaRig){
         const cadence=t*5.6;
