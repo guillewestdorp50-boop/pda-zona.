@@ -1,4 +1,4 @@
-// NEXO 1.0.137: marcha de cuatro tiempos para separar las patas de Chispa; actualizador protegido sin cambios.
+// NEXO 1.0.138: corrección del rig, respaldo y animación eficiente de Chispa; actualizador sin cambios.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 137
-        versionName '1.0.137'
+        versionCode 138
+        versionName '1.0.138'
     }
 
     signingConfigs {

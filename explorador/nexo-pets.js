@@ -37,7 +37,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   panel.innerHTML=`<div id="nexoPetsCard" role="dialog" aria-modal="true" aria-label="Mascotas de NEXO">
     <h2>COMPAÑEROS · PETS</h2>
     <p>Elegí un compañero para que comparta el espacio con NEXO. Sus movimientos y reacciones suceden en la misma escena.</p>
-    <div class="nexo-pet-option"><div class="nexo-pet-icon">🐶</div><div><strong>CHISPA · BEAGLE</strong><small>Beagle · compañero de NEXO</small></div></div>
+    <div class="nexo-pet-option"><div class="nexo-pet-icon">🐶</div><div><strong>CHISPA · CAVALIER</strong><small>Cavalier King Charles Spaniel · compañero de NEXO</small></div></div>
     <div class="nexo-pet-actions"><button id="nexoPetAdopt" type="button">SUMAR A CHISPA</button><button id="nexoPetClose" class="secondary" type="button">CERRAR</button></div>
     <button id="nexoPetHide" class="secondary" type="button" style="width:100%;margin-top:8px;display:none">OCULTAR MASCOTA</button>
   </div>`;
@@ -55,12 +55,12 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   adopt.addEventListener('click',()=>{
     active=true;try{localStorage.setItem('nexo.pet.chispa','1');}catch(_){}
     pet.visible=true;hero.classList.add('pet-active');syncPanel();close();
-    pet.userGreeting=clock.elapsedTime;
+    startRenderLoop();
     if(window.NexoMotion)window.NexoMotion.setGaze('front');
   });
   hide.addEventListener('click',()=>{
     active=false;try{localStorage.removeItem('nexo.pet.chispa');}catch(_){}
-    pet.visible=false;hero.classList.remove('pet-active');syncPanel();close();
+    pet.visible=false;hero.classList.remove('pet-active');stopRenderLoop();syncPanel();close();
   });
 
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
@@ -116,7 +116,6 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const tail=new THREE.Group();tail.position.set(-.39,.61,-.02);pet.add(tail);
   const tailPart=capsule(tail,'Cola',[0,.13,0],.075,.22,fur);tailPart.rotation.z=-.85;
   sphere(tail,'Punta',[0,.27,0],[.075,.075,.075],cream);
-  const petState={visible:active,userGreeting:-100};
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
 
@@ -147,9 +146,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     for(const along of [-.23,.23]){
       for(const side of [-.22,.22]){
         const hip=new THREE.Bone();hip.name='Chispa_'+(along>0?'delantera':'trasera')+'_'+(side>0?'derecha':'izquierda')+'_cadera';
-        hip.position.copy(axisPoint(along,side,height*.43));rootBone.add(hip);bones.push(hip);
-        const knee=new THREE.Bone();knee.name=hip.name+'_rodilla';knee.position.set(0,-height*.19,0);hip.add(knee);bones.push(knee);
-        const ankle=new THREE.Bone();ankle.name=hip.name+'_tobillo';ankle.position.set(0,-height*.16,0);knee.add(ankle);bones.push(ankle);
+        hip.position.copy(axisPoint(along,side,bounds.min.y+height*.70));rootBone.add(hip);bones.push(hip);
+        const knee=new THREE.Bone();knee.name=hip.name+'_rodilla';knee.position.set(0,-height*.22,0);hip.add(knee);bones.push(knee);
+        const ankle=new THREE.Bone();ankle.name=hip.name+'_tobillo';ankle.position.set(0,-height*.19,0);knee.add(ankle);bones.push(ankle);
         legs.push({hip,knee,ankle,along,side});
       }
     }
@@ -171,15 +170,19 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
           const leg=legs[j],anchor=axisPoint(leg.along,leg.side,height*.43);
           const alongDist=longAxis==='x'?Math.abs(vx-anchor.x):Math.abs(vz-anchor.z);
           const sideDist=longAxis==='x'?Math.abs(vz-anchor.z):Math.abs(vx-anchor.x);
-          const d=(alongDist/(length*.19))**2+(sideDist/(width*.25))**2;
+          const d=(alongDist/(length*.13))**2+(sideDist/(width*.16))**2;
           if(d<bestD){bestD=d;best=j;}
         }
         const base=1+best*3;
         // Influencia gradual: el torso permanece rígido y la transición hacia
         // cada pata se reparte entre cadera, rodilla y tobillo sin cortes duros.
-        const radial=smooth(2.8,0.65,bestD);
-        const lower=smooth(bounds.min.y+height*.56,bounds.min.y+height*.18,vy);
-        const influence=Math.min(.96,radial*lower);
+        const radial=smooth(1.45,.42,bestD);
+        const lower=smooth(bounds.min.y+height*.72,bounds.min.y+height*.30,vy);
+        const hipAnchor=axisPoint(legs[best].along,legs[best].side,bounds.min.y+height*.70);
+        const belowHip=smooth(height*.06,height*.27,hipAnchor.y-vy);
+        // Mantiene el vientre y el tronco rígidos: solo entran en el rig
+        // los vértices próximos a una pata y por debajo de su cadera.
+        const influence=Math.min(.94,radial*lower*belowHip);
         const ratio=(vy-bounds.min.y)/height;
         const kneeBlend=smooth(.48,.27,ratio);
         const ankleBlend=smooth(.24,.08,ratio);
@@ -225,106 +228,116 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     model.rotation.set(0,0,0);
     try{
       chispaRig=addProceduralLegRig(model,bounds);
-      console.info('NEXO PET: rig procedural de cuatro patas creado',chispaRig);
+      console.info('NEXO PET: rig de cuatro patas creado',chispaRig);
+      pet.userData.poseModel=model;
+      pet.children.forEach(child=>{child.visible=false;});
+      pet.add(model);
+      pet.userData.modelLoaded=true;
+      if(active)startRenderLoop();
     }catch(error){
-      console.warn('NEXO PET: no se pudo crear el rig de patas; se conserva el modelo original.',error);
+      // No ocultar el perro de respaldo si el GLB no admite el rig.
+      console.warn('NEXO PET: rig no compatible; se mantiene visible el perro de respaldo.',error);
+      model.traverse(node=>{if(node.isMesh&&node.geometry)node.geometry.dispose();});
     }
-    pet.userData.poseModel=model;
-    pet.children.forEach(child=>{child.visible=false;});
-    pet.add(model);
-    pet.userData.modelLoaded=true;
   },undefined,error=>{
     console.warn('NEXO PET: no se pudo cargar el modelo de Chispa; se mantiene el modelo de respaldo.',error);
   });
 
 
   const clock=new THREE.Clock();
-  let previousFrame=clock.getElapsedTime();
-  let nextInteraction=4+Math.random()*2,lastInteraction=-100;
-  // Ciclo corto y visible: sentado -> de pie -> sentado, con pausas aleatorias.
-  let posture=0,targetPosture=0,nextPostureAt=clock.getElapsedTime()+2+Math.random()*1.5;
-  // Caminata breve durante la fase de pie. El GLB no tiene esqueleto ni clips:
-  // se anima el desplazamiento del cuerpo sin fingir articulaciones inexistentes.
+  let previousFrame=0,frameHandle=0;
+  let nextInteraction=5+Math.random()*3,lastInteraction=-100;
+  let posture=0,targetPosture=0,nextPostureAt=clock.getElapsedTime()+9+Math.random()*5;
+  let nextWalkAt=clock.getElapsedTime()+3+Math.random()*4;
+  let walkUntil=0;
   const restingX=-1.05;
-  let walkStartedAt=-1,walkDuration=2.8,walkDirection=1;
+  let heroVisible=true;
   function resize(){const r=hero.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
-  const observer=new ResizeObserver(resize);observer.observe(hero);resize();
-  function animate(){
-    requestAnimationFrame(animate);
-    const t=clock.getElapsedTime();
-    const dt=Math.min(.05,Math.max(0,t-previousFrame));previousFrame=t;
-    if(active){
-      tail.rotation.z=Math.sin(t*5.2)*.55;
-      pet.position.y=Math.abs(Math.sin(t*2.2))*.012;
-      pet.scale.y=petBaseScale*(1+Math.sin(t*2.1)*.006);
-      pet.rotation.y=Math.sin(t*.72)*.055;
-      head.rotation.y=Math.sin(t*.8)*.10;
-      head.rotation.x=Math.sin(t*1.15)*.035;
-      legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*2+i*Math.PI)*.025;});
+  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(hero);resize();
+  function stopRenderLoop(){if(frameHandle){cancelAnimationFrame(frameHandle);frameHandle=0;}}
+  function startRenderLoop(){
+    if(!active||!heroVisible||document.hidden||frameHandle)return;
+    previousFrame=clock.getElapsedTime();
+    const frame=()=>{
+      frameHandle=0;
+      if(!active||!heroVisible||document.hidden)return;
+      const t=clock.getElapsedTime();
+      const dt=Math.min(.05,Math.max(0,t-previousFrame));previousFrame=t;
+      tail.rotation.z=Math.sin(t*5.2)*.48;
+      pet.position.x=restingX;
+      pet.position.y=Math.sin(t*2.2)*.006;
+      pet.scale.y=petBaseScale;
+      pet.rotation.y=Math.sin(t*.72)*.035;
+      head.rotation.y=Math.sin(t*.8)*.075;
+      head.rotation.x=Math.sin(t*1.15)*.025;
       if(t>=nextPostureAt){
         targetPosture=targetPosture?0:1;
-        nextPostureAt=t+(targetPosture?(5.8+Math.random()*1.4):(2.3+Math.random()*1.8));
-        if(targetPosture){
-          walkStartedAt=t;
-          walkDuration=2.6+Math.random()*.7;
-          walkDirection=Math.random()<.5?-1:1;
-        }
+        nextPostureAt=t+(targetPosture?(5+Math.random()*2):(8+Math.random()*5));
         if(window.NexoMotion)window.NexoMotion.setGaze('front');
       }
-      posture+=(targetPosture-posture)*(1-Math.exp(-dt*3.2));
+      posture+=(targetPosture-posture)*(1-Math.exp(-dt*2.2));
+      if(!targetPosture&&t>=nextWalkAt){
+        walkUntil=t+2.1+Math.random()*.8;
+        nextWalkAt=walkUntil+5+Math.random()*7;
+      }
+      const walking=targetPosture<.15&&t<walkUntil;
+      const gait=walking?Math.sin(t*5.0):0;
       const poseModel=pet.userData.poseModel;
-      const walking=targetPosture===1 && walkStartedAt>=0 && t-walkStartedAt<walkDuration;
-      let gait=0;
-      if(walking){
-        const progress=Math.max(0,Math.min(1,(t-walkStartedAt)/walkDuration));
-        gait=Math.sin(progress*Math.PI*8);
-        // Avanza y regresa suavemente, sin salir del espacio visual de Chispa.
-        pet.position.x=restingX+walkDirection*.58*Math.sin(progress*Math.PI);
-        pet.position.y=Math.abs(Math.sin(progress*Math.PI*8))*.018;
-        pet.rotation.y=walkDirection*(.16*Math.cos(progress*Math.PI));
-      }else{
-        pet.position.x=restingX;
-        pet.rotation.y=Math.sin(t*.72)*.055;
-      }
       if(poseModel){
-        const amount=posture;
-        poseModel.rotation.x=amount*.48+(walking?Math.abs(gait)*.025:0);
-        poseModel.rotation.z=walking?gait*.018:0;
-        poseModel.position.y=poseModel.userData.sitY-amount*.025+(walking?Math.abs(gait)*.012:0);
-        poseModel.position.z=poseModel.userData.sitZ+amount*.075;
-        // Escala constante: evita que el cuerpo y las patas se estiren como goma.
-        const scale=poseModel.userData.baseScale;
-        poseModel.scale.setScalar(scale);
+        // La postura se resuelve en las articulaciones; el tronco apenas acompaña.
+        poseModel.rotation.x=posture*.07+(walking?Math.abs(gait)*.012:0);
+        poseModel.rotation.z=0;
+        poseModel.position.y=poseModel.userData.sitY-posture*.018+(walking?Math.abs(gait)*.006:0);
+        poseModel.position.z=poseModel.userData.sitZ;
+        poseModel.scale.setScalar(poseModel.userData.baseScale);
       }
-      // Marcha de cuatro tiempos: cada pata recibe una fase distinta.
-      // Ajuste NEXO 1.0.137: ciclo independiente para las cuatro extremidades.
-      // Evita que las diagonales se muevan juntas como una sola pieza.
       if(chispaRig){
-        const cadence=t*5.6;
+        const cadence=t*4.8;
         chispaRig.legs.forEach(leg=>{
-          const fore=leg.along>0;
-          const right=leg.side>0;
-          const phaseOffset=(fore?0:Math.PI)+(right?Math.PI/2:0);
+          const fore=leg.along>0,right=leg.side>0;
+          // Caminata de cuatro apoyos, desfasada en cuartos de ciclo.
+          const phaseOffset=(fore?0:Math.PI)+(right?Math.PI/2:-Math.PI/2);
           const phase=cadence+phaseOffset;
           const swing=walking?Math.sin(phase):0;
-          const lift=walking?Math.pow(Math.max(0,Math.cos(phase)),1.35):0;
+          const lift=walking?Math.pow(Math.max(0,Math.cos(phase)),1.55):0;
           const axis=chispaRig.longAxis==='x'?'z':'x';
-          // Hombro/cadera adelanta y retrasa; rodilla recoge la pata
-          // durante el vuelo y el tobillo compensa el apoyo.
-          leg.hip.rotation[axis]=swing*.52;
-          leg.knee.rotation[axis]=-.035-lift*.62;
-          leg.ankle.rotation[axis]=-.13*swing+lift*.27;
+          const sitHind=posture*(fore?.08:-.48);
+          const sitKnee=posture*(fore?.04:.72);
+          leg.hip.rotation[axis]=swing*.34+sitHind;
+          leg.knee.rotation[axis]=lift*.72+sitKnee;
+          leg.ankle.rotation[axis]=-.18*swing-lift*.30-posture*(fore?.02:.18);
+        });
+      }else{
+        // Respaldo procedural: patas separadas, sin desplazamiento de cinta.
+        legs.forEach((leg,i)=>{
+          const fore=i<2;
+          const side=i%2===0?1:-1;
+          const phase=t*4.8+(fore?0:Math.PI)+(side>0?Math.PI/2:-Math.PI/2);
+          leg.rotation.z=(walking?Math.sin(phase)*.20:0)+posture*(fore?.02:-.20);
         });
       }
       if(t>=nextInteraction){
-        head.rotation.y=-.24;
+        head.rotation.y=-.20;
         if(window.NexoMotion)window.NexoMotion.setGaze('front');
-        lastInteraction=t;nextInteraction=t+5+Math.random()*3;
+        lastInteraction=t;nextInteraction=t+5+Math.random()*4;
       }
-      if(t-lastInteraction>1.3)head.rotation.y=Math.sin(t*.8)*.10;
-    }
-    renderer.render(scene,camera);
+      if(t-lastInteraction>1.2)head.rotation.y=Math.sin(t*.8)*.075;
+      renderer.render(scene,camera);
+      frameHandle=requestAnimationFrame(frame);
+    };
+    frameHandle=requestAnimationFrame(frame);
   }
-  animate();
-  window.NexoPet={show:()=>{active=true;pet.visible=true;hero.classList.add('pet-active');syncPanel();},hide:()=>{active=false;pet.visible=false;hero.classList.remove('pet-active');syncPanel();}};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRenderLoop();else startRenderLoop();});
+  if('IntersectionObserver' in window){
+    const visibilityObserver=new IntersectionObserver(entries=>{
+      heroVisible=!!entries[0]?.isIntersecting;
+      if(heroVisible)startRenderLoop();else stopRenderLoop();
+    });
+    visibilityObserver.observe(hero);
+  }
+  window.NexoPet={
+    show:()=>{active=true;pet.visible=true;try{localStorage.setItem('nexo.pet.chispa','1');}catch(_){}hero.classList.add('pet-active');syncPanel();startRenderLoop();},
+    hide:()=>{active=false;pet.visible=false;try{localStorage.removeItem('nexo.pet.chispa');}catch(_){}hero.classList.remove('pet-active');syncPanel();stopRenderLoop();}
+  };
+  if(active)startRenderLoop();
 })();
