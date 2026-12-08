@@ -353,7 +353,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const clock=new THREE.Clock();
   let previousFrame=0,frameHandle=0;
   let nextInteraction=5+Math.random()*3,lastInteraction=-100;
-  let posture=0,targetPosture=0,nextPostureAt=clock.getElapsedTime()+9+Math.random()*5;
+  // Postura recreada desde cero: de pie es el estado principal; sentarse es una pausa breve.
+  // No cambia el rig ni la asignación de vértices de las cuatro patas.
+  let posture=0,targetPosture=0,nextPostureAt=clock.getElapsedTime()+12+Math.random()*4;
   let nextWalkAt=clock.getElapsedTime()+3+Math.random()*4;
   let walkUntil=0;
   const restingX=-1.05;
@@ -375,10 +377,11 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       pet.rotation.y=Math.sin(t*.72)*.035;
       if(t>=nextPostureAt){
         targetPosture=targetPosture?0:1;
-        nextPostureAt=t+(targetPosture?(5+Math.random()*2):(8+Math.random()*5));
+        // Chispa permanece de pie la mayor parte del tiempo y se sienta solo un rato.
+        nextPostureAt=t+(targetPosture?(3.5+Math.random()*1.5):(18+Math.random()*9));
         if(window.NexoMotion)window.NexoMotion.setGaze('front');
       }
-      posture+=(targetPosture-posture)*(1-Math.exp(-dt*2.2));
+      posture+=(targetPosture-posture)*(1-Math.exp(-dt*1.65));
       if(!targetPosture&&t>=nextWalkAt){
         walkUntil=t+2.1+Math.random()*.8;
         nextWalkAt=walkUntil+5+Math.random()*7;
@@ -390,7 +393,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         // La postura se resuelve en las articulaciones; el tronco apenas acompaña.
         poseModel.rotation.x=posture*.07+(walking?Math.abs(gait)*.012:0);
         poseModel.rotation.z=0;
-        poseModel.position.y=poseModel.userData.sitY-posture*.018+(walking?Math.abs(gait)*.006:0);
+        // Al levantarse, el tronco recupera altura; al sentarse desciende suavemente.
+        poseModel.position.y=poseModel.userData.sitY+(1-posture)*.035-posture*.018+(walking?Math.abs(gait)*.006:0);
         poseModel.position.z=poseModel.userData.sitZ;
         poseModel.scale.setScalar(poseModel.userData.baseScale);
       }
@@ -404,11 +408,20 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
           const swing=walking?Math.sin(phase):0;
           const lift=walking?Math.pow(Math.max(0,Math.cos(phase)),1.55):0;
           const axis=chispaRig.longAxis==='x'?'z':'x';
-          const sitHind=posture*(fore?.08:-.48);
-          const sitKnee=posture*(fore?.04:.72);
-          leg.hip.rotation[axis]=swing*.34+sitHind;
-          leg.knee.rotation[axis]=lift*.72+sitKnee;
-          leg.ankle.rotation[axis]=-.18*swing-lift*.30-posture*(fore?.02:.18);
+          // Pose erguida nueva: extensión activa de las patas traseras y apoyo frontal.
+          // La pose sentada se mezcla encima sin sustituir ni resegmentar ninguna pata.
+          const standHip=fore?-.035:.20;
+          const standKnee=fore?.035:-.30;
+          const standAnkle=fore?.015:.10;
+          const sitHip=fore?.08:-.48;
+          const sitKnee=fore?.04:.72;
+          const sitAnkle=fore?.02:.18;
+          const hipPose=standHip*(1-posture)+sitHip*posture;
+          const kneePose=standKnee*(1-posture)+sitKnee*posture;
+          const anklePose=standAnkle*(1-posture)+sitAnkle*posture;
+          leg.hip.rotation[axis]=swing*.34+hipPose;
+          leg.knee.rotation[axis]=lift*.72+kneePose;
+          leg.ankle.rotation[axis]=-.18*swing-lift*.30-anklePose;
         });
       }
       if(t>=nextInteraction){
