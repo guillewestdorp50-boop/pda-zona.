@@ -284,6 +284,12 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
       const raw=geometry.index?Array.from(geometry.index.array):Array.from({length:count},(_,i)=>i);
       const body=[],limbs=[[],[],[],[]];
+      // La referencia visual de Chispa identifica la pata roja como la del
+      // lado izquierdo de pantalla. El modelo mira hacia la cámara (+Z), por
+      // lo que ese apoyo corresponde al lado X negativo. La pata azul (X+)
+      // queda expresamente fuera de este filtro.
+      const redLegIndex=longAxis==='z'?legs.findIndex(leg=>leg.side<0):-1;
+      let discardedRedRigidTriangles=0;
       for(let t=0;t+2<raw.length;t+=3){
         const a=raw[t],b=raw[t+1],c=raw[t+2];
         const avg=influences.map(arr=>(arr[a]+arr[b]+arr[c])/3);
@@ -296,7 +302,22 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         // El umbral mínimo y el límite vertical protegen el cuerpo.
         if(avg[best]>=.045 && triangleY<bounds.min.y+height*.78){
           limbs[best].push(a,b,c);legTriangles++;
-        }else body.push(a,b,c);
+        }else{
+          // Eliminar únicamente restos rígidos del apoyo rojo que quedaron
+          // pegados al tronco por debajo del umbral de rigging. Los triángulos
+          // ya asignados a la pata articulada se conservan intactos.
+          const redLeg=redLegIndex>=0?legs[redLegIndex]:null;
+          if(redLeg){
+            const cx=(pos.getX(a)+pos.getX(b)+pos.getX(c))/3;
+            const cz=(pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3;
+            const dx=(cx-redLeg.anchor.x)/(length*.13);
+            const dz=(cz-redLeg.anchor.z)/(width*.13);
+            const nearRedPaw=dx*dx+dz*dz<.90;
+            const pawHeight=triangleY<bounds.min.y+height*.24;
+            if(nearRedPaw&&pawHeight){discardedRedRigidTriangles++;continue;}
+          }
+          body.push(a,b,c);
+        }
       }
       sourceMaterials.set(geometry,mesh.material);
       const bodyMesh=makePart(geometry,body,(mesh.name||'Chispa')+'_tronco',-1);
@@ -322,7 +343,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     }
     if(!converted||!legTriangles||limbCounts.some(count=>count<3))throw new Error('No se pudieron separar las cuatro patas originales completas');
     model.userData.legRig={bones,legs,longAxis,height,length,width,removedTriangles,legTriangles};
-    console.info('NEXO PET: tronco y cuatro patas separados físicamente',model.userData.legRig);
+    console.info('NEXO PET: tronco y cuatro patas separados físicamente; restos rígidos rojos retirados', {...model.userData.legRig,discardedRedRigidTriangles});
     return model.userData.legRig;
   }
 
