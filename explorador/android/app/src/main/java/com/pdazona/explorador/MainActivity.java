@@ -906,8 +906,8 @@ public class MainActivity extends Activity {
                     URL url = new URL("https://raw.githubusercontent.com/guillewestdorp50-boop/pda-zona./exploradores-robot-lab/explorador/update-manifest.json");
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setRequestMethod("GET");
-                    connection.setConnectTimeout(15000);
-                    connection.setReadTimeout(20000);
+                    connection.setConnectTimeout(8000);
+                    connection.setReadTimeout(8000);
                     connection.setUseCaches(false);
                     connection.setRequestProperty("Cache-Control", "no-cache");
                     connection.setRequestProperty("Accept", "application/vnd.github+json");
