@@ -402,7 +402,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
           else if(routeAction==='lookLeft')routeTargetYaw=pet.rotation.y-.58;
           else routeTargetYaw=pet.rotation.y;
         }else{
-          const step=Math.min(distance,waypoint.speed*dt);
+          const approach=Math.min(1,distance/(waypoint.radius*2.8));
+          const step=Math.min(distance,waypoint.speed*approach*dt);
           pet.position.x+=(dx/distance)*step;
           pet.position.z+=(dz/distance)*step;
           routeTargetYaw=Math.atan2(dx,dz);
@@ -419,7 +420,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       const poseModel=pet.userData.poseModel;
       if(poseModel){
         // La postura se resuelve en las articulaciones; el tronco apenas acompaña.
-        poseModel.rotation.x=posture*.07+(sniffing?.10:0)+(walking?Math.abs(gait)*.012:0);
+        poseModel.rotation.x=posture*.07+(sniffing ? .10 : 0)+(walking?Math.abs(gait)*.012:0);
         poseModel.rotation.z=0;
         // Al levantarse, el tronco recupera altura; al sentarse desciende suavemente.
         poseModel.position.y=poseModel.userData.sitY+(1-posture)*.035-posture*.018+(walking?Math.abs(gait)*.006:0);
