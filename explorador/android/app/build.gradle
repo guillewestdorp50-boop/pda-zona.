@@ -1,4 +1,4 @@
-// NEXO 1.0.159: ajuste fino de paso frontal y audio de ladrido de Chispa.
+// NEXO 1.0.160: límites de espera del actualizador.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 159
-        versionName '1.0.159'
+        versionCode 160
+        versionName '1.0.160'
     }
 
     signingConfigs {
