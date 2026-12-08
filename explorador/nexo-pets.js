@@ -79,6 +79,18 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const petModelUrl='https://nexo-api-core.chazoncba.workers.dev/api/pet-model?v=1.0.157';
   const petLoader=new GLTFLoader();
   let mixer=null,actions={},currentAction=null,modelReady=false;
+  // Ladrido breve CC0, sincronizado exclusivamente con el clip Bark.
+  const barkAudio=new Audio('https://sfxmint.com/dl/animal-dog-bark-04.mp3');
+  barkAudio.preload='auto';
+  barkAudio.volume=0.58;
+  function playBarkSound(){
+    if(!active||!modelReady)return;
+    try{
+      barkAudio.currentTime=0;
+      const playback=barkAudio.play();
+      if(playback&&typeof playback.catch==='function')playback.catch(error=>console.warn('NEXO PET: el audio de ladrido fue bloqueado por el entorno.',error));
+    }catch(error){console.warn('NEXO PET: no se pudo iniciar el ladrido.',error);}
+  }
   const clock=new THREE.Clock();
   const clipsByName={};
   function playClip(name,fade=.22){
@@ -105,7 +117,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     const height=bounds.max.y-bounds.min.y;
     const modelScale=height>0?0.58/height:1;
     model.scale.setScalar(modelScale);
-    model.position.set(-center.x*modelScale,-bounds.min.y*modelScale,-center.z*modelScale);
+    model.position.set(-center.x*modelScale,-bounds.min.y*modelScale-0.012,-center.z*modelScale);
     model.rotation.set(0,0,0);
     model.traverse(node=>{
       if(node.isMesh){node.frustumCulled=false;node.castShadow=false;node.receiveShadow=false;}
@@ -159,9 +171,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   // Ruta alrededor de NEXO: z positivo pasa delante y z negativo por detrás.
   const route=[
     {x:-1.00,z:.28,pause:1.4,action:'Idle'},
-    {x:-.72,z:.62,pause:1.1,action:'Bark'},
-    {x:-.22,z:.72,pause:1.0,action:'Idle'},
-    {x:.55,z:.62,pause:1.2,action:'Idle'},
+    {x:-.72,z:.80,pause:1.1,action:'Bark'},
+    {x:-.22,z:.88,pause:1.0,action:'Idle'},
+    {x:.55,z:.80,pause:1.2,action:'Idle'},
     {x:1.02,z:.25,pause:1.4,action:'Idle'},
     {x:.78,z:-.42,pause:1.2,action:'Sit'},
     {x:.22,z:-.58,pause:1.0,action:'Idle'},
@@ -179,6 +191,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         routePhase='pause';routePauseUntil=t+waypoint.pause;
         routeTargetYaw=Math.atan2(-pet.position.x,-pet.position.z);
         playNamed(waypoint.action,.25);
+        if(waypoint.action==='Bark')playBarkSound();
       }else{
         const speed=waypoint.action==='Run'?.34:.20;
         const step=Math.min(distance,speed*dt);
