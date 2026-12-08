@@ -92,6 +92,42 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: JSON_HEADERS });
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/pet-model" && request.method === "GET") {
+      try {
+        const upstream = await fetch("https://vinish-models.pages.dev/dogs/beagle.glb", {
+          cf: { cacheTtl: 86400, cacheEverything: true }
+        });
+        if (!upstream.ok) {
+          console.error("NEXO pet model upstream error:", upstream.status);
+          return new Response("Modelo de Chispa temporalmente no disponible.", {
+            status: 502,
+            headers: {
+              "content-type": "text/plain; charset=utf-8",
+              "access-control-allow-origin": "*",
+              "cache-control": "no-store"
+            }
+          });
+        }
+        const headers = new Headers(upstream.headers);
+        headers.set("content-type", "model/gltf-binary");
+        headers.set("access-control-allow-origin", "*");
+        headers.set("access-control-allow-methods", "GET,OPTIONS");
+        headers.set("access-control-allow-headers", "Content-Type");
+        headers.set("cache-control", "public, max-age=86400");
+        return new Response(upstream.body, { status: 200, headers });
+      } catch (error) {
+        console.error("NEXO pet model proxy error:", String(error?.message || error).slice(0, 300));
+        return new Response("No se pudo obtener el modelo de Chispa.", {
+          status: 502,
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "access-control-allow-origin": "*",
+            "cache-control": "no-store"
+          }
+        });
+      }
+    }
+
     if (url.pathname === "/health" && request.method === "GET") {
       return json({ ok: true, service: "NEXO", aiConfigured: Boolean(env.AI), provider: "Cloudflare Workers AI", model: MODEL, voiceModel: VOICE_MODEL });
     }
