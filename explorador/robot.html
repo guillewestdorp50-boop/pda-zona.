@@ -364,8 +364,18 @@ function getActivePetContext(){
   };
  }catch(_){return null;}
 }
+function detectChispaRequest(text){
+ const t=String(text||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[.,!?¡¿;:]/g,' ').replace(/\\s+/g,' ').trim();
+ const addressesChispa=/(chispa|perro|mascota)/.test(t);
+ const asksNexo=/(nexo|podrias|podes|puedes|decile|decirle|pedile|pedirle|avisale|ordenale|decile)/.test(t);
+ if(!addressesChispa||!asksNexo)return null;
+ if(/(silencio|callad|no ladres|deje de ladrar|deja de ladrar|pare de ladrar|dejar de ladrar|no haga ruido|un ratito|un momento)/.test(t))return 'mute';
+ if(/(volv(a|e) a ladrar|pueda ladrar|puede ladrar|ladr(a|e) libremente|haga ruido|ladrar de nuevo|que ladre)/.test(t))return 'unmute';
+ return null;
+}
 async function sendToNexo(text){
  if(busy)return;
+ const chispaAction=detectChispaRequest(text);
  const command=String(text||"").trim().toLocaleLowerCase("es-AR");
  const normalizedCommand=command.replace(/[.,!?¡¿;:]/g,"").replace(/\s+/g," ").trim();
  if(normalizedCommand==="silencio chispa"||normalizedCommand==="silencio chispa un ratito"){
@@ -432,7 +442,7 @@ async function sendToNexo(text){
   const requestStartedAt=performance.now();
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,pet:getActivePetContext(),simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})()})
+   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,pet:getActivePetContext(),petActionRequest:chispaAction,simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})()})
   });
   const data=await response.json().catch(()=>({}));
   pending.remove();
