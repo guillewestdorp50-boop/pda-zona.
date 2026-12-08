@@ -1,4 +1,4 @@
-// NEXO 1.0.145: recuperar la detección estable de las cuatro patas articuladas de Chispa.
+// NEXO 1.0.146: habilitar selección y copia de mensajes en el chat.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 145
-        versionName '1.0.145'
+        versionCode 146
+        versionName '1.0.146'
     }
 
     signingConfigs {
