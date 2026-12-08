@@ -64,24 +64,15 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     pet.visible=false;hero.classList.remove('pet-active');stopRenderLoop();syncPanel();close();
   });
 
-  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-  renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.setClearColor(0x000000,0);
-  renderer.domElement.id='nexoPetCanvas';
-  hero.insertBefore(renderer.domElement,hero.querySelector('.hud'));
-
-  const scene=new THREE.Scene();
-  const camera=new THREE.PerspectiveCamera(34,1,.01,100);
-  camera.position.set(0,1.12,5.25);
-  scene.add(new THREE.HemisphereLight(0xffffff,0x55402d,2.1));
-  const key=new THREE.DirectionalLight(0xffedda,2.2);key.position.set(3,5,5);scene.add(key);
-  const fill=new THREE.DirectionalLight(0x8bdcff,1.1);fill.position.set(-4,2,2);scene.add(fill);
+  // Chispa comparte escena, cámara, renderer y depth buffer con el NEXO original.
+  const sharedScene=window.NexoScene;
+  if(!sharedScene){status.textContent='No se pudo inicializar la escena 3D compartida.';return;}
+  const {scene,camera,registerPetFrame}=sharedScene;
 
   // Chispa usa su GLB Beagle original: armature, pesos y clips del propio archivo.
   // No se crean huesos, no se resegmentan mallas y no se modifican vértices.
   // Modelo gratuito de Vinish.dev; licencia CC BY 4.0 (atribución al autor).
-  const pet=new THREE.Group();pet.position.set(-1.05,0,.12);pet.scale.setScalar(.66);scene.add(pet);
+  const pet=new THREE.Group();pet.position.set(-1.05,0,.28);pet.scale.setScalar(.66);scene.add(pet);
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
   // URL versionada: fuerza la descarga del Beagle nuevo y evita reutilizar respuestas HTTP del cuerpo anterior.
@@ -135,7 +126,6 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     }
     modelReady=true;
     playNamed('Idle',0);
-    if(active)startRenderLoop();
   },progress=>{
     if(progress&&progress.total>0){
       const percent=Math.round(progress.loaded/progress.total*100);
@@ -163,67 +153,53 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     status.textContent='No se pudo cargar Chispa · '+diagnostic;
   });
 
-  let previousFrame=0,frameHandle=0;
   let nextInteraction=8+Math.random()*5;
   let routeIndex=0,routePhase='walk',routePauseUntil=0;
   let routeTargetYaw=0,heroVisible=true;
+  // Ruta alrededor de NEXO: z positivo pasa delante y z negativo por detrás.
   const route=[
-    {x:-.70,z:.12,pause:2.0,action:'Idle'},
-    {x:-.68,z:-.15,pause:1.8,action:'Bark'},
-    {x:-.90,z:-.27,pause:2.8,action:'Idle'},
-    {x:-1.13,z:-.08,pause:2.0,action:'Sit'},
-    {x:-1.05,z:.12,pause:2.2,action:'Idle'}
+    {x:-1.00,z:.28,pause:1.4,action:'Idle'},
+    {x:-.72,z:.62,pause:1.1,action:'Bark'},
+    {x:-.22,z:.72,pause:1.0,action:'Idle'},
+    {x:.55,z:.62,pause:1.2,action:'Idle'},
+    {x:1.02,z:.25,pause:1.4,action:'Idle'},
+    {x:.78,z:-.42,pause:1.2,action:'Sit'},
+    {x:.22,z:-.58,pause:1.0,action:'Idle'},
+    {x:-.55,z:-.48,pause:1.3,action:'Idle'}
   ];
-  function resize(){
-    const r=hero.getBoundingClientRect();
-    renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);
-    camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);
-    camera.updateProjectionMatrix();
-  }
-  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(hero);resize();
-  function stopRenderLoop(){if(frameHandle){cancelAnimationFrame(frameHandle);frameHandle=0;}}
-  function startRenderLoop(){
-    if(!active||!heroVisible||document.hidden||frameHandle||!modelReady)return;
-    previousFrame=clock.getElapsedTime();
-    const frame=()=>{
-      frameHandle=0;
-      if(!active||!heroVisible||document.hidden)return;
-      const t=clock.getElapsedTime();
-      const dt=Math.min(.05,Math.max(0,t-previousFrame));previousFrame=t;
-      const waypoint=route[routeIndex];
-      if(routePhase==='walk'){
-        const dx=waypoint.x-pet.position.x,dz=waypoint.z-pet.position.z;
-        const distance=Math.hypot(dx,dz);
-        if(distance<.045){
-          routePhase='pause';routePauseUntil=t+waypoint.pause;
-          routeTargetYaw=Math.atan2(-pet.position.x,-pet.position.z);
-          playNamed(waypoint.action,.25);
-        }else{
-          const speed=waypoint.action==='Run'?.34:.20;
-          const step=Math.min(distance,speed*dt);
-          pet.position.x+=(dx/distance)*step;
-          pet.position.z+=(dz/distance)*step;
-          routeTargetYaw=Math.atan2(dx,dz);
-          playNamed('Walk',.18);
-        }
-      }else if(t>=routePauseUntil){
-        routeIndex=(routeIndex+1)%route.length;
-        routePhase='walk';
+  function startRenderLoop(){if(active&&modelReady)pet.visible=true;}
+  function stopRenderLoop(){pet.visible=false;}
+  function updatePet(dt,t){
+    if(!active||!heroVisible||document.hidden||!modelReady)return;
+    const waypoint=route[routeIndex];
+    if(routePhase==='walk'){
+      const dx=waypoint.x-pet.position.x,dz=waypoint.z-pet.position.z;
+      const distance=Math.hypot(dx,dz);
+      if(distance<.045){
+        routePhase='pause';routePauseUntil=t+waypoint.pause;
+        routeTargetYaw=Math.atan2(-pet.position.x,-pet.position.z);
+        playNamed(waypoint.action,.25);
+      }else{
+        const speed=waypoint.action==='Run'?.34:.20;
+        const step=Math.min(distance,speed*dt);
+        pet.position.x+=(dx/distance)*step;
+        pet.position.z+=(dz/distance)*step;
+        routeTargetYaw=Math.atan2(dx,dz);
+        playNamed('Walk',.18);
       }
-      const yawDelta=Math.atan2(Math.sin(routeTargetYaw-pet.rotation.y),Math.cos(routeTargetYaw-pet.rotation.y));
-      pet.rotation.y+=yawDelta*(1-Math.exp(-dt*4.5));
-      if(mixer)mixer.update(dt);
-      if(t>=nextInteraction){
-        // Alterna trote/carrera breves usando clips nativos, sin alterar el esqueleto.
-        if(routePhase==='walk'&&Math.random()<.35)playNamed(Math.random()<.5?'Trot':'Run',.2);
-        nextInteraction=t+10+Math.random()*8;
-      }
-      if(window.NexoMotion&&Math.random()<.001)window.NexoMotion.setGaze('front');
-      renderer.render(scene,camera);
-      frameHandle=requestAnimationFrame(frame);
-    };
-    frameHandle=requestAnimationFrame(frame);
+    }else if(t>=routePauseUntil){
+      routeIndex=(routeIndex+1)%route.length;
+      routePhase='walk';
+    }
+    const yawDelta=Math.atan2(Math.sin(routeTargetYaw-pet.rotation.y),Math.cos(routeTargetYaw-pet.rotation.y));
+    pet.rotation.y+=yawDelta*(1-Math.exp(-dt*4.5));
+    if(mixer)mixer.update(dt);
+    if(t>=nextInteraction){
+      if(routePhase==='walk'&&Math.random()<.35)playNamed(Math.random()<.5?'Trot':'Run',.2);
+      nextInteraction=t+10+Math.random()*8;
+    }
   }
+  registerPetFrame(updatePet);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRenderLoop();else startRenderLoop();});
   if('IntersectionObserver' in window){
     const visibilityObserver=new IntersectionObserver(entries=>{
