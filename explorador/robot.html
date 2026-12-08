@@ -292,6 +292,18 @@ function formatVoiceTime(ms){
  window.onNexoReplyCompleted=function(id){setNexoMode('');voiceState.textContent='LISTO';const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(!p)return;const b=p.querySelector('button');if(b){b.dataset.playing='false';b.textContent='▶';}const seek=p.querySelector('input');if(seek)seek.value=seek.max;};
  window.onNexoReplyError=function(id,message){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(p){const t=p.querySelector('time');if(t)t.textContent='AUDIO NO DISPONIBLE';}const m=history.find(x=>x.replyAudioId===id);if(m&&window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(nexoSpeechText(m.content));};
  function queueNexoVoiceReply(reply,timingLabel=null){
+  // Las órdenes pronunciadas por NEXO se ejecutan directamente en el control local de Chispa.
+  // No dependen del micrófono, de una nueva transcripción ni de otra llamada al Worker.
+  const petCommand=String(reply||'').trim().replace(/^NEXO\\s*[:：-]\\s*/i,'').toLocaleLowerCase('es-AR').replace(/[.,!?¡¿;:…]/g,'').replace(/\\s+/g,' ').trim();
+  try{
+   if(petCommand==='silencio chispa'||petCommand==='silencio chispa un ratito'){
+    if(window.NexoPet&&typeof window.NexoPet.muteBarking==='function')window.NexoPet.muteBarking();
+    else localStorage.setItem('nexo.pet.chispa.barkMuted','1');
+   }else if(petCommand==='gracias chispa'){
+    if(window.NexoPet&&typeof window.NexoPet.enableBarking==='function')window.NexoPet.enableBarking();
+    else localStorage.removeItem('nexo.pet.chispa.barkMuted');
+   }
+  }catch(e){}
   if(!window.AndroidAudio||typeof window.AndroidAudio.synthesizeReply!=='function'){addMessage(reply,'bot',null,timingLabel);if(window.AndroidSpeech&&window.AndroidSpeech.speak)window.AndroidSpeech.speak(nexoSpeechText(reply));return;}
   const id='reply_'+Date.now()+'_'+Math.floor(Math.random()*1000000);
   const item={role:'assistant',content:reply,replyAudioId:id};
