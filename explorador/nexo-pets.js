@@ -360,11 +360,12 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const route=[
     {x:-.70,z:.12,radius:.055,speed:.22,pause:1.5,action:'faceNexo'},
     {x:-.68,z:-.15,radius:.055,speed:.18,pause:1.1,action:'lookRight'},
-    {x:-.90,z:-.27,radius:.055,speed:.19,pause:1.8,action:'sniff'},
+    // Pausa ampliada para que el olfateo se perciba como una conducta completa.
+    {x:-.90,z:-.27,radius:.055,speed:.19,pause:3.6,action:'sniff'},
     {x:-1.13,z:-.08,radius:.055,speed:.20,pause:1.4,action:'faceNexo'},
     {x:restingX,z:.12,radius:.055,speed:.18,pause:2.2,action:'lookLeft'}
   ];
-  let routeIndex=0,routePhase='walk',routePauseUntil=0,routeAction='faceNexo';
+  let routeIndex=0,routePhase='walk',routePauseUntil=0,routePauseStarted=0,routeAction='faceNexo';
   let routeTargetYaw=0;
   let heroVisible=true;
   function resize(){const r=hero.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
@@ -395,6 +396,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         const distance=Math.hypot(dx,dz);
         if(distance<=waypoint.radius){
           routePhase='pause';
+          routePauseStarted=t;
           routePauseUntil=t+waypoint.pause;
           routeAction=waypoint.action;
           if(routeAction==='faceNexo')routeTargetYaw=Math.atan2(-pet.position.x,-pet.position.z);
@@ -416,11 +418,14 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       pet.rotation.y+=yawDelta*(1-Math.exp(-dt*5.5));
       const walking=routePhase==='walk'&&posture<.15;
       const sniffing=routePhase==='pause'&&routeAction==='sniff'&&t<routePauseUntil;
+      // Olfateo: mantiene el hocico orientado hacia el suelo y añade pequeñas
+      // inspiraciones rítmicas; no altera el GLB ni sustituye el modelo original.
+      const sniffPulse=sniffing?Math.max(0,Math.sin((t-routePauseStarted)*Math.PI*2*1.15)):0;
       const gait=walking?Math.sin(t*5.0):0;
       const poseModel=pet.userData.poseModel;
       if(poseModel){
         // La postura se resuelve en las articulaciones; el tronco apenas acompaña.
-        poseModel.rotation.x=posture*.07+(sniffing ? .10 : 0)+(walking?Math.abs(gait)*.012:0);
+        poseModel.rotation.x=posture*.07+(sniffing ? .19+sniffPulse*.045 : 0)+(walking?Math.abs(gait)*.012:0);
         poseModel.rotation.z=0;
         // Al levantarse, el tronco recupera altura; al sentarse desciende suavemente.
         // Elevar el tronco de forma visible en apoyo cuadrúpedo; el GLB de origen
@@ -449,9 +454,10 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
           const sitHip=fore?.08:-.48;
           const sitKnee=fore?.04:.72;
           const sitAnkle=fore?.02:.18;
-          const hipPose=standHip*(1-posture)+sitHip*posture;
-          const kneePose=standKnee*(1-posture)+sitKnee*posture;
-          const anklePose=standAnkle*(1-posture)+sitAnkle*posture;
+          const sniffFront=sniffing&&fore;
+          const hipPose=standHip*(1-posture)+sitHip*posture+(sniffFront?.075+sniffPulse*.025:0);
+          const kneePose=standKnee*(1-posture)+sitKnee*posture+(sniffFront?-.11-sniffPulse*.035:0);
+          const anklePose=standAnkle*(1-posture)+sitAnkle*posture+(sniffFront?.045:0);
           leg.hip.rotation[axis]=swing*.34+hipPose;
           leg.knee.rotation[axis]=lift*.72+kneePose;
           leg.ankle.rotation[axis]=-.18*swing-lift*.30-anklePose;
