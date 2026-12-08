@@ -1,4 +1,4 @@
-// NEXO 1.0.142: asignación de triángulos ambiguos de patas al apoyo más cercano.
+// NEXO 1.0.144: eliminar mascota de respaldo y conservar Chispa Cavalier.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 143
-        versionName '1.0.143'
+        versionCode 144
+        versionName '1.0.144'
     }
 
     signingConfigs {
