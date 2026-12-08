@@ -219,6 +219,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     const smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};
     const skeleton=new THREE.Skeleton(bones);
     let converted=0,removedTriangles=0,legTriangles=0;
+    const limbCounts=[0,0,0,0];
     const makePart=(sourceGeometry,indices,name,legIndex)=>{
       if(!indices.length)return null;
       const part=sourceGeometry.clone();
@@ -307,13 +308,16 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         bodyMesh.geometry.attributes.skinWeight.needsUpdate=true;
       }
       limbs.forEach((indices,i)=>{
-        if(indices.length)makePart(geometry,indices,(mesh.name||'Chispa')+'_pata_articulada_'+(i+1),i);
+        if(indices.length){
+          limbCounts[i]+=indices.length;
+          makePart(geometry,indices,(mesh.name||'Chispa')+'_pata_articulada_'+(i+1),i);
+        }
       });
       removedTriangles+=raw.length/3-body.length/3;
       mesh.parent.remove(mesh);mesh.geometry.dispose();converted++;
       geometry.dispose();
     }
-    if(!converted||!legTriangles||limbs.some(indices=>indices.length<3))throw new Error('No se pudieron separar las cuatro patas originales completas');
+    if(!converted||!legTriangles||limbCounts.some(count=>count<3))throw new Error('No se pudieron separar las cuatro patas originales completas');
     model.userData.legRig={bones,legs,longAxis,height,length,width,removedTriangles,legTriangles};
     console.info('NEXO PET: tronco y cuatro patas separados físicamente',model.userData.legRig);
     return model.userData.legRig;
