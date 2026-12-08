@@ -200,6 +200,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
       const skinned=new THREE.SkinnedMesh(geometry,mesh.material);
       skinned.name=mesh.name||'Chispa_mesh_rig';
+      skinned.userData.nexoRiggedMesh=true;
       skinned.position.set(0,0,0);skinned.quaternion.identity();skinned.scale.set(1,1,1);
       mesh.visible=false;model.add(skinned);
       model.updateMatrixWorld(true);
@@ -209,6 +210,12 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       converted++;
     });
     if(!converted)throw new Error('No se encontraron mallas compatibles para el rig de Chispa');
+    // El GLB original puede dejar visibles piezas rígidas (incluidas patas fijas).
+    // Una vez creada la copia deformable, ocultamos todas las mallas fuente para
+    // que solo se renderice una geometría: la versión articulada del rig.
+    model.traverse(node=>{
+      if(node.isMesh && !node.userData.nexoRiggedMesh) node.visible=false;
+    });
     model.userData.legRig={bones,legs,longAxis,height,length,width};
     return model.userData.legRig;
   }
