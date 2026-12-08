@@ -100,6 +100,47 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   }
   const clock=new THREE.Clock();
   const clipsByName={};
+  // Capas procedurales aditivas: no sustituyen ni editan los seis clips originales.
+  // Solo se activan si el GLB expone huesos con nombres reconocibles.
+  let petHeadBone=null,petTailBones=[],petEarBones=[];
+  let nextHeadTilt=14,nextSniff=22,headTiltUntil=0,sniffUntil=0;
+  function discoverPetBones(root){
+    root.traverse(node=>{
+      if(!node.isBone)return;
+      const key=String(node.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+      if(!petHeadBone&&/(head|skull)/.test(key))petHeadBone=node;
+      if(/tail/.test(key))petTailBones.push(node);
+      if(/ear/.test(key))petEarBones.push(node);
+    });
+    console.info('NEXO PET: capas procedurales disponibles',{
+      head:petHeadBone?.name||null,
+      tail:petTailBones.map(b=>b.name),
+      ears:petEarBones.map(b=>b.name)
+    });
+  }
+  const petAxisX=new THREE.Vector3(1,0,0);
+  const petAxisY=new THREE.Vector3(0,1,0);
+  const petAxisZ=new THREE.Vector3(0,0,1);
+  function applyPetProceduralPose(t){
+    if(!mixer)return;
+    if(t>=nextHeadTilt){headTiltUntil=t+1.25;nextHeadTilt=t+17+Math.random()*13;}
+    if(t>=nextSniff){sniffUntil=t+1.65;nextSniff=t+24+Math.random()*18;}
+    const tilt= t<headTiltUntil ? Math.sin(((headTiltUntil-t)/1.25)*Math.PI)*.16 : 0;
+    const sniff= t<sniffUntil ? Math.sin(((sniffUntil-t)/1.65)*Math.PI*3)*.105 : 0;
+    if(petHeadBone&&(tilt||sniff)){
+      const q=new THREE.Quaternion().setFromAxisAngle(petAxisZ,tilt)
+        .multiply(new THREE.Quaternion().setFromAxisAngle(petAxisX,sniff));
+      petHeadBone.quaternion.multiply(q);
+    }
+    const wag=(routePhase==='walk'?.23:.105)*Math.sin(t*6.4);
+    for(const bone of petTailBones){
+      bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(petAxisZ,wag));
+    }
+    const earSwing=.035*Math.sin(t*3.1);
+    for(const bone of petEarBones){
+      bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(petAxisX,earSwing));
+    }
+  }
   function playClip(name,fade=.22){
     if(!mixer||!clipsByName[name])return;
     const next=clipsByName[name];
@@ -130,6 +171,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       if(node.isMesh){node.frustumCulled=false;node.castShadow=false;node.receiveShadow=false;}
     });
     pet.add(model);
+    discoverPetBones(model);
     mixer=new THREE.AnimationMixer(model);
     for(const clip of gltf.animations){
       clipsByName[clip.name]=mixer.clipAction(clip);
@@ -214,6 +256,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     const yawDelta=Math.atan2(Math.sin(routeTargetYaw-pet.rotation.y),Math.cos(routeTargetYaw-pet.rotation.y));
     pet.rotation.y+=yawDelta*(1-Math.exp(-dt*4.5));
     if(mixer)mixer.update(dt);
+    // La pose se aplica después del mixer: cada fotograma vuelve a partir del clip,
+    // evitando acumulación de rotaciones o alteraciones permanentes del esqueleto.
+    applyPetProceduralPose(t);
     if(t>=nextInteraction){
       if(routePhase==='walk'&&Math.random()<.35)playNamed(Math.random()<.5?'Trot':'Run',.2);
       nextInteraction=t+10+Math.random()*8;
