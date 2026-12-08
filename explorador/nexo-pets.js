@@ -330,14 +330,17 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       pet.userData.modelLoaded=true;
       if(active)startRenderLoop();
     }catch(error){
-      // No presentar como funcional un Chispa sin articulaciones. No hay
-      // mascota geométrica alternativa ni Cavalier inmóvil como falso éxito.
-      console.error('NEXO PET: no se pudo crear el rig articulado de Chispa.',error);
-      pet.userData.poseModel=null;
-      pet.userData.modelLoaded=false;
-      pet.visible=false;
+      // Conservar siempre el GLB auténtico: si falla el rig, Chispa permanece
+      // visible sin articulación en lugar de desaparecer. No se crea reemplazo.
+      console.error('NEXO PET: Chispa cargó, pero falló el rig de cuatro patas.',error);
+      chispaRig=null;
+      pet.userData.poseModel=model;
+      pet.userData.modelLoaded=true;
+      pet.add(model);
+      pet.visible=active;
       const status=panel.querySelector('#nexoPetStatus');
-      if(status)status.textContent='No se pudieron inicializar las cuatro patas de Chispa. No se mostrará una versión inmóvil.';
+      if(status)status.textContent='Chispa está con NEXO. La movilidad de sus patas necesita un ajuste: '+(error?.message||'falló la inicialización del rig')+'.';
+      if(active)startRenderLoop();
     }
   },undefined,error=>{
     console.error('NEXO PET: no se pudo cargar el modelo auténtico de Chispa.',error);
