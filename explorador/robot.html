@@ -685,7 +685,7 @@ async function checkNexoUpdate(manual = false) {
         try { delete window[callback]; } catch (_) { window[callback] = undefined; }
         if (error) reject(error); else resolve(payload);
       };
-      const timer = setTimeout(() => finish(new Error('La consulta a GitHub superó el tiempo de espera.')), 25000);
+      const timer = setTimeout(() => finish(new Error('La consulta a GitHub superó el tiempo de espera.')), 20000);
       window[callback] = payload => {
         if (payload && payload.ok === true && Array.isArray(payload.releases)) finish(null, payload.releases);
         else finish(new Error(payload && payload.error ? payload.error : 'GitHub no devolvió versiones válidas.'));
