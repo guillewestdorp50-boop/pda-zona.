@@ -182,8 +182,14 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       status.textContent='Chispa cargó, pero faltan clips: '+missing.join(', ');
       console.error('NEXO PET: faltan animaciones esperadas',missing,Object.keys(clipsByName));
     }else{
-      status.textContent='Chispa listo · 6 animaciones originales y esqueleto activo';
-      console.info('NEXO PET: Beagle GLB cargado con armature y clips originales',Object.keys(clipsByName));
+      const extraGestures=[];
+      if(petTailBones.length)extraGestures.push('cola');
+      if(petHeadBone)extraGestures.push('cabeza');
+      if(petEarBones.length)extraGestures.push('orejas');
+      status.textContent='Chispa listo · 6 animaciones originales'+(extraGestures.length?' + gestos automáticos: '+extraGestures.join(', '):'');
+      console.info('NEXO PET: Beagle GLB cargado con clips originales y gestos compatibles',{
+        clips:Object.keys(clipsByName),extraGestures
+      });
     }
     modelReady=true;
     playNamed('Idle',0);
