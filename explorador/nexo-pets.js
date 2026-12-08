@@ -136,10 +136,31 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     modelReady=true;
     playNamed('Idle',0);
     if(active)startRenderLoop();
-  },undefined,error=>{
-    console.error('NEXO PET: no se pudo cargar el GLB de Beagle.',error);
+  },progress=>{
+    if(progress&&progress.total>0){
+      const percent=Math.round(progress.loaded/progress.total*100);
+      status.textContent='Descargando modelo original… '+percent+'%';
+    }else if(progress&&progress.loaded>0){
+      status.textContent='Recibiendo modelo original… '+Math.round(progress.loaded/1024)+' KB';
+    }
+  },error=>{
+    const target=error&&error.target?error.target:null;
+    const details=[];
+    if(target&&Number.isFinite(target.status)&&target.status)details.push('HTTP '+target.status);
+    if(target&&target.responseURL)details.push('URL '+target.responseURL.split('?')[0]);
+    if(error&&error.name&&error.name!=='ProgressEvent')details.push(error.name);
+    if(error&&error.message)details.push(error.message);
+    if(!details.length&&error&&error.type)details.push('Evento '+error.type);
+    details.push(navigator.onLine?'red: conectada':'red: sin conexión');
+    const diagnostic=details.join(' · ').slice(0,220);
+    console.error('NEXO PET: fallo real al cargar GLB de Chispa.',{
+      diagnostic,error,
+      userAgent:navigator.userAgent,
+      pageOrigin:location.origin,
+      modelUrl:petModelUrl
+    });
     pet.visible=false;
-    status.textContent='No se pudo cargar el modelo de Chispa. No se mostrará un reemplazo.';
+    status.textContent='No se pudo cargar Chispa · '+diagnostic;
   });
 
   let previousFrame=0,frameHandle=0;
