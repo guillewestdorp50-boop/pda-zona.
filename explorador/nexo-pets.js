@@ -37,7 +37,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   panel.innerHTML=`<div id="nexoPetsCard" role="dialog" aria-modal="true" aria-label="Mascotas de NEXO">
     <h2>COMPAÑEROS · PETS</h2>
     <p>Elegí un compañero para que comparta el espacio con NEXO. Sus movimientos y reacciones suceden en la misma escena.</p>
-    <div class="nexo-pet-option"><div class="nexo-pet-icon">🐶</div><div><strong>CHISPA · CAVALIER</strong><small>Cavalier King Charles Spaniel · compañero de NEXO</small></div></div>
+    <div class="nexo-pet-option"><div class="nexo-pet-icon">🐶</div><div><strong>CHISPA · CAVALIER</strong><small>Cavalier King Charles Spaniel · compañero de NEXO</small><small id="nexoPetStatus" aria-live="polite"></small></div></div>
     <div class="nexo-pet-actions"><button id="nexoPetAdopt" type="button">SUMAR A CHISPA</button><button id="nexoPetClose" class="secondary" type="button">CERRAR</button></div>
     <button id="nexoPetHide" class="secondary" type="button" style="width:100%;margin-top:8px;display:none">OCULTAR MASCOTA</button>
   </div>`;
@@ -77,45 +77,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const key=new THREE.DirectionalLight(0xffedda,2.2);key.position.set(3,5,5);scene.add(key);
   const fill=new THREE.DirectionalLight(0x8bdcff,1.1);fill.position.set(-4,2,2);scene.add(fill);
 
-  const fur=new THREE.MeshStandardMaterial({color:0xb9783e,roughness:.78});
-  const cream=new THREE.MeshStandardMaterial({color:0xf0d6ad,roughness:.82});
-  const dark=new THREE.MeshStandardMaterial({color:0x34251e,roughness:.5});
-  const noseMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.28});
-  const eyeMat=new THREE.MeshStandardMaterial({color:0x17120f,roughness:.18});
-  const collarMat=new THREE.MeshStandardMaterial({color:0x36cde3,metalness:.28,roughness:.3,emissive:0x087b8b,emissiveIntensity:.25});
-  const sphere=(parent,name,pos,scale,material)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),material);m.name=name;m.position.set(...pos);m.scale.set(...scale);parent.add(m);return m;};
-  const capsule=(parent,name,pos,radius,length,material)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(radius,length,5,12),material);m.name=name;m.position.set(...pos);parent.add(m);return m;};
-
+  // Chispa es el Cavalier King Charles Spaniel cargado desde el GLB.
+  // No se crea ningún perro geométrico de respaldo: si el GLB falla, no aparece otro modelo.
   const pet=new THREE.Group();pet.position.set(-1.05,0,.12);pet.scale.setScalar(.66);scene.add(pet);
-  sphere(pet,'Cuerpo',[0,.48,0],[.43,.31,.29],fur);
-  sphere(pet,'Pecho',[.22,.43,.19],[.22,.25,.17],cream);
-  const head=new THREE.Group();head.position.set(.28,.79,.08);pet.add(head);
-  sphere(head,'Cabeza',[0,0,0],[.32,.31,.29],fur);
-  sphere(head,'Hocico',[.07,-.105,.245],[.19,.12,.13],cream);
-  sphere(head,'Nariz',[.075,-.065,.36],[.075,.052,.045],noseMat);
-  for(const side of [-1,1]){
-    sphere(head,'Ojo',[side*.145,.075,.25],[.042,.052,.025],eyeMat);
-    sphere(head,'Brillo',[side*.155,.095,.273],[.012,.014,.008],cream);
-    const ear=sphere(head,'Oreja',[side*.235,.245,.02],[.115,.205,.10],dark);
-    ear.rotation.z=side*-.22;
-    const inner=sphere(head,'Interior oreja',[side*.235,.235,.105],[.06,.13,.018],fur);
-    inner.rotation.z=side*-.22;
-  }
-  const collar=new THREE.Mesh(new THREE.TorusGeometry(.22,.035,10,28),collarMat);
-  collar.position.set(.02,.62,.09);collar.rotation.x=Math.PI/2.3;pet.add(collar);
-  sphere(pet,'Medalla',[.05,.59,.31],[.065,.07,.025],collarMat);
-  const legs=[];
-  for(const x of [-.27,.28]){
-    for(const z of [-.16,.18]){
-      const leg=new THREE.Group();leg.position.set(x,.31,z);pet.add(leg);
-      capsule(leg,'Pata',[0,-.14,0],.085,.17,fur);
-      sphere(leg,'Pata inferior',[0,-.25,.025],[.10,.07,.12],cream);
-      legs.push(leg);
-    }
-  }
-  const tail=new THREE.Group();tail.position.set(-.39,.61,-.02);pet.add(tail);
-  const tailPart=capsule(tail,'Cola',[0,.13,0],.075,.22,fur);tailPart.rotation.z=-.85;
-  sphere(tail,'Punta',[0,.27,0],[.075,.075,.075],cream);
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
 
@@ -369,12 +333,21 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       pet.userData.modelLoaded=true;
       if(active)startRenderLoop();
     }catch(error){
-      // No ocultar el perro de respaldo si el GLB no admite el rig.
-      console.warn('NEXO PET: rig no compatible; se mantiene visible el perro de respaldo.',error);
-      model.traverse(node=>{if(node.isMesh&&node.geometry)node.geometry.dispose();});
+      // El GLB sigue siendo Chispa aunque el rig falle: mostrarlo sin articulación,
+      // nunca sustituirlo por una mascota geométrica de respaldo.
+      console.error('NEXO PET: Chispa cargó, pero no se pudo crear el rig articulado.',error);
+      pet.userData.poseModel=model;
+      pet.add(model);
+      pet.userData.modelLoaded=true;
+      const status=panel.querySelector('#nexoPetStatus');
+      if(status)status.textContent='Chispa está cargado, pero sus articulaciones no pudieron inicializarse.';
+      if(active)startRenderLoop();
     }
   },undefined,error=>{
-    console.warn('NEXO PET: no se pudo cargar el modelo de Chispa; se mantiene el modelo de respaldo.',error);
+    console.error('NEXO PET: no se pudo cargar el modelo auténtico de Chispa.',error);
+    pet.visible=false;
+    const status=panel.querySelector('#nexoPetStatus');
+    if(status)status.textContent='No se pudo cargar Chispa. No se mostrará otra mascota como reemplazo.';
   });
 
 
@@ -397,13 +370,10 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       if(!active||!heroVisible||document.hidden)return;
       const t=clock.getElapsedTime();
       const dt=Math.min(.05,Math.max(0,t-previousFrame));previousFrame=t;
-      tail.rotation.z=Math.sin(t*5.2)*.48;
       pet.position.x=restingX;
       pet.position.y=Math.sin(t*2.2)*.006;
       pet.scale.y=petBaseScale;
       pet.rotation.y=Math.sin(t*.72)*.035;
-      head.rotation.y=Math.sin(t*.8)*.075;
-      head.rotation.x=Math.sin(t*1.15)*.025;
       if(t>=nextPostureAt){
         targetPosture=targetPosture?0:1;
         nextPostureAt=t+(targetPosture?(5+Math.random()*2):(8+Math.random()*5));
@@ -441,21 +411,11 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
           leg.knee.rotation[axis]=lift*.72+sitKnee;
           leg.ankle.rotation[axis]=-.18*swing-lift*.30-posture*(fore?.02:.18);
         });
-      }else{
-        // Respaldo procedural: patas separadas, sin desplazamiento de cinta.
-        legs.forEach((leg,i)=>{
-          const fore=i<2;
-          const side=i%2===0?1:-1;
-          const phase=t*4.8+(fore?0:Math.PI)+(side>0?Math.PI/2:-Math.PI/2);
-          leg.rotation.z=(walking?Math.sin(phase)*.20:0)+posture*(fore?.02:-.20);
-        });
       }
       if(t>=nextInteraction){
-        head.rotation.y=-.20;
         if(window.NexoMotion)window.NexoMotion.setGaze('front');
         lastInteraction=t;nextInteraction=t+5+Math.random()*4;
       }
-      if(t-lastInteraction>1.2)head.rotation.y=Math.sin(t*.8)*.075;
       renderer.render(scene,camera);
       frameHandle=requestAnimationFrame(frame);
     };
