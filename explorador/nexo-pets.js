@@ -84,7 +84,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const pet=new THREE.Group();pet.position.set(-1.05,0,.12);pet.scale.setScalar(.66);scene.add(pet);
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
-  const petModelUrl='https://vinish-models.pages.dev/dogs/beagle.glb';
+  // URL versionada: fuerza la descarga del Beagle nuevo y evita reutilizar respuestas HTTP del cuerpo anterior.
+  const petModelUrl='https://vinish-models.pages.dev/dogs/beagle.glb?v=1.0.154-beagle-only';
   const petLoader=new GLTFLoader();
   let mixer=null,actions={},currentAction=null,modelReady=false;
   const clock=new THREE.Clock();
