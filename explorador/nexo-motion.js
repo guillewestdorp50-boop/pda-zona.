@@ -278,3 +278,5 @@ import * as THREE from 'three';
   const oldViewer=document.getElementById('nexoModel'); if(oldViewer) oldViewer.style.display='none';
   animate();
 })();
+
+// Disparador de compilación aislada para validar la postura sentada; no modifica el comportamiento.
