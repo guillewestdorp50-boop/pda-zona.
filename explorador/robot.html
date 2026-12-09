@@ -202,6 +202,82 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 @media(max-width:520px){.hero .nexo-window-scene{width:30%;height:39%;top:10%;right:4%}}
 @media(prefers-reduced-motion:reduce){.nexo-window-scene .bird{animation:none!important;left:55%;opacity:.6}}
 
+
+/* 1.0.175 · ventana con profundidad, materiales y vegetación más natural */
+.nexo-window-scene .window-frame{
+  border:clamp(7px,1.5vw,13px) solid #7899a5;
+  border-bottom-width:clamp(10px,2vw,17px);
+  border-radius:9px;
+  background:linear-gradient(135deg,#d8edf0 0%,#688d9b 18%,#b9d5d9 43%,#456d7b 70%,#d7e9e9 100%);
+  box-shadow:0 0 0 1px #e8fbff99,inset 2px 2px 5px #fff9,inset -5px -6px 12px #061b2b99,0 9px 22px #0009;
+}
+.nexo-window-scene .garden-sky{
+  background:
+    radial-gradient(ellipse at 74% 17%,#fff9d8 0 2.7%,#fff4c455 3.2%,transparent 12%),
+    linear-gradient(180deg,#78b8d8 0%,#a9d0dc 38%,#d6e1d2 73%,#a6bd9c 100%);
+  overflow:hidden;
+}
+.nexo-window-scene .garden-sky:before{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(112deg,transparent 0 17px,#ffffff08 18px 19px,transparent 20px 36px),
+    linear-gradient(90deg,#17374a22,transparent 24%,transparent 75%,#17374a22);
+}
+.nexo-window-scene .sun{
+  width:8%;left:70%;top:12%;background:#fff8d9;
+  box-shadow:0 0 10px 4px #fff5c766,0 0 28px 12px #fff0b833;
+}
+.nexo-window-scene .distant-hills{
+  bottom:22%;height:40%;opacity:1;
+  background:
+    linear-gradient(180deg,#8eaa9a,#597d70);
+  clip-path:polygon(0 62%,9% 47%,19% 55%,30% 20%,43% 48%,55% 13%,68% 49%,80% 26%,91% 52%,100% 40%,100% 100%,0 100%);
+  filter:drop-shadow(0 -5px 8px #e2f1e755);
+}
+.nexo-window-scene .lawn{
+  height:35%;bottom:0;
+  background:
+    repeating-linear-gradient(83deg,transparent 0 7px,#d1e4a018 8px 9px,transparent 10px 17px),
+    linear-gradient(180deg,#91b47a 0%,#668e5c 35%,#365d43 100%);
+  clip-path:polygon(0 13%,18% 22%,36% 8%,54% 19%,74% 5%,100% 16%,100% 100%,0 100%);
+}
+.nexo-window-scene .tree{
+  bottom:18%;height:61%;width:25%;
+  filter:drop-shadow(7px 5px 5px #102b2844);
+}
+.nexo-window-scene .tree:before{
+  left:44%;width:12%;height:54%;
+  background:linear-gradient(90deg,#493c31 0%,#87674b 28%,#b18b61 48%,#654b37 75%,#3e342d 100%);
+  border-radius:3px 4px 2px 2px;
+  box-shadow:2px 0 0 #d1a87944;
+}
+.nexo-window-scene .tree:after{
+  left:-7%;top:-2%;width:114%;height:72%;
+  border-radius:48% 52% 43% 57%;
+  background:
+    radial-gradient(ellipse at 24% 30%,#b3c99a 0 8%,transparent 26%),
+    radial-gradient(ellipse at 65% 22%,#91b17e 0 12%,transparent 30%),
+    radial-gradient(ellipse at 43% 52%,#668e62 0 20%,transparent 43%),
+    radial-gradient(ellipse at 76% 60%,#426e50 0 17%,transparent 39%),
+    radial-gradient(ellipse at 30% 72%,#527b54 0 18%,transparent 40%),
+    radial-gradient(ellipse at 52% 42%,#789d6e 0 30%,#355e46 78%);
+  box-shadow:inset -9px -10px 14px #173d2d55, inset 4px 3px 8px #e4f2c933;
+}
+.nexo-window-scene .tree.one{left:5%;height:62%;width:26%}
+.nexo-window-scene .tree.two{right:5%;height:69%;width:28%;transform:scale(.92)}
+.nexo-window-scene .window-mullion-v{
+  width:5px;background:linear-gradient(90deg,#456b7a,#d8f3f3 28%,#8eb9c4 55%,#355d6c);
+  box-shadow:1px 0 3px #08233688;
+}
+.nexo-window-scene .window-mullion-h{
+  height:5px;background:linear-gradient(180deg,#456b7a,#d8f3f3 28%,#8eb9c4 55%,#355d6c);
+  box-shadow:0 1px 3px #08233688;
+}
+.nexo-window-scene .glass-glint{
+  position:absolute;inset:0;z-index:3;pointer-events:none;
+  background:linear-gradient(118deg,#ffffff20 0%,transparent 23%,transparent 70%,#ffffff12 82%,transparent 100%);
+}
+.nexo-window-scene .bird{filter:drop-shadow(0 1px 2px #173447);opacity:.8}
+
 </style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 </head>
