@@ -133,12 +133,12 @@ import * as THREE from 'three';
     capsule(hand,'Pulgar',[side*-0.105,-0.07,0.015],0.025,0.055,whiteShade);
   }
 
-  const legs=[], feet=[];
+  const legs=[], knees=[], feet=[];
   for(const side of [-1,1]){
     const hip=new THREE.Group(); hip.position.set(side*0.145,0.59,0); root.add(hip); legs.push(hip);
     sphere(hip,'Cadera',[0,0,0],[0.13,0.13,0.13],graphite);
     capsule(hip,'Muslo',[0,-0.15,0],0.085,0.16,whiteShade);
-    const knee=new THREE.Group(); knee.position.set(0,-0.29,0); hip.add(knee);
+    const knee=new THREE.Group(); knee.position.set(0,-0.29,0); hip.add(knee); knees.push(knee);
     sphere(knee,'Rodilla',[0,0,0.015],[0.105,0.10,0.105],graphite);
     sphere(knee,'Tapa rodilla',[0,0,0.09],[0.055,0.055,0.025],cyan);
     capsule(knee,'Pantorrilla',[0,-0.16,0],0.09,0.16,white);
@@ -154,6 +154,9 @@ import * as THREE from 'three';
   root.position.y -= robotGroundBounds.min.y;
   let petFrameUpdate = null;
   const mode={value:'idle',gaze:'front'};
+  // Pose sentada opcional: reutiliza los pivotes ya existentes, sin alterar geometrías ni mallas.
+  let poseBlend=0, poseTarget=0, manualPose=false;
+  let sitUntil=0, nextSitAt=65+Math.random()*35;
   let autoGazeUntil=0, autoGaze='front', nextGazeAt=4.5;
   const clock=new THREE.Clock();
   let blinkStart=-1, blinkLength=0.16, nextBlink=2.6+Math.random()*2.5;
@@ -191,6 +194,18 @@ import * as THREE from 'three';
       if(elapsed>=handGestureDuration){handGestureStart=-1;handPose=0;}
     }
     const inspectingHands=handPose>0.02;
+    // NEXO puede sentarse ocasionalmente cuando está en reposo; nunca interrumpe voz ni escucha.
+    if(!manualPose && poseTarget===0 && poseBlend<0.03 && t>=nextSitAt && mode.value==='idle' && handGestureStart<0){
+      poseTarget=1;
+      sitUntil=t+12+Math.random()*4;
+    }
+    if(!manualPose && poseTarget===1 && t>=sitUntil && mode.value==='idle'){
+      poseTarget=0;
+      sitUntil=0;
+      nextSitAt=t+180+Math.random()*100;
+    }
+    poseBlend+=(poseTarget-poseBlend)*Math.min(1,dt*1.25);
+    if(Math.abs(poseTarget-poseBlend)<0.002)poseBlend=poseTarget;
     const gazeNow=t<autoGazeUntil?mode.gaze:autoGaze;
     const gestureGaze=inspectingHands?'hands':gazeNow;
     const lookingHands=gestureGaze==='hands'||(mode.value==='speaking'&&Math.sin(t*0.42)>0.78);
@@ -204,7 +219,8 @@ import * as THREE from 'three';
     pupils.forEach((p,i)=>{p.position.x=pupilX;p.position.y=pupilY;});
     irises.forEach((p,i)=>{p.position.x=pupilX*0.72;p.position.y=pupilY*0.72;});
     torso.rotation.z=Math.sin(t*0.8)*0.012;
-    torso.position.y=0.91+Math.sin(t*1.6)*0.008;
+    torso.position.y=0.91+Math.sin(t*1.6)*0.008-0.018*poseBlend;
+    torso.rotation.x=-0.065*poseBlend;
     // Inspección coordinada: el brazo sube al frente, flexiona el codo y vuelve a reposo.
     arms.forEach((arm,i)=>{
       const side=i===0?-1:1;
@@ -231,6 +247,15 @@ import * as THREE from 'three';
     });
     legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*1.25+i*Math.PI)*0.012;});
     feet.forEach((foot,i)=>{foot.rotation.x=(gazeNow==='feet'?0.045:0)+Math.sin(t*0.9+i)*0.008;});
+    // Mezcla suave sobre los ángulos de reposo: piernas hacia delante, rodillas flexionadas y brazos relajados.
+    if(poseBlend>0.0001){
+      arms.forEach((arm,i)=>{const side=i===0?-1:1;arm.rotation.x=THREE.MathUtils.lerp(arm.rotation.x,-0.30,poseBlend);arm.rotation.z=THREE.MathUtils.lerp(arm.rotation.z,side*0.18,poseBlend);});
+      forearms.forEach((arm,i)=>{const side=i===0?-1:1;arm.rotation.x=THREE.MathUtils.lerp(arm.rotation.x,-0.55,poseBlend);arm.rotation.z=THREE.MathUtils.lerp(arm.rotation.z,-side*0.12,poseBlend);});
+      hands.forEach(hand=>{hand.rotation.x=THREE.MathUtils.lerp(hand.rotation.x,-0.15,poseBlend);});
+      legs.forEach((leg,i)=>{const side=i===0?-1:1;leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,-1.42,poseBlend);leg.rotation.z=THREE.MathUtils.lerp(leg.rotation.z,-side*0.58,poseBlend);});
+      knees.forEach((knee,i)=>{const side=i===0?-1:1;knee.rotation.x=THREE.MathUtils.lerp(knee.rotation.x,1.22,poseBlend);knee.rotation.z=THREE.MathUtils.lerp(knee.rotation.z,side*0.10,poseBlend);});
+      feet.forEach(foot=>{foot.rotation.x=THREE.MathUtils.lerp(foot.rotation.x,0.04,poseBlend);});
+    }
     const talking=mode.value==='speaking';
     const mouthOpen=talking?(0.025+Math.abs(Math.sin(t*13.5))*0.095):0.012;
     mouthInterior.scale.y=mouthOpen;
@@ -251,7 +276,11 @@ import * as THREE from 'three';
   }
   const observer=new ResizeObserver(resize); observer.observe(hero); resize();
   window.NexoScene={scene,camera,renderer,root,registerPetFrame(callback){petFrameUpdate=typeof callback==='function'?callback:null;}};
-  window.NexoMotion={setGaze,setMode};
+  window.NexoMotion={
+    setGaze,setMode,
+    setPose(name){manualPose=true;poseTarget=(name==='seated'||name==='sentado')?1:0;},
+    resumeAutoPose(){manualPose=false;if(poseTarget===1)sitUntil=clock.elapsedTime+12;else nextSitAt=clock.elapsedTime+65;}
+  };
   hero.classList.add('model-ready');
   const oldViewer=document.getElementById('nexoModel'); if(oldViewer) oldViewer.style.display='none';
   animate();
