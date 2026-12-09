@@ -152,12 +152,16 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
       if(group){if(!sourceByGroup.has(group))sourceByGroup.set(group,[]);sourceByGroup.get(group).push(bone);}
     }
     const names={};
+    const usedSourceBones=new Set();
     for(const targetBone of targetSkeleton.bones){
-      const exact=sourceSkeleton.bones.find(b=>b.name===targetBone.name);
       const group=boneGroup(targetBone.name);
       const candidates=sourceByGroup.get(group)||[];
-      const sourceBone=exact||candidates.shift();
-      if(sourceBone)names[targetBone.name]=sourceBone.name;
+      const exact=sourceSkeleton.bones.find(b=>b.name===targetBone.name&&!usedSourceBones.has(b.name));
+      const sourceBone=exact||candidates.find(b=>!usedSourceBones.has(b.name));
+      if(sourceBone){
+        names[targetBone.name]=sourceBone.name;
+        usedSourceBones.add(sourceBone.name);
+      }
     }
     return names;
   }
