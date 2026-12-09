@@ -1,0 +1,86 @@
+name: NEXO 1.0.172 · respaldo JSON (APK adicional)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nexo-172-json-backup
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/nexo-1.0.172-memory-recovery'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Verificar que solo se compile la base 1.0.172
+        run: |
+          CODE=$(sed -n "s/.*versionCode \\([0-9]*\\).*/\\1/p" explorador/android/app/build.gradle)
+          VERSION=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" explorador/android/app/build.gradle)
+          test "$CODE" = "172"
+          test "$VERSION" = "1.0.172"
+          echo "Versión verificada: $VERSION (versionCode $CODE)"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Instalar plataforma y herramientas Android
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Verificar firma de producción
+        env:
+          KS: ${{ secrets.EXPLORER_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.EXPLORER_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.EXPLORER_KEY_ALIAS }}
+          KP: ${{ secrets.EXPLORER_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KSP" ] || [ -z "$ALIAS" ] || [ -z "$KP" ]; then
+            echo "::error::Faltan los cuatro secretos de firma permanente. No se generará un APK sin firma estable."
+            exit 1
+          fi
+          echo "$KS" | base64 --decode > "$RUNNER_TEMP/exploradores-release.jks"
+          echo "EXPLORER_KEYSTORE_PATH=$RUNNER_TEMP/exploradores-release.jks" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEYSTORE_PASSWORD=$KSP" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEY_PASSWORD=$KP" >> "$GITHUB_ENV"
+      - name: Compilar NEXO 1.0.172
+        working-directory: explorador/android
+        run: gradle --no-daemon --build-cache :app:assembleRelease
+      - name: Verificar APK y certificado idéntico al 172 publicado
+        working-directory: explorador/android
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          CERT=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK")
+          echo "$CERT"
+          echo "$CERT" | grep -Fq "Signer #1 certificate SHA-256 digest: aba2cc66555fe4f54e816467dd77cf8f3ec354765ce902c7a0661ec6758a5322"
+          mkdir -p "$RUNNER_TEMP/release"
+          cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.172-respaldo-json.apk"
+      - name: Guardar APK como artefacto de respaldo
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXO-1.0.172-respaldo-json
+          path: ${{ runner.temp }}/release/Exploradores-NEXO-1.0.172-respaldo-json.apk
+          retention-days: 90
+      - name: Publicar APK adicional sin reemplazar el instalador original
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: exploradores-v1.0.172-r1
+          name: NEXO exploradores-v1.0.172
+          prerelease: true
+          draft: false
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: ${{ runner.temp }}/release/Exploradores-NEXO-1.0.172-respaldo-json.apk
