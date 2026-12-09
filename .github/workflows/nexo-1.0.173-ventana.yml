@@ -1,13 +1,13 @@
-name: NEXO 1.0.173 · Ventana y jardín
+name: NEXO 1.0.174 · Ventana integrada al laboratorio
 
 on:
   push:
     branches:
-      - nexo-1.0.173-ventana-jardin
+      - nexo-1.0.174-ventana-integrada
     paths:
       - "explorador/robot.html"
       - "explorador/android/app/build.gradle"
-      - ".github/workflows/nexo-1.0.173-ventana.yml"
+      - ".github/workflows/nexo-1.0.174-ventana.yml"
   workflow_dispatch:
 
 permissions:
