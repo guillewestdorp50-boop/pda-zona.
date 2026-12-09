@@ -3,7 +3,7 @@ name: NEXO 1.0.175 · Ventana integrada al laboratorio
 on:
   push:
     branches:
-      - nexo-1.0.175-ventana-integrada
+      - nexo-1.0.175-ventana-realista
     paths:
       - "explorador/robot.html"
       - "explorador/android/app/build.gradle"
@@ -19,12 +19,12 @@ concurrency:
 
 jobs:
   build-and-release:
-    if: github.ref == 'refs/heads/nexo-1.0.175-ventana-integrada'
+    if: github.ref == 'refs/heads/nexo-1.0.175-ventana-realista'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: nexo-1.0.175-ventana-integrada
+          ref: nexo-1.0.175-ventana-realista
 
       - name: Verificar identidad de paquete y versión
         working-directory: explorador/android
