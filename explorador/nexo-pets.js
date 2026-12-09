@@ -4,8 +4,8 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
 
 (() => {
   const hero=document.querySelector('.hero');
-  const headerActions=document.querySelector('header>div:last-child');
-  if(!hero||!headerActions||window.NexoPet)return;
+  const button=document.getElementById('nexoPetsBtn');
+  if(!hero||!button)return;
 
   const style=document.createElement('style');
   style.textContent=`
@@ -27,11 +27,6 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     @media(max-width:390px){#nexoPetsBtn{padding:7px 6px;font-size:8px}}
   `;
   document.head.appendChild(style);
-
-  const button=document.createElement('button');
-  button.id='nexoPetsBtn';button.type='button';button.textContent='🐾 PETS';
-  const updateButton=document.getElementById('updateBtn');
-  headerActions.insertBefore(button,updateButton||null);
 
   const panel=document.createElement('div');
   panel.id='nexoPetsPanel';
