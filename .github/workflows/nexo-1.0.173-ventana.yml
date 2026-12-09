@@ -3,7 +3,7 @@ name: NEXO 1.0.178 · Ventana integrada al laboratorio
 on:
   push:
     branches:
-      - nexo-1.0.178-ciclo-tiempo-real
+      - nexo-1.0.178-foto-dia-noche
     paths:
       - "explorador/robot.html"
       - "explorador/android/app/build.gradle"
@@ -19,12 +19,12 @@ concurrency:
 
 jobs:
   build-and-release:
-    if: github.ref == 'refs/heads/nexo-1.0.178-ciclo-tiempo-real'
+    if: github.ref == 'refs/heads/nexo-1.0.178-foto-dia-noche'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: nexo-1.0.178-ciclo-tiempo-real
+          ref: nexo-1.0.178-foto-dia-noche
 
       - name: Verificar identidad de paquete y versión
         working-directory: explorador/android
