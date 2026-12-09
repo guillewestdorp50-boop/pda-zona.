@@ -149,13 +149,53 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 /* Chat NEXO: permitir selección y copia de texto manteniendo intactos los controles de audio. */
 .msg,.msg *{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
 #messages{-webkit-touch-callout:default}
-#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#mic.recording{background:#a52d3d;color:#fff}#mic.locked{background:#176b45;color:#fff}#voiceSend,#voiceCancel{font-size:10px;padding:8px 9px}#voiceSend[hidden],#voiceCancel[hidden]{display:none!important}</style>
+#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#mic.recording{background:#a52d3d;color:#fff}#mic.locked{background:#176b45;color:#fff}#voiceSend,#voiceCancel{font-size:10px;padding:8px 9px}#voiceSend[hidden],#voiceCancel[hidden]{display:none!important}
+/* NEXO · Ventana y jardín: entorno visual pasivo, sin guiones emocionales ni cambios de personalidad. */
+.hero .nexo-window-scene{position:absolute;z-index:0;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,#7ab6d2 0%,#c6d9d1 56%,#6f9a73 100%);}
+.nexo-window-scene .window-frame{position:absolute;inset:7% 8% 9%;border:clamp(7px,1.5vw,13px) solid #b7d0d5;border-bottom-width:clamp(10px,2vw,17px);border-radius:5px;background:#9cc7d2;box-shadow:0 0 0 2px #e8f8ff88,inset 0 0 22px #071a2b66,0 8px 25px #0008;overflow:hidden;}
+.nexo-window-scene .garden-sky{position:absolute;inset:0;background:linear-gradient(180deg,#7ab9d8 0%,#d7e8d9 68%,#b6d1a0 100%);transition:background 2s ease;}
+.nexo-window-scene .sun{position:absolute;width:13%;aspect-ratio:1;border-radius:50%;left:68%;top:13%;background:#fff4c7;box-shadow:0 0 25px 9px #fff1b966;transition:all 2s ease;}
+.nexo-window-scene .distant-hills{position:absolute;left:-5%;right:-5%;bottom:24%;height:34%;background:#7eaa83;clip-path:polygon(0 74%,18% 24%,33% 57%,51% 9%,72% 59%,87% 25%,100% 65%,100% 100%,0 100%);opacity:.8;}
+.nexo-window-scene .lawn{position:absolute;left:-4%;right:-4%;bottom:0;height:38%;background:linear-gradient(180deg,#8eb66f,#426d48);clip-path:polygon(0 25%,25% 5%,48% 22%,72% 2%,100% 18%,100% 100%,0 100%);}
+.nexo-window-scene .tree{position:absolute;bottom:20%;width:18%;height:52%;}
+.nexo-window-scene .tree:before{content:"";position:absolute;left:43%;bottom:0;width:15%;height:47%;background:linear-gradient(90deg,#684d37,#a47b50,#59422f);border-radius:8px;}
+.nexo-window-scene .tree:after{content:"";position:absolute;left:0;top:0;width:100%;height:66%;border-radius:48% 52% 45% 55%;background:radial-gradient(ellipse at 35% 28%,#9fc58a,#477d55 66%,#315e43);box-shadow:inset -7px -8px 12px #173d2d55;}
+.nexo-window-scene .tree.one{left:8%;height:58%;width:22%;}.nexo-window-scene .tree.two{right:9%;height:67%;width:25%;transform:scale(.9);}
+.nexo-window-scene .shrub{position:absolute;bottom:17%;width:20%;height:19%;border-radius:55% 55% 15% 15%;background:radial-gradient(ellipse at 35% 20%,#b1cf87,#527d4b 75%);}
+.nexo-window-scene .shrub.one{left:30%;}.nexo-window-scene .shrub.two{right:29%;transform:scale(.75);}
+.nexo-window-scene .flower{position:absolute;bottom:13%;width:5px;height:18px;background:#365f38;border-radius:4px;}.nexo-window-scene .flower:after{content:"";position:absolute;left:-4px;top:-4px;width:12px;height:10px;border-radius:50%;background:#f3d8e7;box-shadow:0 0 5px #fff8;}.nexo-window-scene .flower.a{left:42%;}.nexo-window-scene .flower.b{left:57%;transform:scale(.8);}.nexo-window-scene .window-mullion-v{position:absolute;left:50%;top:0;bottom:0;width:clamp(4px,.8vw,8px);background:linear-gradient(90deg,#7c9ba5,#e4f5f5,#829fa8);box-shadow:0 0 5px #173a4a66;}
+.nexo-window-scene .window-mullion-h{position:absolute;left:0;right:0;top:53%;height:clamp(4px,.8vw,8px);background:linear-gradient(180deg,#7897a1,#e4f5f5,#829fa8);box-shadow:0 0 5px #173a4a66;}
+.nexo-window-scene .glass-glint{position:absolute;inset:0;background:linear-gradient(115deg,#fff4 0%,transparent 23%,transparent 73%,#fff2 100%);}
+.nexo-window-scene .window-frame:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#ffffff18,transparent 40%,#d9f8ff12);pointer-events:none;}
+.nexo-window-scene .rain{display:none;position:absolute;inset:0;background:repeating-linear-gradient(102deg,transparent 0 17px,#e5f7ff77 18px,#e5f7ff77 19px,transparent 20px 34px);opacity:.35;}
+.hero[data-garden-time="morning"] .garden-sky{background:linear-gradient(180deg,#91c7e3,#e3e8d5 70%,#b7d29d)}
+.hero[data-garden-time="day"] .garden-sky{background:linear-gradient(180deg,#65addb,#d7ebee 68%,#b6d59d)}
+.hero[data-garden-time="sunset"] .garden-sky{background:linear-gradient(180deg,#6d83ad,#f0b78f 65%,#c38c69)}
+.hero[data-garden-time="night"] .garden-sky{background:linear-gradient(180deg,#101d3e,#344b69 70%,#566b60)}
+.hero[data-garden-time="night"] .sun{left:70%;top:17%;width:9%;background:#e6efff;box-shadow:0 0 20px 8px #dbe8ff55;}
+.hero[data-garden-time="sunset"] .sun{left:55%;top:58%;width:11%;background:#ffe0a2;box-shadow:0 0 30px 12px #ffb06a77;}
+.hero[data-garden-time="morning"] .sun{left:18%;top:22%;}
+.hero[data-garden-time="night"] .tree:after{background:radial-gradient(ellipse at 35% 28%,#66806c,#314d42 70%,#263e38);}
+.hero[data-garden-time="night"] .lawn{background:linear-gradient(180deg,#536c51,#263d36);}
+.hero[data-garden-time="night"] .window-frame{box-shadow:0 0 0 2px #d8efff44,inset 0 0 28px #061022aa,0 8px 25px #0008;}
+.hero[data-garden-time="night"] .window-frame:before{content:"";position:absolute;left:26%;top:16%;width:2px;height:2px;border-radius:50%;background:#fff;box-shadow:34px 18px #fff,88px 6px #fff,132px 37px #fff,190px 12px #fff,240px 28px #fff;opacity:.85;}
+@media(max-height:650px){.nexo-window-scene .window-frame{inset:5% 7% 8%;}}
+@media(prefers-reduced-motion:reduce){.nexo-window-scene *{transition:none!important;}}
+</style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 </head>
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="nexo-window-scene" aria-hidden="true"><div class="window-frame"><div class="garden-sky"><div class="sun"></div><div class="distant-hills"></div><div class="lawn"></div><div class="tree one"></div><div class="tree two"></div><div class="shrub one"></div><div class="shrub two"></div><div class="flower a"></div><div class="flower b"></div></div><div class="window-mullion-v"></div><div class="window-mullion-h"></div><div class="glass-glint"></div><div class="rain"></div></div></div><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<script>
+// Ventana ambiental pasiva: representa la hora local; no escribe memoria ni emite mensajes a NEXO.
+(function(){
+ const hero=document.querySelector('.hero');if(!hero)return;
+ function updateGardenTime(){const hour=new Date().getHours();const phase=hour<6||hour>=20?'night':hour<10?'morning':hour<17?'day':'sunset';hero.dataset.gardenTime=phase;}
+ updateGardenTime();setInterval(updateGardenTime,60000);
+})();
+</script>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
