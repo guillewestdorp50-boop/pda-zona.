@@ -150,7 +150,49 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 /* Chat NEXO: permitir selección y copia de texto manteniendo intactos los controles de audio. */
 .msg,.msg *{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
 #messages{-webkit-touch-callout:default}
-#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#mic.recording{background:#a52d3d;color:#fff}#mic.locked{background:#176b45;color:#fff}#voiceSend,#voiceCancel{font-size:10px;padding:8px 9px}#voiceSend[hidden],#voiceCancel[hidden]{display:none!important}</style>
+#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#mic.recording{background:#a52d3d;color:#fff}#mic.locked{background:#176b45;color:#fff}#voiceSend,#voiceCancel{font-size:10px;padding:8px 9px}#voiceSend[hidden],#voiceCancel[hidden]{display:none!important}
+/* NEXO 1.0.183 · encuadre seguro: el viewport y las zonas seguras se contabilizan una sola vez. */
+html,body{width:100%;height:100%;min-height:0;overflow:hidden}
+body{padding:0!important}
+#shell{
+  width:100%;
+  height:100vh;
+  height:100dvh;
+  max-height:100dvh;
+  min-height:0;
+  padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px);
+  gap:clamp(3px,1dvh,8px);
+  overflow:hidden;
+}
+#shell>header,#shell>.hero,#shell>.statusline,#shell>.chat,#shell>.foot{min-width:0}
+#shell>header{flex:0 0 auto;padding:3px 2px 6px}
+#shell>.hero{flex:0 1 clamp(88px,27dvh,230px);min-height:0;max-height:none}
+#shell>.statusline{flex:0 0 auto}
+#shell>.chat{flex:1 1 0%;min-height:0}
+#shell>.foot{flex:0 0 auto;min-height:0;padding:2px}
+#shell>.foot>div{min-width:0}
+#shell>.foot .control{min-height:34px}
+@media(max-height:560px){
+  #shell{gap:3px;padding:calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 6px) calc(env(safe-area-inset-bottom) + 4px) calc(env(safe-area-inset-left) + 6px)}
+  #shell>header{padding:1px 2px 4px}
+  .brand .mark{width:32px;height:32px}
+  .brand strong{font-size:15px}
+  #shell>.hero{flex-basis:22dvh}
+  #shell>.foot{font-size:8px}
+  #shell>.foot .control{min-height:30px;padding-top:5px!important;padding-bottom:5px!important}
+}
+@media(max-width:380px){
+  #shell{padding-left:calc(env(safe-area-inset-left) + 5px);padding-right:calc(env(safe-area-inset-right) + 5px)}
+  .brand strong{letter-spacing:2px}
+  .brand{gap:6px}
+  .state{font-size:8px;letter-spacing:.4px}
+  #voiceBtn,#updateBtn{padding:6px;font-size:8px}
+  #shell>.foot>span{font-size:7px;letter-spacing:.3px}
+  #shell>.foot>div{gap:4px}
+  #shell>.foot .control{padding-left:6px!important;padding-right:6px!important;font-size:8px!important}
+}
+
+</style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 </head>
 <body>
