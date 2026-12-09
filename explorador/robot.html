@@ -764,7 +764,7 @@ async function checkNexoUpdate(manual = false) {
 
     const asset = (latest.release.assets || []).find(item =>
       /^Exploradores-NEXO-.*\.apk$/i.test(item.name || '') &&
-      /^https:\/\/github\.com\/guillewestdorp50-boop\/pda-zona\.\/releases\/download\//.test(item.browser_download_url || '')
+      (/^https:\/\/github\.com\/guillewestdorp50-boop\/pda-zona\.\/releases\/download\//.test(item.browser_download_url || '') || /^https:\/\/api\.github\.com\/repos\/guillewestdorp50-boop\/pda-zona\.\/releases\/assets\/\d+$/.test(item.browser_download_url || ''))
     );
     if (!asset) throw new Error('La versión más reciente todavía no tiene un APK oficial publicado.');
 
