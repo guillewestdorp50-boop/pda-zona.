@@ -195,11 +195,11 @@ import * as THREE from 'three';
     }
     const inspectingHands=handPose>0.02;
     // NEXO puede sentarse ocasionalmente cuando está en reposo; nunca interrumpe voz ni escucha.
-    if(!manualPose && poseTarget===0 && poseBlend<0.03 && t>=nextSitAt && mode.value==='idle' && handGestureStart<0){
+    if(!manualPose && poseTarget===0 && poseBlend<0.03 && t>=nextSitAt && mode.value!=='speaking' && mode.value!=='listening' && handGestureStart<0){
       poseTarget=1;
       sitUntil=t+12+Math.random()*4;
     }
-    if(!manualPose && poseTarget===1 && t>=sitUntil && mode.value==='idle'){
+    if(!manualPose && poseTarget===1 && t>=sitUntil && mode.value!=='speaking' && mode.value!=='listening'){
       poseTarget=0;
       sitUntil=0;
       nextSitAt=t+180+Math.random()*100;
