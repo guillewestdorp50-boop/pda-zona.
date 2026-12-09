@@ -139,14 +139,14 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 .hero.speaking .orbit{filter:drop-shadow(0 0 9px #54edff)}
 @media(prefers-reduced-motion:reduce){.hero model-viewer,.hero .orbit{animation:none!important}}
 
-.robot{display:none!important}
+/* Se conserva visible el avatar de respaldo si el módulo 3D no inicia. */
 .hero.speaking model-viewer{animation:nexoHoloPulse .55s ease-in-out infinite alternate}
 @keyframes nexoHoloPulse{from{filter:drop-shadow(0 0 14px #16cfff66) brightness(1)}to{filter:drop-shadow(0 0 30px #54edffcc) brightness(1.16)}}
 @media(prefers-reduced-motion:reduce){.hero model-viewer{animation:none!important}}
 
 
 /* Restaurar el robot procedural que se veía en la versión anterior. */
-.hero model-viewer{display:none!important;}
+/* El módulo NexoMotion oculta model-viewer solo cuando su escena 3D está lista. */
 /* Chat NEXO: permitir selección y copia de texto manteniendo intactos los controles de audio. */
 .msg,.msg *{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
 #messages{-webkit-touch-callout:default}
@@ -192,13 +192,25 @@ body{padding:0!important}
   #shell>.foot .control{padding-left:6px!important;padding-right:6px!important;font-size:8px!important}
 }
 
+
+/* Ventana lateral discreta del laboratorio: ciclo día/noche según la hora local del dispositivo. */
+.lab-window{position:absolute;z-index:1;right:5.5%;top:13%;width:22%;height:42%;max-width:150px;border:3px solid #4c91b6;border-radius:9px;overflow:hidden;opacity:.78;box-shadow:0 0 0 2px #0a2036,0 0 18px #28cfff33,inset 0 0 12px #7eeaff55;background:linear-gradient(180deg,#74c9ef 0%,#d5eff4 62%,#5e9e9c 63%,#315e52 100%);pointer-events:none}
+.lab-window:before{content:"";position:absolute;z-index:2;inset:0;background:linear-gradient(90deg,transparent 47%,#8edfff99 49%,#8edfff99 51%,transparent 53%),linear-gradient(180deg,transparent 48%,#8edfff99 49%,#8edfff99 51%,transparent 53%);box-shadow:inset 0 0 0 3px #9bdff0aa}
+.window-sky{position:absolute;inset:0 0 38%;background:linear-gradient(180deg,#65bfe9,#d9f3f6)}
+.window-horizon{position:absolute;left:-8%;right:-8%;bottom:25%;height:28%;background:linear-gradient(150deg,#547d73,#1c5148);clip-path:polygon(0 100%,0 65%,25% 12%,48% 68%,70% 22%,100% 72%,100% 100%)}
+.window-land{position:absolute;left:-8%;right:-8%;bottom:0;height:33%;background:linear-gradient(180deg,#376d57,#163c38)}
+.lab-window.night{background:linear-gradient(180deg,#08152f 0%,#1a3156 62%,#273d49 63%,#142c31 100%);box-shadow:0 0 0 2px #0a2036,0 0 20px #4e9dff55,inset 0 0 12px #82baff33}
+.lab-window.night .window-sky{background:radial-gradient(circle at 72% 25%,#e7f4ff 0 3%,transparent 4%),radial-gradient(circle at 23% 34%,#d8ecff 0 1px,transparent 2px),radial-gradient(circle at 47% 18%,#d8ecff 0 1px,transparent 2px),linear-gradient(180deg,#07142e,#263e64)}
+.lab-window.night .window-horizon{background:linear-gradient(150deg,#263d50,#132c3b)}
+.lab-window.night .window-land{background:linear-gradient(180deg,#183b3b,#091d29)}
+
 </style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 </head>
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="nexoPetsBtn" type="button">🐾 PETS</button><div id="nexoPetsPanel" role="dialog" aria-modal="true" aria-label="Mascotas de NEXO" style="position:fixed;z-index:9999;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:#020711ed"><div id="nexoPetsCard" style="width:min(100%,390px);border:1px solid #d6a96c;border-radius:18px;padding:18px;background:linear-gradient(145deg,#30251a,#091a2a);color:#ffe0ad"><h2>COMPAÑEROS · PETS</h2><p>Elegí un compañero para que comparta el espacio con NEXO.</p><div style="padding:12px;border:1px solid #c99a5a;border-radius:13px;background:#101f2b"><strong>🐶 CHISPA · BEAGLE</strong><p id="nexoPetStatus" aria-live="polite">Iniciando el módulo de mascotas…</p></div><div style="display:flex;gap:8px;margin-top:14px"><button id="nexoPetAdopt" type="button" disabled>PREPARANDO CHISPA…</button><button id="nexoPetClose" type="button">CERRAR</button></div><button id="nexoPetHide" type="button" style="display:none">OCULTAR MASCOTA</button></div></div><script>(function(){var b=document.getElementById('nexoPetsBtn'),p=document.getElementById('nexoPetsPanel'),c=document.getElementById('nexoPetClose');if(b&&p)b.addEventListener('click',function(){p.style.display='flex';});if(c&&p)c.addEventListener('click',function(){p.style.display='none';});if(p)p.addEventListener('click',function(e){if(e.target===p)p.style.display='none';});})();</script><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="lab-window" id="labWindow" aria-hidden="true"><span class="window-sky"></span><span class="window-horizon"></span><span class="window-land"></span></div><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly_Robot.glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
@@ -949,4 +961,24 @@ setTimeout(() => checkNexoUpdate(false), 5000);
 
 <script type="module-shim" src="./nexo-motion.js?v=1.0.180-importmap-order-fix2"></script>
 <script type="module-shim" src="./nexo-pets.js?v=1.0.180-importmap-order-fix2"></script>
+
+<script>
+(function(){
+  var win=document.getElementById('labWindow');
+  function updateWindow(){
+    if(!win)return;
+    var h=new Date().getHours();
+    win.classList.toggle('night',h<7||h>=19);
+  }
+  updateWindow();
+  setInterval(updateWindow,60000);
+  setTimeout(function(){
+    if(!window.NexoMotion){
+      var viewer=document.getElementById('nexoModel');
+      if(viewer){viewer.style.display='block';viewer.style.zIndex='3';}
+    }
+  },3500);
+})();
+</script>
+
 </body></html>
