@@ -108,6 +108,7 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   let petHeadBone=null,petTailBones=[],petEarBones=[];
   const petRestQuaternions=new Map();
   const petAnimatedBoneNames=new Set();
+  const petExtraAnimatedBoneNames=new Set();
   let nextHeadTilt=14,nextSniff=22,headTiltUntil=0,sniffUntil=0;
   function discoverPetBones(root){
     root.traverse(node=>{
@@ -137,7 +138,8 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   function applyBoneOffset(bone,offset){
     const rest=petRestQuaternions.get(bone);
     if(!rest)return;
-    const baseline=petAnimatedBoneNames.has(bone.name)?bone.quaternion.clone():rest;
+    const animatedByExtra=!!currentExtraAction&&petExtraAnimatedBoneNames.has(bone.name);
+    const baseline=(animatedByExtra||petAnimatedBoneNames.has(bone.name))?bone.quaternion.clone():rest;
     bone.quaternion.copy(baseline).multiply(offset);
   }
   function applyPetProceduralPose(t){
@@ -190,7 +192,9 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     if(/jaw|mandible/.test(compact))return 'jaw';
     if(/ear/.test(compact))return /left|earl|_l/.test(raw)?'ear_left':/right|earr|_r/.test(raw)?'ear_right':'ear';
     if(/tail/.test(compact))return 'tail';
-    const side=tokens.includes('left')||compact.includes('left')||tokens.includes('l')||/(^|[^a-z])l([^a-z]|$)/.test(raw)?'left':tokens.includes('right')||compact.includes('right')||tokens.includes('r')||/(^|[^a-z])r([^a-z]|$)/.test(raw)?'right':'';
+    const leftCode=tokens.includes('fl')||tokens.includes('bl')||compact.includes('frontleft')||compact.includes('hindleft');
+    const rightCode=tokens.includes('fr')||tokens.includes('br')||compact.includes('frontright')||compact.includes('hindright');
+    const side=tokens.includes('left')||compact.includes('left')||tokens.includes('l')||leftCode||/(^|[^a-z])l([^a-z]|$)/.test(raw)?'left':tokens.includes('right')||compact.includes('right')||tokens.includes('r')||rightCode||/(^|[^a-z])r([^a-z]|$)/.test(raw)?'right':'';
     const front=tokens.includes('front')||tokens.includes('fore')||compact.includes('front')||tokens.includes('fl')||tokens.includes('fr')?'front':tokens.includes('hind')||tokens.includes('rear')||tokens.includes('back')||tokens.includes('hl')||tokens.includes('hr')?'hind':'';
     const segment=/upper|thigh|shoulder/.test(compact)?'upper':/lower|shin|forearm/.test(compact)?'lower':/pastern|ankle|hock/.test(compact)?'pastern':/paw|foot|toe/.test(compact)?'paw':'';
     if(front&&side&&segment)return `leg_${front}_${side}_${segment}`;
@@ -250,6 +254,10 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
           });
           if(!converted.tracks.length)continue;
           converted.name=outputName;
+          for(const track of converted.tracks){
+            const boneMatch=String(track.name||'').match(/\\.bones\\[([^\\]]+)\\]\\.(?:quaternion|position|scale)$/);
+            if(boneMatch)petExtraAnimatedBoneNames.add(boneMatch[1]);
+          }
           const hipTrack=converted.tracks.find(track=>track.name===`.bones[${targetHip.name}].position`);
           if(hipTrack&&hipTrack.values){
             const ratio=.51/.76;
