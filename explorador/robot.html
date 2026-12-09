@@ -285,6 +285,28 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 .nexo-window-scene .window-frame{border:5px solid #7397a5!important;border-bottom-width:8px!important;border-radius:9px!important;box-shadow:0 0 0 1px #d7f5ff88,inset 0 0 0 1px #ffffff55,0 8px 18px #0009!important}
 .nexo-window-scene .window-mullion-v,.nexo-window-scene .window-mullion-h{opacity:.82}
 .nexo-window-scene .glass-glint{background:linear-gradient(118deg,#ffffff22 0%,transparent 28%,transparent 78%,#ffffff10 100%)!important}
+
+/* NEXO 1.0.177 · ciclo ambiental según reloj local del dispositivo */
+.nexo-window-scene .garden-sky{--night:0;--warm:0;--sun-x:68%;--sun-y:13%;position:relative;isolation:isolate;filter:brightness(calc(1 - var(--night)*.48)) sepia(calc(var(--warm)*.22));transition:filter 90s linear,background-color 90s linear}
+.nexo-window-scene .garden-sky:after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:rgba(8,20,66,calc(var(--night)*.57));mix-blend-mode:multiply;transition:background 90s linear}
+.nexo-window-scene .sun{left:var(--sun-x)!important;top:var(--sun-y)!important;opacity:calc(1 - var(--night));transition:left 90s linear,top 90s linear,opacity 90s linear;z-index:2}
+.nexo-window-scene .nexo-moon{position:absolute;z-index:2;width:9%;aspect-ratio:1;right:17%;top:13%;border-radius:50%;opacity:var(--night);background:#e8f0ff;box-shadow:0 0 15px 5px #dce9ff77;transition:opacity 90s linear}
+.nexo-window-scene .nexo-cloud{position:absolute;z-index:2;width:23%;height:9%;border-radius:50%;background:rgba(248,252,255,.72);filter:blur(2px);box-shadow:8px 2px 0 -1px rgba(248,252,255,.58),-9px 4px 0 -3px rgba(248,252,255,.55);animation:nexoCloudDrift 72s linear infinite;opacity:.7}
+.nexo-window-scene .cloud-a{top:19%;left:-28%}
+.nexo-window-scene .cloud-b{top:35%;left:-35%;transform:scale(.72);animation-duration:105s;animation-delay:-43s;opacity:.5}
+.nexo-window-scene .cloud-c{top:12%;left:-30%;transform:scale(.48);animation-duration:130s;animation-delay:-81s;opacity:.4}
+@keyframes nexoCloudDrift{from{translate:0 0}to{translate:165% 0}}
+.nexo-window-scene .nexo-bird{position:absolute;z-index:4;left:-12%;top:34%;width:15px;height:7px;opacity:0;animation:nexoBirdFlight 24s linear infinite;filter:drop-shadow(0 1px 1px #1238)}
+.nexo-window-scene .nexo-bird:before,.nexo-window-scene .nexo-bird:after{content:"";position:absolute;top:1px;width:9px;height:5px;border-top:2px solid #243b43;border-radius:90% 90% 0 0}
+.nexo-window-scene .nexo-bird:before{left:0;transform:rotate(18deg)}
+.nexo-window-scene .nexo-bird:after{right:0;transform:rotate(-18deg)}
+.nexo-window-scene .bird-b{top:44%;animation-delay:-9s;animation-duration:29s;transform:scale(.72)}
+.nexo-window-scene .bird-c{top:26%;animation-delay:-18s;animation-duration:34s;transform:scale(.55)}
+@keyframes nexoBirdFlight{0%{left:-12%;opacity:0;translate:0 8px}8%{opacity:.85}45%{translate:5px -8px}88%{opacity:.8}100%{left:112%;opacity:0;translate:0 0}}
+.nexo-window-scene .distant-hills,.nexo-window-scene .lawn,.nexo-window-scene .tree{transition:filter 90s linear}
+.nexo-window-scene .window-mullion-v,.nexo-window-scene .window-mullion-h,.nexo-window-scene .glass-glint{z-index:5}
+@media(prefers-reduced-motion:reduce){.nexo-window-scene .nexo-cloud,.nexo-window-scene .nexo-bird{animation:none!important}.nexo-window-scene .nexo-bird{display:none}}
+
 </style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 <!-- NEXO 1.0.175 · ventana realista integrada al laboratorio -->
@@ -293,7 +315,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="nexo-window-scene" aria-hidden="true"><div class="window-frame"><div class="garden-sky"><div class="sun"></div><div class="bird one"></div><div class="bird two"></div><div class="distant-hills"></div><div class="lawn"></div><div class="tree one"></div><div class="tree two"></div><div class="shrub one"></div><div class="shrub two"></div><div class="flower a"></div><div class="flower b"></div></div><div class="window-mullion-v"></div><div class="window-mullion-h"></div><div class="glass-glint"></div><div class="rain"></div></div></div><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="nexo-window-scene" aria-hidden="true"><div class="window-frame"><div class="garden-sky"><div class="sun"></div><div class="nexo-moon"></div><div class="nexo-cloud cloud-a"></div><div class="nexo-cloud cloud-b"></div><div class="nexo-cloud cloud-c"></div><div class="nexo-bird bird-a"></div><div class="nexo-bird bird-b"></div><div class="nexo-bird bird-c"></div><div class="distant-hills"></div><div class="lawn"></div><div class="tree one"></div><div class="tree two"></div><div class="shrub one"></div><div class="shrub two"></div><div class="flower a"></div><div class="flower b"></div></div><div class="window-mullion-v"></div><div class="window-mullion-h"></div><div class="glass-glint"></div><div class="rain"></div></div></div><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 <script>
 // Ventana ambiental pasiva: representa la hora local; no escribe memoria ni emite mensajes a NEXO.
 (function(){
@@ -1072,4 +1094,31 @@ setTimeout(() => checkNexoUpdate(false), 5000);
 <script type="module" src="./nexo-motion.js?v=1.0.163-chispa-medium"></script>
 <script type="module" src="./nexo-pets.js?v=1.0.171-chispa-stable"></script>
 <!-- Preparación de publicación 1.0.172; sin cambios funcionales. -->
+
+<script>
+/* Hora local real del teléfono: el ambiente acompaña el día sin conexión ni geolocalización. */
+(function(){
+ const sky=document.querySelector('.nexo-window-scene .garden-sky');
+ if(!sky||sky.dataset.clockReady)return;
+ sky.dataset.clockReady='1';
+ function updateWindowTime(){
+   const now=new Date(),h=now.getHours()+now.getMinutes()/60;
+   let night=0,warm=0,x=68,y=13;
+   if(h>=6&&h<8){warm=1-(h-6)/2;x=18+(h-6)*25;y=38-(h-6)*12}
+   else if(h>=8&&h<16){x=68+(h-8)*2.2;y=11+Math.sin((h-8)/8*Math.PI)*8}
+   else if(h>=16&&h<20){warm=(h-16)/4;x=86-(h-16)*20;y=13+(h-16)*7}
+   else {night=1;x=12;y=35}
+   if(h>=20||h<6)night=1;
+   sky.style.setProperty('--night',night.toFixed(2));
+   sky.style.setProperty('--warm',warm.toFixed(2));
+   sky.style.setProperty('--sun-x',x+'%');
+   sky.style.setProperty('--sun-y',y+'%');
+   sky.dataset.localTime=now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ }
+ updateWindowTime();
+ setInterval(updateWindowTime,60000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateWindowTime()});
+})();
+</script>
+
 </body></html>
