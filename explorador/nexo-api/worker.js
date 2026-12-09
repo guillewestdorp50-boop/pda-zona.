@@ -322,3 +322,5 @@ export default {
 // El contexto ampliado se valida en un Worker temporal antes de cualquier cambio productivo.
 
 // Smoke test aislado: recuperación de un dato del historial completo.
+
+// Build marker: initiative preview only; production Worker remains untouched.
