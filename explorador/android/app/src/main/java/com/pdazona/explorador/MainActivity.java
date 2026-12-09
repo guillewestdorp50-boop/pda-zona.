@@ -464,10 +464,12 @@ public class MainActivity extends Activity {
             notifyPage("El enlace de actualización no es válido."); return;
         }
         String path = uri.getPath() == null ? "" : uri.getPath();
-        if (!"https".equalsIgnoreCase(uri.getScheme())
-            || !"github.com".equalsIgnoreCase(uri.getHost())
-            || !path.startsWith("/guillewestdorp50-boop/pda-zona./releases/download/")
-            || !path.endsWith(".apk")) {
+        boolean officialAssetApi = "api.github.com".equalsIgnoreCase(uri.getHost())
+            && path.matches("/repos/guillewestdorp50-boop/pda-zona\\./releases/assets/[0-9]+");
+        boolean officialReleaseUrl = "github.com".equalsIgnoreCase(uri.getHost())
+            && path.startsWith("/guillewestdorp50-boop/pda-zona./releases/download/")
+            && path.endsWith(".apk");
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || (!officialAssetApi && !officialReleaseUrl)) {
             notifyPage("Por seguridad, solo se permiten actualizaciones oficiales de Exploradores."); return;
         }
         try {
@@ -476,8 +478,13 @@ public class MainActivity extends Activity {
             File old = new File(folder, "Exploradores-update.apk");
             if (old.exists()) old.delete();
             DownloadManager.Request request = new DownloadManager.Request(uri)
-                .setTitle("Actualización de Exploradores")
-                .setDescription("Descargando la nueva versión")
+                .addRequestHeader("User-Agent", "Exploradores-Android-Updater")
+                .setTitle("Actualización de Exploradores");
+            if ("api.github.com".equalsIgnoreCase(uri.getHost())) {
+                request.addRequestHeader("Accept", "application/octet-stream");
+                request.addRequestHeader("X-GitHub-Api-Version", "2022-11-28");
+            }
+            request.setDescription("Descargando la nueva versión")
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
