@@ -1,4 +1,4 @@
-// NEXO 1.0.164: controles silenciosos de Chispa y escala mediana.
+// NEXO 1.0.175: descarga del APK mediante endpoint de assets de GitHub.
 plugins { id 'com.android.application' }
 
 android {
