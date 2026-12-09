@@ -135,9 +135,9 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     if(/jaw|mandible/.test(n))return 'jaw';
     if(/ear/.test(n))return 'ear';
     if(/tail/.test(n))return 'tail';
-    const side=/left|frontleft|hindleft/.test(n)?'left':/right|frontright|hindright/.test(n)?'right':'';
+    const side=/(left|_l$|\.l$)/.test(name.toLowerCase())?'left':/(right|_r$|\.r$)/.test(name.toLowerCase())?'right':'';
     const leg=/front|fore/.test(n)?'front':/hind|rear|back/.test(n)?'hind':'';
-    const part=/upper|thigh|shoulder/.test(n)?'upper':/lower|shin/.test(n)?'lower':/foot|paw|toe/.test(n)?'foot':'';
+    const part=/upper|thigh|shoulder/.test(n)?'upper':/lower|shin|pastern/.test(n)?'lower':/foot|paw|toe/.test(n)?'foot':'';
     return side&&leg&&part?'leg_'+leg+'_'+side+'_'+part:'';
   }
   function firstSkinnedMesh(root){
@@ -183,6 +183,10 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   }
   function beginRest(){
     petState='lying';
+    if(mixer)mixer.stopAllAction();
+    currentAction=null;
+    if(restMixer)restMixer.stopAllAction();
+    currentRestAction=null;
     if(!playRestClip('LieDown')){
       petState='unavailable';
       playNamed('Idle',.2);
@@ -191,6 +195,8 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   }
   function beginActivities(){
     petState='active';
+    if(restMixer)restMixer.stopAllAction();
+    currentRestAction=null;
     shuffleRoute();
     routePhase='walk';
     playNamed('Idle',.15);
@@ -205,13 +211,15 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
         const names=makeBoneMap(targetSkin.skeleton,sourceSkin.skeleton);
         const sourceHip=sourceSkin.skeleton.bones.find(b=>boneGroup(b.name)==='hips');
         if(!sourceHip||Object.keys(names).length<12)throw new Error('Rig cuadrúpedo incompatible: '+Object.keys(names).length+' huesos vinculados.');
-        restMixer=new THREE.AnimationMixer(targetSkin);
+        restMixer=new THREE.AnimationMixer(targetModel);
         const wanted={liedown:'LieDown',lieidle:'LieIdle',getup:'GetUp'};
         const loaded=[];
         for(const sourceClip of sourceGltf.animations){
           const outputName=wanted[boneKey(sourceClip.name)];
           if(!outputName)continue;
-          const clip=SkeletonUtils.retargetClip(targetSkin,sourceSkin.skeleton,sourceClip,{
+          // retargetClip necesita los Object3D raíz, no el objeto Skeleton.
+          // Pasar sourceSkin.skeleton aquí era el fallo que impedía adaptar los clips.
+          const clip=SkeletonUtils.retargetClip(targetModel,sourceGltf.scene,sourceClip,{
             names,hip:sourceHip.name,fps:30,useFirstFramePosition:true,
             preserveBoneMatrix:true,preserveBonePositions:true
           });
