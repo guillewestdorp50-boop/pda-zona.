@@ -21,7 +21,7 @@ import * as THREE from 'three';
   const fill = new THREE.DirectionalLight(0x68eaff, 1.15); fill.position.set(-4, 2, 2); scene.add(fill);
   const rim = new THREE.PointLight(0x42dfff, 2.2, 7); rim.position.set(0, 2.5, -1.5); scene.add(rim);
 
-  const root = new THREE.Group(); root.visible = false; scene.add(root); // El modelo original Friendly_Robot.glb es el avatar visible.
+  const root = new THREE.Group(); scene.add(root);
   const mat = (color, metalness=0.12, roughness=0.32, emissive=0x000000, intensity=0) =>
     new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive, emissiveIntensity:intensity });
   const white = mat(0xf5f8fb, 0.18, 0.24);
@@ -253,6 +253,6 @@ import * as THREE from 'three';
   window.NexoScene={scene,camera,renderer,root,registerPetFrame(callback){petFrameUpdate=typeof callback==='function'?callback:null;}};
   window.NexoMotion={setGaze,setMode};
   hero.classList.add('model-ready');
-  // No ocultar Friendly_Robot.glb: NexoMotion solo comparte la escena 3D con Chispa.
+  const oldViewer=document.getElementById('nexoModel'); if(oldViewer) oldViewer.style.display='none';
   animate();
 })();
