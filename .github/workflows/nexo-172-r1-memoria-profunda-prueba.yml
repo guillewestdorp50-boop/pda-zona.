@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: nexo-172-r1-memoria-profunda-prueba-unique
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-test:
