@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 
 (() => {
   const hero=document.querySelector('.hero');
@@ -67,7 +68,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   // Chispa comparte escena, cámara, renderer y depth buffer con el NEXO original.
   const sharedScene=window.NexoScene;
   if(!sharedScene){status.textContent='No se pudo inicializar la escena 3D compartida.';return;}
-  const {scene,camera,registerPetFrame}=sharedScene;
+  const {scene,camera,renderer,registerPetFrame}=sharedScene;
 
   // Chispa usa su GLB Beagle original: armature, pesos y clips del propio archivo.
   // No se crean huesos, no se resegmentan mallas y no se modifican vértices.
@@ -117,6 +118,157 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     if(key)playClip(key,fade);
   }
 
+  // Primera etapa: solo las tres animaciones necesarias para descansar y despertar.
+  let restMixer=null,restActions={},currentRestAction=null,restClipsReady=false;
+  let petState='loading',routeOrder=[],routeCursor=0;
+  const restSourceUrl='https://lowpolycrate.com/api/v1/models/animated-dog-01.glb';
+  function boneKey(name){
+    return String(name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  }
+  function boneGroup(name){
+    const n=boneKey(name);
+    const raw=String(name||'').toLowerCase();
+    const side=/(left|(^|[_\\-.])l($|[_\\-.]))/.test(raw)?'left':/(right|(^|[_\\-.])r($|[_\\-.]))/.test(raw)?'right':'';
+    if(/hip|pelvis/.test(n))return 'hips';
+    if(/spine/.test(n))return 'spine';
+    if(/chest|thorax/.test(n))return 'chest';
+    if(/neck/.test(n))return 'neck';
+    if(/head|skull/.test(n))return 'head';
+    if(/jaw|mandible/.test(n))return 'jaw';
+    if(/ear/.test(n))return side?'ear_'+side:'ear';
+    if(/eye/.test(n))return side?'eye_'+side:'eye';
+    if(/tail/.test(n))return 'tail';
+    const leg=/front|fore/.test(n)?'front':/hind|rear|back/.test(n)?'hind':'';
+    const part=/upper|thigh|shoulder/.test(n)?'upper':/lower|shin/.test(n)?'lower':/pastern|foot/.test(n)?'foot':/paw|toe/.test(n)?'toe':'';
+    return side&&leg&&part?'leg_'+leg+'_'+side+'_'+part:'';
+  }
+  function firstSkinnedMesh(root){
+    let found=null;
+    root.traverse(node=>{if(!found&&node.isSkinnedMesh)found=node;});
+    return found;
+  }
+  function makeBoneMap(targetSkeleton,sourceSkeleton){
+    const sourceByGroup=new Map();
+    for(const bone of sourceSkeleton.bones){
+      const group=boneGroup(bone.name);
+      if(group){if(!sourceByGroup.has(group))sourceByGroup.set(group,[]);sourceByGroup.get(group).push(bone);}
+    }
+    const names={};
+    const usedSourceBones=new Set();
+    for(const targetBone of targetSkeleton.bones){
+      const group=boneGroup(targetBone.name);
+      const candidates=sourceByGroup.get(group)||[];
+      // Los nombres de cuello difieren entre ambos autores: target Neck1/Neck2
+      // corresponde por orden anatómico a source Neck/Neck1, no por igualdad literal.
+      const exact=group==='neck'?null:sourceSkeleton.bones.find(b=>b.name===targetBone.name&&!usedSourceBones.has(b.name));
+      const sourceBone=exact||candidates.find(b=>!usedSourceBones.has(b.name));
+      if(sourceBone){
+        names[targetBone.name]=sourceBone.name;
+        usedSourceBones.add(sourceBone.name);
+      }
+    }
+    return names;
+  }
+  function playRestClip(name,fade=.25){
+    const next=restActions[name];
+    if(!restMixer||!next)return false;
+    if(currentAction)currentAction.fadeOut(fade);
+    if(currentRestAction&&currentRestAction!==next)currentRestAction.fadeOut(fade);
+    next.reset();
+    next.setLoop(name==='LieIdle'?THREE.LoopRepeat:THREE.LoopOnce,name==='LieIdle'?Infinity:1);
+    next.clampWhenFinished=name!=='LieIdle';
+    next.fadeIn(fade).play();
+    currentRestAction=next;
+    return true;
+  }
+  function shuffleRoute(){
+    routeOrder=route.map((_,index)=>index);
+    for(let i=routeOrder.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [routeOrder[i],routeOrder[j]]=[routeOrder[j],routeOrder[i]];
+    }
+    routeCursor=0;
+  }
+  function beginRest(){
+    petState='lying';
+    if(mixer)mixer.stopAllAction();
+    currentAction=null;
+    if(restMixer)restMixer.stopAllAction();
+    currentRestAction=null;
+    if(!playRestClip('LieDown')){
+      petState='unavailable';
+      playNamed('Idle',.2);
+      status.textContent='Chispa listo · descanso animado no disponible';
+    }
+  }
+  function beginActivities(){
+    petState='active';
+    if(restMixer)restMixer.stopAllAction();
+    currentRestAction=null;
+    shuffleRoute();
+    routePhase='walk';
+    playNamed('Idle',.15);
+    status.textContent='Chispa despierto · explorando';
+  }
+  function loadRestAnimations(targetModel){
+    petLoader.load(restSourceUrl,sourceGltf=>{
+      try{
+        const sourceSkin=firstSkinnedMesh(sourceGltf.scene);
+        const targetSkin=firstSkinnedMesh(targetModel);
+        if(!sourceSkin||!targetSkin)throw new Error('No se encontró el esqueleto del Beagle o el de la animación.');
+        const names=makeBoneMap(targetSkin.skeleton,sourceSkin.skeleton);
+        const sourceHip=sourceSkin.skeleton.bones.find(b=>boneGroup(b.name)==='hips');
+        if(!sourceHip||Object.keys(names).length<12)throw new Error('Rig cuadrúpedo incompatible: '+Object.keys(names).length+' huesos vinculados.');
+        restMixer=new THREE.AnimationMixer(targetSkin);
+        const wanted={liedown:'LieDown',lieidle:'LieIdle',getup:'GetUp'};
+        const loaded=[];
+        for(const sourceClip of sourceGltf.animations){
+          const outputName=wanted[boneKey(sourceClip.name)];
+          if(!outputName)continue;
+          // retargetClip admite un SkinnedMesh destino y un Skeleton fuente.
+          // Se conserva el mapeo explícito de huesos entre los dos rigs cuadrúpedos.
+          const clip=SkeletonUtils.retargetClip(targetSkin,sourceSkin.skeleton,sourceClip,{
+            names,hip:sourceHip.name,fps:30,useFirstFramePosition:true,
+            preserveBoneMatrix:true,preserveBonePositions:true
+          });
+          if(!clip.tracks.length)continue;
+          clip.name=outputName;
+          restActions[outputName]=restMixer.clipAction(clip);
+          loaded.push(outputName);
+        }
+        if(!['LieDown','LieIdle','GetUp'].every(name=>loaded.includes(name))){
+          throw new Error('Faltan clips requeridos. Detectados: '+loaded.join(', '));
+        }
+        restClipsReady=true;
+        status.textContent='Chispa listo · descanso y despertar preparados';
+        console.info('NEXO PET: clips de descanso adaptados', {mappedBones:Object.keys(names).length,clips:loaded});
+        restMixer.addEventListener('finished',event=>{
+          if(event.action!==currentRestAction)return;
+          const finished=event.action.getClip().name;
+          currentRestAction=null;
+          if(finished==='LieDown'){
+            petState='sleeping';
+            playRestClip('LieIdle',.25);
+            status.textContent='Chispa está descansando · tocá a Chispa para despertarlo';
+          }else if(finished==='GetUp'){
+            beginActivities();
+          }
+        });
+        beginRest();
+      }catch(error){
+        petState='unavailable';
+        playNamed('Idle',.2);
+        status.textContent='Chispa listo · animación de descanso no compatible';
+        console.warn('NEXO PET: no se pudo adaptar el primer movimiento de descanso.',error);
+      }
+    },undefined,error=>{
+      petState='unavailable';
+      playNamed('Idle',.2);
+      status.textContent='Chispa listo · no se pudo cargar la animación de descanso';
+      console.warn('NEXO PET: no se pudo descargar el recurso de descanso.',error);
+    });
+  }
+
   petLoader.load(petModelUrl,gltf=>{
     const model=gltf.scene;
     const bounds=new THREE.Box3().setFromObject(model);
@@ -145,6 +297,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     }
     modelReady=true;
     playNamed('Idle',0);
+    loadRestAnimations(model);
   },progress=>{
     if(progress&&progress.total>0){
       const percent=Math.round(progress.loaded/progress.total*100);
@@ -172,10 +325,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     status.textContent='No se pudo cargar Chispa · '+diagnostic;
   });
 
-  let nextInteraction=8+Math.random()*5;
-  let routeIndex=0,routePhase='walk',routePauseUntil=0;
+  let routePhase='walk',routePauseUntil=0;
   let routeTargetYaw=0,heroVisible=true;
-  // Ruta alrededor de NEXO: z positivo pasa delante y z negativo por detrás.
   const route=[
     {x:-1.00,z:.28,pause:1.4,action:'Idle'},
     {x:-.72,z:1.02,pause:1.1,action:'Bark'},
@@ -188,36 +339,58 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   ];
   function startRenderLoop(){if(active&&modelReady)pet.visible=true;}
   function stopRenderLoop(){pet.visible=false;}
+  function wakeChispa(){
+    if(!active||!modelReady||petState!=='sleeping'||!restClipsReady)return;
+    petState='waking';
+    status.textContent='Chispa se está despertando…';
+    playRestClip('GetUp',.25);
+  }
+  const petRaycaster=new THREE.Raycaster();
+  const petPointer=new THREE.Vector2();
+  hero.addEventListener('pointerdown',event=>{
+    if(!active||!modelReady||petState!=='sleeping')return;
+    const rect=renderer.domElement.getBoundingClientRect();
+    petPointer.x=((event.clientX-rect.left)/rect.width)*2-1;
+    petPointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+    petRaycaster.setFromCamera(petPointer,camera);
+    if(modelReady&&pet.children.length&&petRaycaster.intersectObject(pet,true).length){
+      event.preventDefault();
+      wakeChispa();
+    }
+  },{passive:false});
   function updatePet(dt,t){
     if(!active||!heroVisible||document.hidden||!modelReady)return;
-    const waypoint=route[routeIndex];
+    if(mixer)mixer.update(dt);
+    if(restMixer)restMixer.update(dt);
+    if(petState!=='active')return;
+    const waypoint=route[routeOrder[routeCursor]];
+    if(!waypoint)return;
     if(routePhase==='walk'){
       const dx=waypoint.x-pet.position.x,dz=waypoint.z-pet.position.z;
       const distance=Math.hypot(dx,dz);
       if(distance<.045){
-        routePhase='pause';routePauseUntil=t+waypoint.pause;
+        routePhase='pause';
+        routePauseUntil=t+waypoint.pause;
         routeTargetYaw=Math.atan2(-pet.position.x,-pet.position.z);
-        playNamed(waypoint.action,.25);
+        playNamed(waypoint.action,.22);
         if(waypoint.action==='Bark')playBarkSound();
       }else{
-        const speed=waypoint.action==='Run'?.34:.20;
-        const step=Math.min(distance,speed*dt);
+        const step=Math.min(distance,.20*dt);
         pet.position.x+=(dx/distance)*step;
         pet.position.z+=(dz/distance)*step;
         routeTargetYaw=Math.atan2(dx,dz);
         playNamed('Walk',.18);
       }
     }else if(t>=routePauseUntil){
-      routeIndex=(routeIndex+1)%route.length;
+      routeCursor++;
+      if(routeCursor>=routeOrder.length){
+        beginRest();
+        return;
+      }
       routePhase='walk';
     }
     const yawDelta=Math.atan2(Math.sin(routeTargetYaw-pet.rotation.y),Math.cos(routeTargetYaw-pet.rotation.y));
     pet.rotation.y+=yawDelta*(1-Math.exp(-dt*4.5));
-    if(mixer)mixer.update(dt);
-    if(t>=nextInteraction){
-      if(routePhase==='walk'&&Math.random()<.35)playNamed(Math.random()<.5?'Trot':'Run',.2);
-      nextInteraction=t+10+Math.random()*8;
-    }
   }
   registerPetFrame(updatePet);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRenderLoop();else startRenderLoop();});
@@ -229,6 +402,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     visibilityObserver.observe(hero);
   }
   window.NexoPet={
+    wake:wakeChispa,
+    getState:()=>petState,
     show:()=>{active=true;pet.visible=true;try{localStorage.setItem('nexo.pet.chispa','1');}catch(_){}hero.classList.add('pet-active');syncPanel();startRenderLoop();},
     hide:()=>{active=false;pet.visible=false;try{localStorage.removeItem('nexo.pet.chispa');}catch(_){}hero.classList.remove('pet-active');syncPanel();stopRenderLoop();},
     muteBarking:()=>setBarkMuted(true),
