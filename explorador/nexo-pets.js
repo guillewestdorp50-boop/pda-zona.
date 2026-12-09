@@ -127,17 +127,19 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   }
   function boneGroup(name){
     const n=boneKey(name);
+    const raw=String(name||'').toLowerCase();
+    const side=/(left|(^|[_\\-.])l($|[_\\-.]))/.test(raw)?'left':/(right|(^|[_\\-.])r($|[_\\-.]))/.test(raw)?'right':'';
     if(/hip|pelvis/.test(n))return 'hips';
     if(/spine/.test(n))return 'spine';
     if(/chest|thorax/.test(n))return 'chest';
     if(/neck/.test(n))return 'neck';
     if(/head|skull/.test(n))return 'head';
     if(/jaw|mandible/.test(n))return 'jaw';
-    if(/ear/.test(n))return 'ear';
+    if(/ear/.test(n))return side?'ear_'+side:'ear';
+    if(/eye/.test(n))return side?'eye_'+side:'eye';
     if(/tail/.test(n))return 'tail';
-    const side=/(left|_l$|\.l$)/.test(name.toLowerCase())?'left':/(right|_r$|\.r$)/.test(name.toLowerCase())?'right':'';
     const leg=/front|fore/.test(n)?'front':/hind|rear|back/.test(n)?'hind':'';
-    const part=/upper|thigh|shoulder/.test(n)?'upper':/lower|shin|pastern/.test(n)?'lower':/foot|paw|toe/.test(n)?'foot':'';
+    const part=/upper|thigh|shoulder/.test(n)?'upper':/lower|shin/.test(n)?'lower':/pastern|foot/.test(n)?'foot':/paw|toe/.test(n)?'toe':'';
     return side&&leg&&part?'leg_'+leg+'_'+side+'_'+part:'';
   }
   function firstSkinnedMesh(root){
@@ -156,7 +158,9 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     for(const targetBone of targetSkeleton.bones){
       const group=boneGroup(targetBone.name);
       const candidates=sourceByGroup.get(group)||[];
-      const exact=sourceSkeleton.bones.find(b=>b.name===targetBone.name&&!usedSourceBones.has(b.name));
+      // Los nombres de cuello difieren entre ambos autores: target Neck1/Neck2
+      // corresponde por orden anatómico a source Neck/Neck1, no por igualdad literal.
+      const exact=group==='neck'?null:sourceSkeleton.bones.find(b=>b.name===targetBone.name&&!usedSourceBones.has(b.name));
       const sourceBone=exact||candidates.find(b=>!usedSourceBones.has(b.name));
       if(sourceBone){
         names[targetBone.name]=sourceBone.name;
