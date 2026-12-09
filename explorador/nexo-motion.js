@@ -296,4 +296,4 @@ import * as THREE from 'three';
   animate();
 })();
 
-// Disparador de compilación aislada para validar la postura sentada; no modifica el comportamiento.
+// Prueba aislada: postura sentada con piernas cruzadas; conserva la animación base.
