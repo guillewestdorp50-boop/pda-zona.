@@ -211,15 +211,15 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
         const names=makeBoneMap(targetSkin.skeleton,sourceSkin.skeleton);
         const sourceHip=sourceSkin.skeleton.bones.find(b=>boneGroup(b.name)==='hips');
         if(!sourceHip||Object.keys(names).length<12)throw new Error('Rig cuadrúpedo incompatible: '+Object.keys(names).length+' huesos vinculados.');
-        restMixer=new THREE.AnimationMixer(targetModel);
+        restMixer=new THREE.AnimationMixer(targetSkin);
         const wanted={liedown:'LieDown',lieidle:'LieIdle',getup:'GetUp'};
         const loaded=[];
         for(const sourceClip of sourceGltf.animations){
           const outputName=wanted[boneKey(sourceClip.name)];
           if(!outputName)continue;
-          // retargetClip necesita los Object3D raíz, no el objeto Skeleton.
-          // Pasar sourceSkin.skeleton aquí era el fallo que impedía adaptar los clips.
-          const clip=SkeletonUtils.retargetClip(targetModel,sourceGltf.scene,sourceClip,{
+          // retargetClip admite un SkinnedMesh destino y un Skeleton fuente.
+          // Se conserva el mapeo explícito de huesos entre los dos rigs cuadrúpedos.
+          const clip=SkeletonUtils.retargetClip(targetSkin,sourceSkin.skeleton,sourceClip,{
             names,hip:sourceHip.name,fps:30,useFirstFramePosition:true,
             preserveBoneMatrix:true,preserveBonePositions:true
           });
