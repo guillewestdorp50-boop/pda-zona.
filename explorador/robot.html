@@ -154,7 +154,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="shell">
-<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="nexoPetsBtn" type="button">🐾 PETS</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
+<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="nexoPetsBtn" type="button">🐾 PETS</button><div id="nexoPetsPanel" role="dialog" aria-modal="true" aria-label="Mascotas de NEXO" style="position:fixed;z-index:9999;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:#020711ed"><div id="nexoPetsCard" style="width:min(100%,390px);border:1px solid #d6a96c;border-radius:18px;padding:18px;background:linear-gradient(145deg,#30251a,#091a2a);color:#ffe0ad"><h2>COMPAÑEROS · PETS</h2><p>Elegí un compañero para que comparta el espacio con NEXO.</p><div style="padding:12px;border:1px solid #c99a5a;border-radius:13px;background:#101f2b"><strong>🐶 CHISPA · BEAGLE</strong><p id="nexoPetStatus" aria-live="polite">Iniciando el módulo de mascotas…</p></div><div style="display:flex;gap:8px;margin-top:14px"><button id="nexoPetAdopt" type="button" disabled>PREPARANDO CHISPA…</button><button id="nexoPetClose" type="button">CERRAR</button></div><button id="nexoPetHide" type="button" style="display:none">OCULTAR MASCOTA</button></div></div><script>(function(){var b=document.getElementById('nexoPetsBtn'),p=document.getElementById('nexoPetsPanel'),c=document.getElementById('nexoPetClose');if(b&&p)b.addEventListener('click',function(){p.style.display='flex';});if(c&&p)c.addEventListener('click',function(){p.style.display='none';});if(p)p.addEventListener('click',function(e){if(e.target===p)p.style.display='none';});})();</script><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
@@ -799,6 +799,6 @@ nexoUpdateButton.addEventListener('click', () => {
 setTimeout(() => checkNexoUpdate(false), 5000);
 </script>
 
-<script type="module" src="./nexo-motion.js?v=1.0.176-pets-reconnect"></script>
-<script type="module" src="./nexo-pets.js?v=1.0.176-pets-reconnect"></script>
+<script type="module" src="./nexo-motion.js?v=1.0.178-pets-button-independent"></script>
+<script type="module" src="./nexo-pets.js?v=1.0.178-pets-button-independent"></script>
 </body></html>
