@@ -253,6 +253,7 @@ import * as THREE from 'three';
   window.NexoScene={scene,camera,renderer,root,registerPetFrame(callback){petFrameUpdate=typeof callback==='function'?callback:null;}};
   window.NexoMotion={setGaze,setMode};
   hero.classList.add('model-ready');
-  const oldViewer=document.getElementById('nexoModel'); if(oldViewer) oldViewer.style.display='none';
+  // El robot procedural comparte la escena con Chispa, pero no sustituye al NEXO original.
+  root.visible=false;
   animate();
 })();
