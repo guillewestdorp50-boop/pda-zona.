@@ -544,7 +544,7 @@ const INITIATIVE_STORAGE_KEY='nexo.initiative.enabled';
 if(localStorage.getItem(INITIATIVE_STORAGE_KEY)===null)localStorage.setItem(INITIATIVE_STORAGE_KEY,'1');
 let initiativeEnabled=localStorage.getItem(INITIATIVE_STORAGE_KEY)==='1';
 let initiativeTimer=null;
-let initiativeCycleConsumed=false;
+let initiativeCycleConsumed=!!(history.length&&history[history.length-1]?.initiative===true);
 const initiativeButton=document.getElementById('initiativeBtn');
 function clearNexoInitiativeTimer(){if(initiativeTimer!==null){clearTimeout(initiativeTimer);initiativeTimer=null;}}
 function renderNexoInitiativeButton(){
@@ -592,7 +592,7 @@ async function requestNexoInitiative(){
   if(data.noInitiative===true){connection.textContent='NÚCLEO IA · EN LÍNEA';return;}
   if(!data.reply)throw new Error('No llegó un mensaje de iniciativa válido.');
   data.reply=sanitizeNexoText(data.reply);
-  history.push({role:'assistant',content:data.reply});
+  history.push({role:'assistant',content:data.reply,initiative:true});
   saveNexoState();
   const elapsed=Math.round(performance.now()-requestStartedAt);
   const timingLabel=(elapsed/1000).toFixed(1).replace('.',',')+' s · INICIATIVA';
@@ -613,7 +613,7 @@ initiativeButton.addEventListener('click',()=>{
  initiativeEnabled=!initiativeEnabled;
  localStorage.setItem(INITIATIVE_STORAGE_KEY,initiativeEnabled?'1':'0');
  renderNexoInitiativeButton();
- if(initiativeEnabled){initiativeCycleConsumed=false;scheduleNexoInitiative();}
+ if(initiativeEnabled){initiativeCycleConsumed=!!(history.length&&history[history.length-1]?.initiative===true);scheduleNexoInitiative();}
  else clearNexoInitiativeTimer();
 });
 entry.addEventListener('focus',clearNexoInitiativeTimer);
@@ -624,6 +624,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',clearNexoInitiativeTimer);
 window.addEventListener('pageshow',scheduleNexoInitiative);
+scheduleNexoInitiative();
 
 function setNexoMode(mode){
  const hero=document.querySelector('.hero');
@@ -761,7 +762,7 @@ micButton.addEventListener('pointerup',e=>{if(voicePointerId!==e.pointerId)retur
 micButton.addEventListener('pointercancel',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld||voiceStartPending)stopVoiceRecording(false);});
 micButton.addEventListener('contextmenu',e=>e.preventDefault());
 voiceSend.addEventListener('click',()=>stopVoiceRecording(true));
-voiceCancel.addEventListener('click',()=>stopVoiceRecording(false));
+voiceCancel.addEventListener('click',()=>{stopVoiceRecording(false);scheduleNexoInitiative();});
 document.getElementById('back').addEventListener('click',()=>{
  setNexoMode('');if(window.AndroidSpeech&&window.AndroidSpeech.stop)window.AndroidSpeech.stop();
  if(window.AndroidApp&&window.AndroidApp.exit)window.AndroidApp.exit();else window.history.back();
