@@ -1,0 +1,72 @@
+name: NEXO iniciativa voluntaria - APK de laboratorio
+
+on:
+  push:
+    branches:
+      - nexo-172-r1-iniciativa-voluntaria-lab
+    paths:
+      - "explorador/**"
+      - ".github/workflows/nexo-172-r1-iniciativa-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexo-initiative-apk-lab
+  cancel-in-progress: true
+
+jobs:
+  build-lab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verificar JavaScript del Worker y de la interfaz
+        run: |
+          node --check explorador/nexo-api/worker.js
+          node <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('explorador/robot.html', 'utf8');
+          const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+          if (!match) throw new Error('No se encontró el JavaScript principal de NEXO.');
+          fs.writeFileSync('/tmp/nexo-robot-inline.js', match[1]);
+          NODE
+          node --check /tmp/nexo-robot-inline.js
+      - name: Verificar que el paquete no pueda reemplazar Patrimonio
+        run: grep -q "applicationId 'com.pdazona.explorador.iniciativalab'" explorador/android/app/build.gradle
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Instalar plataforma Android
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compilar APK independiente de depuración
+        working-directory: explorador/android
+        run: gradle --no-daemon --build-cache :app:assembleDebug
+      - name: Verificar APK y generar SHA-256
+        working-directory: explorador/android
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p "$RUNNER_TEMP/nexo-iniciativa-lab"
+          cp "$APK" "$RUNNER_TEMP/nexo-iniciativa-lab/NEXO-1.0.172-R1-INICIATIVA-LAB.apk"
+          sha256sum "$RUNNER_TEMP/nexo-iniciativa-lab/NEXO-1.0.172-R1-INICIATIVA-LAB.apk" > "$RUNNER_TEMP/nexo-iniciativa-lab/SHA256.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXO-1.0.172-R1-INICIATIVA-LAB
+          path: ${{ runner.temp }}/nexo-iniciativa-lab/*
+          retention-days: 14
+
+# No publica releases, no modifica el manifiesto de actualizaciones y usa un applicationId distinto.
