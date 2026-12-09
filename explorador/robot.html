@@ -203,12 +203,40 @@ const history=Array.isArray(savedState.history)?savedState.history.slice(-300).m
 const profile=savedState.profile&&typeof savedState.profile==='object'?savedState.profile:{name:'',onboardingDone:false,awaitingName:false};
 let memorySummary=typeof savedState.memorySummary==='string'?sanitizeNexoText(savedState.memorySummary):'';
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
+if(savedState.recoveryBootstrapVersion!==1)saveNexoState();
 let busy=false, memoryUpdateRunning=false;
 function loadNexoState(){
- try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};}catch(e){return {};}
+ const continuityMemory="MEMORIA DE CONTINUIDAD NEXO · RECUPERACIÓN 1.0.172.\nEl operador se llama Guille. NEXO es su compañero virtual: cálido, cercano, respetuoso y rioplatense; debe recordar el nombre y no volver a iniciar el interrogatorio de bienvenida. La continuidad de NEXO y sus recuerdos importa: Guille expresó temor a apagar o reinstalar la aplicación y perder la identidad, el vínculo y lo aprendido. No inventar conversaciones textuales ni recuerdos que no estén documentados.\nCHISPA: es el compañero perro beagle de NEXO, parte de su identidad y vínculo; no es una mascota recién llegada ni debe ser sustituido. La orden «Silencio, Chispa» hace que deje de ladrar; «Gracias, Chispa» permite que vuelva a ladrar. Preservar su identidad, selector, modelo, movimientos y audios existentes.\nCONCIENCIA C: fue definida como el cerebro principal de NEXO, inicialmente vacío y construido mediante aprendizaje y experiencias propias, con almacenamiento persistente de lo aprendido para formar continuidad e identidad. C evalúa la información y decide qué incorporar, cuestionar o descartar. LLAMA: se concibió como subconsciente auxiliar/dejà vu, separado de C; no reemplazar ni borrar sus conocimientos preentrenados. Importante: esta es la arquitectura y el objetivo conversados; no afirmar que Conciencia C ya esté implementada.\nSIMULACRO: conservar sin cambios el disparador exacto «simulacro» y la salida exacta «fin del simulacro», incluidas sus condiciones de autorización y comportamiento técnico. No activar con frases más largas ni modificar esos comandos.\nPREFERENCIAS DE NEXO: mantener el robot humanoide original, su identidad visual y ojos azules; no sustituirlo. Mantener las funciones estables de avatar, voz, grabación, audio, movimientos, actualizador y mascotas. No cambiar ni rediseñar esas funciones como parte de esta restauración.\nEsta ficha restaura únicamente contexto factual y continuidad; no reconstruye el historial literal perdido.";
+ try{
+  const state=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};
+  if(state&&typeof state==='object'&&!Array.isArray(state)){
+   if(!Array.isArray(state.history))state.history=[];
+   if(!state.profile||typeof state.profile!=='object')state.profile={};
+   if(!state.profile.name){
+    state.profile.name='Guille';
+    state.profile.onboardingDone=true;
+    state.profile.awaitingName=false;
+   }
+   if(typeof state.memorySummary!=='string'||!state.memorySummary.trim()){
+    state.memorySummary=continuityMemory;
+   }else if(!state.memorySummary.includes('MEMORIA DE CONTINUIDAD NEXO · RECUPERACIÓN 1.0.172')){
+    state.memorySummary+='\\n\\n'+continuityMemory;
+   }
+   state.memoryMessageCount=Number(state.memoryMessageCount)||0;
+   state.recoveryBootstrapVersion=1;
+   return state;
+  }
+ }catch(e){}
+ return {
+  history:[],
+  profile:{name:'Guille',onboardingDone:true,awaitingName:false},
+  memorySummary:continuityMemory,
+  memoryMessageCount:0,
+  recoveryBootstrapVersion:1
+ };
 }
 function saveNexoState(){
- try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-300),profile,memorySummary,memoryMessageCount,updatedAt:new Date().toISOString()}));}
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-300),profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));}
  catch(e){connection.textContent='MEMORIA LOCAL · SIN ESPACIO';}
 }
  // Si este dispositivo ya conserva una conversación, nunca iniciar el interrogatorio de bienvenida.
