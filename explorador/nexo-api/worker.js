@@ -312,3 +312,5 @@ export default {
 
 // NEXO: prueba aislada de recuperación ampliada; no modifica el Worker de producción.
 // El contexto ampliado se valida en un Worker temporal antes de cualquier cambio productivo.
+
+// Smoke test aislado: recuperación de un dato del historial completo.
