@@ -37,6 +37,7 @@ import java.util.UUID;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
 import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -55,6 +56,11 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
+    private ValueCallback<Uri[]> pendingBackupFileCallback;
+    private static final int REQUEST_NEXO_BACKUP_FILE = 414;
+    private static final int REQUEST_SAVE_NEXO_BACKUP = 413;
+    private byte[] pendingNexoBackupBytes;
+    private String pendingNexoBackupName = "";
     private PermissionRequest pendingAudioPermissionRequest;
     private MediaRecorder nativeAudioRecorder;
     private File nativeAudioFile;
@@ -202,6 +208,22 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new AppBridge(), "AndroidApp");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                if (pendingBackupFileCallback != null) pendingBackupFileCallback.onReceiveValue(null);
+                pendingBackupFileCallback = filePathCallback;
+                try {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    startActivityForResult(intent, REQUEST_NEXO_BACKUP_FILE);
+                    return true;
+                } catch (Exception error) {
+                    pendingBackupFileCallback = null;
+                    filePathCallback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, "No se pudo abrir el selector de respaldos.", Toast.LENGTH_LONG).show();
+                    return false;
+                }
+            }
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
                     boolean audioRequested = false;
@@ -233,6 +255,48 @@ public class MainActivity extends Activity {
             }
         });
         webView.loadUrl("https://appassets.androidplatform.net/assets/robot.html");
+    }
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_NEXO_BACKUP_FILE) {
+            if (pendingBackupFileCallback != null) {
+                Uri[] result = resultCode == RESULT_OK && data != null && data.getData() != null
+                    ? new Uri[]{data.getData()} : null;
+                pendingBackupFileCallback.onReceiveValue(result);
+                pendingBackupFileCallback = null;
+            }
+            return;
+        }
+        if (requestCode != REQUEST_SAVE_NEXO_BACKUP) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            pendingNexoBackupBytes = null;
+            pendingNexoBackupName = "";
+            callNexoBackupCallback(false, "Se canceló la elección del lugar para guardar.");
+            return;
+        }
+        try {
+            if (pendingNexoBackupBytes == null || pendingNexoBackupBytes.length == 0) {
+                throw new IllegalStateException("No hay datos de respaldo pendientes.");
+            }
+            try (java.io.OutputStream output = getContentResolver().openOutputStream(data.getData(), "w")) {
+                if (output == null) throw new java.io.IOException("Android no pudo abrir el destino elegido.");
+                output.write(pendingNexoBackupBytes);
+                output.flush();
+            }
+            String savedName = pendingNexoBackupName;
+            pendingNexoBackupBytes = null;
+            pendingNexoBackupName = "";
+            Toast.makeText(this, "Respaldo NEXO guardado", Toast.LENGTH_LONG).show();
+            callNexoBackupCallback(true, savedName + ". Verificá el archivo en la ubicación elegida.");
+        } catch (Exception error) {
+            pendingNexoBackupBytes = null;
+            pendingNexoBackupName = "";
+            callNexoBackupCallback(false, error.getMessage() == null ? "Error al escribir el archivo." : error.getMessage());
+        }
+    }
+    private void callNexoBackupCallback(boolean ok, String message) {
+        final String script = "if(window.onNexoBackupSaved)window.onNexoBackupSaved(" + ok + "," + JSONObject.quote(message == null ? "" : message) + ")";
+        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(script, null); });
     }
     private void callVoiceCallback(String functionName, String value) {
         if (webView == null) return;
@@ -533,6 +597,30 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return "1.0.0"; }
     }
     private final class AppBridge {
+        @JavascriptInterface public void saveBackup(String json, String fileName) {
+            if (json == null || json.isEmpty()) {
+                callNexoBackupCallback(false, "El archivo JSON está vacío.");
+                return;
+            }
+            final byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+            final String safeName = (fileName == null || !fileName.matches("[A-Za-z0-9._-]{1,120}\\.json"))
+                ? "NEXO-respaldo.json" : fileName;
+            runOnUiThread(() -> {
+                pendingNexoBackupBytes = bytes;
+                pendingNexoBackupName = safeName;
+                try {
+                    Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    create.addCategory(Intent.CATEGORY_OPENABLE);
+                    create.setType("application/json");
+                    create.putExtra(Intent.EXTRA_TITLE, safeName);
+                    startActivityForResult(create, REQUEST_SAVE_NEXO_BACKUP);
+                } catch (Exception error) {
+                    pendingNexoBackupBytes = null;
+                    pendingNexoBackupName = "";
+                    callNexoBackupCallback(false, "Android no pudo abrir el selector de archivos.");
+                }
+            });
+        }
         @JavascriptInterface public void exit() { runOnUiThread(() -> finish()); }
         @JavascriptInterface public String getInstallId() {
             SharedPreferences prefs = getSharedPreferences("nexo_private_installation", MODE_PRIVATE);
