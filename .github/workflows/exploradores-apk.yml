@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - exploradores-robot-lab
+      - nexo-1.0.172-memory-recovery
     paths:
       - "explorador/**"
       - "!explorador/update-manifest.json"
