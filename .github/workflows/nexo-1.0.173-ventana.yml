@@ -3,7 +3,7 @@ name: NEXO 1.0.176 · Ventana integrada al laboratorio
 on:
   push:
     branches:
-      - nexo-1.0.176-ventana-realista
+      - nexo-1.0.176-ventana-fotografica
     paths:
       - "explorador/robot.html"
       - "explorador/android/app/build.gradle"
@@ -19,12 +19,12 @@ concurrency:
 
 jobs:
   build-and-release:
-    if: github.ref == 'refs/heads/nexo-1.0.176-ventana-realista'
+    if: github.ref == 'refs/heads/nexo-1.0.176-ventana-fotografica'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: nexo-1.0.176-ventana-realista
+          ref: nexo-1.0.176-ventana-fotografica
 
       - name: Verificar identidad de paquete y versión
         working-directory: explorador/android
