@@ -1,0 +1,70 @@
+name: NEXO 1.0.172-r1 sentado - APK de prueba
+
+on:
+  push:
+    branches:
+      - nexo-172-r1-sentada-lab
+    paths:
+      - "explorador/**"
+      - ".github/workflows/nexo-172-r1-sentada-prueba.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexo-172-r1-sentada-prueba
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Instalar plataforma Android
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Preparar firma de producción para prueba local
+        env:
+          KS: ${{ secrets.EXPLORER_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.EXPLORER_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.EXPLORER_KEY_ALIAS }}
+          KP: ${{ secrets.EXPLORER_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KSP" ] || [ -z "$ALIAS" ] || [ -z "$KP" ]; then
+            echo "::error::Faltan secretos de firma. No se generará un APK sin firma de producción."
+            exit 1
+          fi
+          echo "$KS" | base64 --decode > "$RUNNER_TEMP/exploradores-test.jks"
+          echo "EXPLORER_KEYSTORE_PATH=$RUNNER_TEMP/exploradores-test.jks" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEYSTORE_PASSWORD=$KSP" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEY_PASSWORD=$KP" >> "$GITHUB_ENV"
+      - name: Compilar APK
+        working-directory: explorador/android
+        run: gradle --no-daemon --build-cache :app:assembleRelease
+      - name: Verificar APK y generar huella
+        working-directory: explorador/android
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p "$RUNNER_TEMP/nexo-test"
+          cp "$APK" "$RUNNER_TEMP/nexo-test/NEXO-1.0.172-R1-sentada-PRUEBA.apk"
+          sha256sum "$RUNNER_TEMP/nexo-test/NEXO-1.0.172-R1-sentada-PRUEBA.apk" > "$RUNNER_TEMP/nexo-test/SHA256.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXO-1.0.172-R1-sentada-PRUEBA
+          path: ${{ runner.temp }}/nexo-test/*
+          retention-days: 14
