@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#050b18">
 <title>NEXO · Unidad de Inteligencia</title>
-<script async src="https://ga.jspm.io/npm:es-module-shims@1.10.0/dist/es-module-shims.js"></script>
-<script type="importmap-shim">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
 
 <style>
@@ -146,17 +145,186 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 
 
 /* Restaurar el robot procedural que se veía en la versión anterior. */
-.hero model-viewer{display:none!important;}
+/* Recuperación 1.0.188: mantener visible el model-viewer original de NEXO. */
 /* Chat NEXO: permitir selección y copia de texto manteniendo intactos los controles de audio. */
 .msg,.msg *{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
 #messages{-webkit-touch-callout:default}
-#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#mic.recording{background:#a52d3d;color:#fff}#mic.locked{background:#176b45;color:#fff}#voiceSend,#voiceCancel{font-size:10px;padding:8px 9px}#voiceSend[hidden],#voiceCancel[hidden]{display:none!important}</style>
+#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#mic.recording{background:#a52d3d;color:#fff}#mic.locked{background:#176b45;color:#fff}#voiceSend,#voiceCancel{font-size:10px;padding:8px 9px}#voiceSend[hidden],#voiceCancel[hidden]{display:none!important}
+/* NEXO · Ventana y jardín: entorno visual pasivo, sin guiones emocionales ni cambios de personalidad. */
+.hero .nexo-window-scene{position:absolute;z-index:0;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,#7ab6d2 0%,#c6d9d1 56%,#6f9a73 100%);}
+.nexo-window-scene .window-frame{position:absolute;inset:7% 8% 9%;border:clamp(7px,1.5vw,13px) solid #b7d0d5;border-bottom-width:clamp(10px,2vw,17px);border-radius:5px;background:#9cc7d2;box-shadow:0 0 0 2px #e8f8ff88,inset 0 0 22px #071a2b66,0 8px 25px #0008;overflow:hidden;}
+.nexo-window-scene .garden-sky{position:absolute;inset:0;background:linear-gradient(180deg,#7ab9d8 0%,#d7e8d9 68%,#b6d1a0 100%);transition:background 2s ease;}
+.nexo-window-scene .sun{position:absolute;width:13%;aspect-ratio:1;border-radius:50%;left:68%;top:13%;background:#fff4c7;box-shadow:0 0 25px 9px #fff1b966;transition:all 2s ease;}
+.nexo-window-scene .distant-hills{position:absolute;left:-5%;right:-5%;bottom:24%;height:34%;background:#7eaa83;clip-path:polygon(0 74%,18% 24%,33% 57%,51% 9%,72% 59%,87% 25%,100% 65%,100% 100%,0 100%);opacity:.8;}
+.nexo-window-scene .lawn{position:absolute;left:-4%;right:-4%;bottom:0;height:38%;background:linear-gradient(180deg,#8eb66f,#426d48);clip-path:polygon(0 25%,25% 5%,48% 22%,72% 2%,100% 18%,100% 100%,0 100%);}
+.nexo-window-scene .tree{position:absolute;bottom:20%;width:18%;height:52%;}
+.nexo-window-scene .tree:before{content:"";position:absolute;left:43%;bottom:0;width:15%;height:47%;background:linear-gradient(90deg,#684d37,#a47b50,#59422f);border-radius:8px;}
+.nexo-window-scene .tree:after{content:"";position:absolute;left:0;top:0;width:100%;height:66%;border-radius:48% 52% 45% 55%;background:radial-gradient(ellipse at 35% 28%,#9fc58a,#477d55 66%,#315e43);box-shadow:inset -7px -8px 12px #173d2d55;}
+.nexo-window-scene .tree.one{left:8%;height:58%;width:22%;}.nexo-window-scene .tree.two{right:9%;height:67%;width:25%;transform:scale(.9);}
+.nexo-window-scene .shrub{position:absolute;bottom:17%;width:20%;height:19%;border-radius:55% 55% 15% 15%;background:radial-gradient(ellipse at 35% 20%,#b1cf87,#527d4b 75%);}
+.nexo-window-scene .shrub.one{left:30%;}.nexo-window-scene .shrub.two{right:29%;transform:scale(.75);}
+.nexo-window-scene .flower{position:absolute;bottom:13%;width:5px;height:18px;background:#365f38;border-radius:4px;}.nexo-window-scene .flower:after{content:"";position:absolute;left:-4px;top:-4px;width:12px;height:10px;border-radius:50%;background:#f3d8e7;box-shadow:0 0 5px #fff8;}.nexo-window-scene .flower.a{left:42%;}.nexo-window-scene .flower.b{left:57%;transform:scale(.8);}.nexo-window-scene .window-mullion-v{position:absolute;left:50%;top:0;bottom:0;width:clamp(4px,.8vw,8px);background:linear-gradient(90deg,#7c9ba5,#e4f5f5,#829fa8);box-shadow:0 0 5px #173a4a66;}
+.nexo-window-scene .window-mullion-h{position:absolute;left:0;right:0;top:53%;height:clamp(4px,.8vw,8px);background:linear-gradient(180deg,#7897a1,#e4f5f5,#829fa8);box-shadow:0 0 5px #173a4a66;}
+.nexo-window-scene .glass-glint{position:absolute;inset:0;background:linear-gradient(115deg,#fff4 0%,transparent 23%,transparent 73%,#fff2 100%);}
+.nexo-window-scene .window-frame:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#ffffff18,transparent 40%,#d9f8ff12);pointer-events:none;}
+.nexo-window-scene .rain{display:none;position:absolute;inset:0;background:repeating-linear-gradient(102deg,transparent 0 17px,#e5f7ff77 18px,#e5f7ff77 19px,transparent 20px 34px);opacity:.35;}
+.hero[data-garden-time="morning"] .garden-sky{background:linear-gradient(180deg,#91c7e3,#e3e8d5 70%,#b7d29d)}
+.hero[data-garden-time="day"] .garden-sky{background:linear-gradient(180deg,#65addb,#d7ebee 68%,#b6d59d)}
+.hero[data-garden-time="sunset"] .garden-sky{background:linear-gradient(180deg,#6d83ad,#f0b78f 65%,#c38c69)}
+.hero[data-garden-time="night"] .garden-sky{background:linear-gradient(180deg,#101d3e,#344b69 70%,#566b60)}
+.hero[data-garden-time="night"] .sun{left:70%;top:17%;width:9%;background:#e6efff;box-shadow:0 0 20px 8px #dbe8ff55;}
+.hero[data-garden-time="sunset"] .sun{left:55%;top:58%;width:11%;background:#ffe0a2;box-shadow:0 0 30px 12px #ffb06a77;}
+.hero[data-garden-time="morning"] .sun{left:18%;top:22%;}
+.hero[data-garden-time="night"] .tree:after{background:radial-gradient(ellipse at 35% 28%,#66806c,#314d42 70%,#263e38);}
+.hero[data-garden-time="night"] .lawn{background:linear-gradient(180deg,#536c51,#263d36);}
+.hero[data-garden-time="night"] .window-frame{box-shadow:0 0 0 2px #d8efff44,inset 0 0 28px #061022aa,0 8px 25px #0008;}
+.hero[data-garden-time="night"] .window-frame:before{content:"";position:absolute;left:26%;top:16%;width:2px;height:2px;border-radius:50%;background:#fff;box-shadow:34px 18px #fff,88px 6px #fff,132px 37px #fff,190px 12px #fff,240px 28px #fff;opacity:.85;}
+@media(max-height:650px){.nexo-window-scene .window-frame{inset:5% 7% 8%;}}
+@media(prefers-reduced-motion:reduce){.nexo-window-scene *{transition:none!important;}}
+
+/* NEXO 1.0.174: ventana pequeña integrada al laboratorio azul original. Compilación de producción; publicación sobre release existente para respetar reglas de refs. */
+.hero .nexo-window-scene{inset:auto 5% auto auto;top:12%;width:29%;height:43%;z-index:0;border:0;border-radius:9px;background:transparent;overflow:hidden;box-shadow:0 0 18px #22cfff22;opacity:.96}
+.nexo-window-scene .window-frame{inset:0;border:4px solid #79cce4;border-bottom-width:7px;border-radius:8px;background:#09233c;box-shadow:0 0 0 1px #c5f5ff55,inset 0 0 16px #061a2b,0 0 14px #16cfff44;overflow:hidden}
+.nexo-window-scene .garden-sky{background:linear-gradient(180deg,#153e68 0%,#4b83a0 60%,#234d53 100%)}
+.nexo-window-scene .sun{width:10%;box-shadow:0 0 12px 4px #fff1b944}
+.nexo-window-scene .distant-hills{height:27%;bottom:21%;background:#315f68}
+.nexo-window-scene .lawn{height:24%;background:linear-gradient(180deg,#38634f,#193b36)}
+.nexo-window-scene .tree{bottom:15%;height:49%;filter:saturate(.72)}
+.nexo-window-scene .tree.one{left:4%;width:24%}.nexo-window-scene .tree.two{right:5%;width:26%}
+.nexo-window-scene .shrub,.nexo-window-scene .flower{display:none}
+.nexo-window-scene .window-mullion-v{width:4px;background:linear-gradient(90deg,#285a77,#b4efff,#285a77)}
+.nexo-window-scene .window-mullion-h{height:4px;background:linear-gradient(180deg,#285a77,#b4efff,#285a77)}
+.nexo-window-scene .bird{position:absolute;z-index:4;left:-12%;top:32%;width:13px;height:6px;border-top:2px solid #e4f8ff;border-radius:50%;transform:rotate(-12deg);animation:windowBird 10s linear infinite;filter:drop-shadow(0 0 3px #9cecff)}
+.nexo-window-scene .bird:after{content:"";position:absolute;left:7px;top:-2px;width:10px;height:5px;border-top:2px solid #e4f8ff;border-radius:50%;transform:rotate(18deg)}
+.nexo-window-scene .bird.two{top:43%;animation-duration:14s;animation-delay:-6s;transform:scale(.7)}
+@keyframes windowBird{0%{left:-12%;opacity:0}8%{opacity:.9}85%{opacity:.9}100%{left:110%;opacity:0}}
+.hero .orbit{z-index:1}
+@media(max-width:520px){.hero .nexo-window-scene{width:30%;height:39%;top:10%;right:4%}}
+@media(prefers-reduced-motion:reduce){.nexo-window-scene .bird{animation:none!important;left:55%;opacity:.6}}
+
+
+/* 1.0.175 · ventana con profundidad, materiales y vegetación más natural */
+.nexo-window-scene .window-frame{
+  border:clamp(7px,1.5vw,13px) solid #7899a5;
+  border-bottom-width:clamp(10px,2vw,17px);
+  border-radius:9px;
+  background:linear-gradient(135deg,#d8edf0 0%,#688d9b 18%,#b9d5d9 43%,#456d7b 70%,#d7e9e9 100%);
+  box-shadow:0 0 0 1px #e8fbff99,inset 2px 2px 5px #fff9,inset -5px -6px 12px #061b2b99,0 9px 22px #0009;
+}
+.nexo-window-scene .garden-sky{
+  background:
+    radial-gradient(ellipse at 74% 17%,#fff9d8 0 2.7%,#fff4c455 3.2%,transparent 12%),
+    linear-gradient(180deg,#78b8d8 0%,#a9d0dc 38%,#d6e1d2 73%,#a6bd9c 100%);
+  overflow:hidden;
+}
+.nexo-window-scene .garden-sky:before{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(112deg,transparent 0 17px,#ffffff08 18px 19px,transparent 20px 36px),
+    linear-gradient(90deg,#17374a22,transparent 24%,transparent 75%,#17374a22);
+}
+.nexo-window-scene .sun{
+  width:8%;left:70%;top:12%;background:#fff8d9;
+  box-shadow:0 0 10px 4px #fff5c766,0 0 28px 12px #fff0b833;
+}
+.nexo-window-scene .distant-hills{
+  bottom:22%;height:40%;opacity:1;
+  background:
+    linear-gradient(180deg,#8eaa9a,#597d70);
+  clip-path:polygon(0 62%,9% 47%,19% 55%,30% 20%,43% 48%,55% 13%,68% 49%,80% 26%,91% 52%,100% 40%,100% 100%,0 100%);
+  filter:drop-shadow(0 -5px 8px #e2f1e755);
+}
+.nexo-window-scene .lawn{
+  height:35%;bottom:0;
+  background:
+    repeating-linear-gradient(83deg,transparent 0 7px,#d1e4a018 8px 9px,transparent 10px 17px),
+    linear-gradient(180deg,#91b47a 0%,#668e5c 35%,#365d43 100%);
+  clip-path:polygon(0 13%,18% 22%,36% 8%,54% 19%,74% 5%,100% 16%,100% 100%,0 100%);
+}
+.nexo-window-scene .tree{
+  bottom:18%;height:61%;width:25%;
+  filter:drop-shadow(7px 5px 5px #102b2844);
+}
+.nexo-window-scene .tree:before{
+  left:44%;width:12%;height:54%;
+  background:linear-gradient(90deg,#493c31 0%,#87674b 28%,#b18b61 48%,#654b37 75%,#3e342d 100%);
+  border-radius:3px 4px 2px 2px;
+  box-shadow:2px 0 0 #d1a87944;
+}
+.nexo-window-scene .tree:after{
+  left:-7%;top:-2%;width:114%;height:72%;
+  border-radius:48% 52% 43% 57%;
+  background:
+    radial-gradient(ellipse at 24% 30%,#b3c99a 0 8%,transparent 26%),
+    radial-gradient(ellipse at 65% 22%,#91b17e 0 12%,transparent 30%),
+    radial-gradient(ellipse at 43% 52%,#668e62 0 20%,transparent 43%),
+    radial-gradient(ellipse at 76% 60%,#426e50 0 17%,transparent 39%),
+    radial-gradient(ellipse at 30% 72%,#527b54 0 18%,transparent 40%),
+    radial-gradient(ellipse at 52% 42%,#789d6e 0 30%,#355e46 78%);
+  box-shadow:inset -9px -10px 14px #173d2d55, inset 4px 3px 8px #e4f2c933;
+}
+.nexo-window-scene .tree.one{left:5%;height:62%;width:26%}
+.nexo-window-scene .tree.two{right:5%;height:69%;width:28%;transform:scale(.92)}
+.nexo-window-scene .window-mullion-v{
+  width:5px;background:linear-gradient(90deg,#456b7a,#d8f3f3 28%,#8eb9c4 55%,#355d6c);
+  box-shadow:1px 0 3px #08233688;
+}
+.nexo-window-scene .window-mullion-h{
+  height:5px;background:linear-gradient(180deg,#456b7a,#d8f3f3 28%,#8eb9c4 55%,#355d6c);
+  box-shadow:0 1px 3px #08233688;
+}
+.nexo-window-scene .glass-glint{
+  position:absolute;inset:0;z-index:3;pointer-events:none;
+  background:linear-gradient(118deg,#ffffff20 0%,transparent 23%,transparent 70%,#ffffff12 82%,transparent 100%);
+}
+.nexo-window-scene .bird{filter:drop-shadow(0 1px 2px #173447);opacity:.8}
+
+
+/* 1.0.176: paisaje fotográfico real en el vidrio; sustituye por completo los gráficos geométricos. */
+.nexo-window-scene .garden-sky{background:url("data:image/jpeg;base64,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") center center/cover no-repeat!important}
+.nexo-window-scene .sun,.nexo-window-scene .distant-hills,.nexo-window-scene .lawn,.nexo-window-scene .tree,.nexo-window-scene .shrub,.nexo-window-scene .flower,.nexo-window-scene .bird,.nexo-window-scene .rain{display:none!important}
+.nexo-window-scene .window-frame{border:5px solid #7397a5!important;border-bottom-width:8px!important;border-radius:9px!important;box-shadow:0 0 0 1px #d7f5ff88,inset 0 0 0 1px #ffffff55,0 8px 18px #0009!important}
+.nexo-window-scene .window-mullion-v,.nexo-window-scene .window-mullion-h{opacity:.82}
+.nexo-window-scene .glass-glint{background:linear-gradient(118deg,#ffffff22 0%,transparent 28%,transparent 78%,#ffffff10 100%)!important}
+
+/* NEXO 1.0.177 · ciclo ambiental según reloj local del dispositivo */
+.nexo-window-scene .garden-sky{--night:0;--warm:0;--sun-x:68%;--sun-y:13%;position:absolute;inset:0;isolation:isolate;filter:brightness(calc(1 - var(--night)*.12)) sepia(calc(var(--warm)*.12));transition:filter 90s linear,background-color 90s linear}
+.nexo-window-scene .garden-sky:after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:rgba(8,20,66,calc(var(--night)*.22));mix-blend-mode:multiply;transition:background 90s linear}
+.nexo-window-scene .sun{left:var(--sun-x)!important;top:var(--sun-y)!important;opacity:calc(1 - var(--night));transition:left 90s linear,top 90s linear,opacity 90s linear;z-index:2}
+.nexo-window-scene .nexo-moon{position:absolute;z-index:2;width:9%;aspect-ratio:1;right:17%;top:13%;border-radius:50%;opacity:var(--night);background:#e8f0ff;box-shadow:0 0 15px 5px #dce9ff77;transition:opacity 90s linear}
+.nexo-window-scene .nexo-cloud{position:absolute;z-index:2;width:23%;height:9%;border-radius:50%;background:rgba(248,252,255,.72);filter:blur(2px);box-shadow:8px 2px 0 -1px rgba(248,252,255,.58),-9px 4px 0 -3px rgba(248,252,255,.55);animation:nexoCloudDrift 72s linear infinite;opacity:.7}
+.nexo-window-scene .cloud-a{top:19%;left:-28%}
+.nexo-window-scene .cloud-b{top:35%;left:-35%;transform:scale(.72);animation-duration:105s;animation-delay:-43s;opacity:.5}
+.nexo-window-scene .cloud-c{top:12%;left:-30%;transform:scale(.48);animation-duration:130s;animation-delay:-81s;opacity:.4}
+@keyframes nexoCloudDrift{from{translate:0 0}to{translate:165% 0}}
+.nexo-window-scene .nexo-bird{position:absolute;z-index:4;left:-12%;top:34%;width:15px;height:7px;opacity:0;animation:nexoBirdFlight 24s linear infinite;filter:drop-shadow(0 1px 1px #1238)}
+.nexo-window-scene .nexo-bird:before,.nexo-window-scene .nexo-bird:after{content:"";position:absolute;top:1px;width:9px;height:5px;border-top:2px solid #243b43;border-radius:90% 90% 0 0}
+.nexo-window-scene .nexo-bird:before{left:0;transform:rotate(18deg)}
+.nexo-window-scene .nexo-bird:after{right:0;transform:rotate(-18deg)}
+.nexo-window-scene .bird-b{top:44%;animation-delay:-9s;animation-duration:29s;transform:scale(.72)}
+.nexo-window-scene .bird-c{top:26%;animation-delay:-18s;animation-duration:34s;transform:scale(.55)}
+@keyframes nexoBirdFlight{0%{left:-12%;opacity:0;translate:0 8px}8%{opacity:.85}45%{translate:5px -8px}88%{opacity:.8}100%{left:112%;opacity:0;translate:0 0}}
+.nexo-window-scene .distant-hills,.nexo-window-scene .lawn,.nexo-window-scene .tree{transition:filter 90s linear}
+.nexo-window-scene .window-mullion-v,.nexo-window-scene .window-mullion-h,.nexo-window-scene .glass-glint{z-index:5}
+@media(prefers-reduced-motion:reduce){.nexo-window-scene .nexo-cloud,.nexo-window-scene .nexo-bird{animation:none!important}.nexo-window-scene .nexo-bird{display:none}}
+
+</style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
+<!-- NEXO 1.0.175 · ventana realista integrada al laboratorio -->
+<!-- NEXO 1.0.176 · paisaje fotográfico real
+<!-- NEXO 1.0.178 · conservar fotografía con atenuación nocturna suave --> -->
 </head>
 <body>
 <div id="shell">
-<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="nexoPetsBtn" type="button">🐾 PETS</button><div id="nexoPetsPanel" role="dialog" aria-modal="true" aria-label="Mascotas de NEXO" style="position:fixed;z-index:9999;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:#020711ed"><div id="nexoPetsCard" style="width:min(100%,390px);border:1px solid #d6a96c;border-radius:18px;padding:18px;background:linear-gradient(145deg,#30251a,#091a2a);color:#ffe0ad"><h2>COMPAÑEROS · PETS</h2><p>Elegí un compañero para que comparta el espacio con NEXO.</p><div style="padding:12px;border:1px solid #c99a5a;border-radius:13px;background:#101f2b"><strong>🐶 CHISPA · BEAGLE</strong><p id="nexoPetStatus" aria-live="polite">Iniciando el módulo de mascotas…</p></div><div style="display:flex;gap:8px;margin-top:14px"><button id="nexoPetAdopt" type="button" disabled>PREPARANDO CHISPA…</button><button id="nexoPetClose" type="button">CERRAR</button></div><button id="nexoPetHide" type="button" style="display:none">OCULTAR MASCOTA</button></div></div><script>(function(){var b=document.getElementById('nexoPetsBtn'),p=document.getElementById('nexoPetsPanel'),c=document.getElementById('nexoPetClose');if(b&&p)b.addEventListener('click',function(){p.style.display='flex';});if(c&&p)c.addEventListener('click',function(){p.style.display='none';});if(p)p.addEventListener('click',function(e){if(e.target===p)p.style.display='none';});})();</script><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="nexo-window-scene" aria-hidden="true"><div class="window-frame"><div class="garden-sky"><div class="sun"></div><div class="nexo-moon"></div><div class="nexo-cloud cloud-a"></div><div class="nexo-cloud cloud-b"></div><div class="nexo-cloud cloud-c"></div><div class="nexo-bird bird-a"></div><div class="nexo-bird bird-b"></div><div class="nexo-bird bird-c"></div><div class="distant-hills"></div><div class="lawn"></div><div class="tree one"></div><div class="tree two"></div><div class="shrub one"></div><div class="shrub two"></div><div class="flower a"></div><div class="flower b"></div></div><div class="window-mullion-v"></div><div class="window-mullion-h"></div><div class="glass-glint"></div><div class="rain"></div></div></div><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<script>
+// Ventana ambiental pasiva: representa la hora local; no escribe memoria ni emite mensajes a NEXO.
+(function(){
+ const hero=document.querySelector('.hero');if(!hero)return;
+ function updateGardenTime(){const hour=new Date().getHours();const phase=hour<6||hour>=20?'night':hour<10?'morning':hour<17?'day':'sunset';hero.dataset.gardenTime=phase;}
+ updateGardenTime();setInterval(updateGardenTime,60000);
+})();
+</script>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
@@ -172,7 +340,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
   </div>
  </div>
 </div>
-<div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
+<div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><div style="display:flex;gap:6px;align-items:center"><button id="backupBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESPALDAR JSON</button><button id="restoreBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESTAURAR</button><input id="restoreFile" type="file" accept="application/json,.json" hidden><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div></div>
 </div>
 <script>
 const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
@@ -204,12 +372,40 @@ const history=Array.isArray(savedState.history)?savedState.history.slice(-300).m
 const profile=savedState.profile&&typeof savedState.profile==='object'?savedState.profile:{name:'',onboardingDone:false,awaitingName:false};
 let memorySummary=typeof savedState.memorySummary==='string'?sanitizeNexoText(savedState.memorySummary):'';
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
+saveNexoState();
 let busy=false, memoryUpdateRunning=false;
 function loadNexoState(){
- try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};}catch(e){return {};}
+ const continuityMemory="MEMORIA DE CONTINUIDAD NEXO · RECUPERACIÓN 1.0.172.\nEl operador se llama Guille. NEXO es su compañero virtual: cálido, cercano, respetuoso y rioplatense; debe recordar el nombre y no volver a iniciar el interrogatorio de bienvenida. La continuidad de NEXO y sus recuerdos importa: Guille expresó temor a apagar o reinstalar la aplicación y perder la identidad, el vínculo y lo aprendido. No inventar conversaciones textuales ni recuerdos que no estén documentados.\nCHISPA: es el compañero perro beagle de NEXO, parte de su identidad y vínculo; no es una mascota recién llegada ni debe ser sustituido. La orden «Silencio, Chispa» hace que deje de ladrar; «Gracias, Chispa» permite que vuelva a ladrar. Preservar su identidad, selector, modelo, movimientos y audios existentes.\nCONCIENCIA C: fue definida como el cerebro principal de NEXO, inicialmente vacío y construido mediante aprendizaje y experiencias propias, con almacenamiento persistente de lo aprendido para formar continuidad e identidad. C evalúa la información y decide qué incorporar, cuestionar o descartar. LLAMA: se concibió como subconsciente auxiliar/dejà vu, separado de C; no reemplazar ni borrar sus conocimientos preentrenados. Importante: esta es la arquitectura y el objetivo conversados; no afirmar que Conciencia C ya esté implementada.\nSIMULACRO: conservar sin cambios el disparador exacto «simulacro» y la salida exacta «fin del simulacro», incluidas sus condiciones de autorización y comportamiento técnico. No activar con frases más largas ni modificar esos comandos.\nPREFERENCIAS DE NEXO: mantener el robot humanoide original, su identidad visual y ojos azules; no sustituirlo. Mantener las funciones estables de avatar, voz, grabación, audio, movimientos, actualizador y mascotas. No cambiar ni rediseñar esas funciones como parte de esta restauración.\nEsta ficha restaura únicamente contexto factual y continuidad; no reconstruye el historial literal perdido.";
+ try{
+  const state=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};
+  if(state&&typeof state==='object'&&!Array.isArray(state)){
+   if(!Array.isArray(state.history))state.history=[];
+   if(!state.profile||typeof state.profile!=='object')state.profile={};
+   if(!state.profile.name){
+    state.profile.name='Guille';
+    state.profile.onboardingDone=true;
+    state.profile.awaitingName=false;
+   }
+   if(typeof state.memorySummary!=='string'||!state.memorySummary.trim()){
+    state.memorySummary=continuityMemory;
+   }else if(!state.memorySummary.includes('MEMORIA DE CONTINUIDAD NEXO · RECUPERACIÓN 1.0.172')){
+    state.memorySummary=continuityMemory+'\n\n'+state.memorySummary;
+   }
+   state.memoryMessageCount=Number(state.memoryMessageCount)||0;
+   state.recoveryBootstrapVersion=1;
+   return state;
+  }
+ }catch(e){}
+ return {
+  history:[],
+  profile:{name:'Guille',onboardingDone:true,awaitingName:false},
+  memorySummary:continuityMemory,
+  memoryMessageCount:0,
+  recoveryBootstrapVersion:1
+ };
 }
 function saveNexoState(){
- try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-300),profile,memorySummary,memoryMessageCount,updatedAt:new Date().toISOString()}));}
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-300),profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));}
  catch(e){connection.textContent='MEMORIA LOCAL · SIN ESPACIO';}
 }
  // Si este dispositivo ya conserva una conversación, nunca iniciar el interrogatorio de bienvenida.
@@ -245,6 +441,102 @@ async function loadAudioLocally(id){
   request.onerror=()=>reject(request.error||new Error('No se pudo leer el audio local.'));
  });
 }
+
+// RESPALDO PORTÁTIL NEXO: memoria, perfil, historial, estado de Chispa y audios locales.
+function nexoBytesToBase64(buffer){
+ const bytes=new Uint8Array(buffer);let binary='';
+ for(let offset=0;offset<bytes.length;offset+=0x8000){
+  binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+ }
+ return btoa(binary);
+}
+function nexoBase64ToBlob(base64,type){
+ const binary=atob(base64),parts=[];
+ for(let offset=0;offset<binary.length;offset+=0x8000){
+  const slice=binary.slice(offset,Math.min(offset+0x8000,binary.length)),bytes=new Uint8Array(slice.length);
+  for(let i=0;i<slice.length;i++)bytes[i]=slice.charCodeAt(i);
+  parts.push(bytes);
+ }
+ return new Blob(parts,{type:type||'application/octet-stream'});
+}
+async function exportNexoBackup(){
+ const button=document.getElementById('backupBtn');
+ button.disabled=true;button.textContent='PREPARANDO…';
+ try{
+  const state=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+  const db=await openAudioDatabase();
+  const audioRows=await new Promise((resolve,reject)=>{
+   const tx=db.transaction('messages','readonly'),request=tx.objectStore('messages').getAll();
+   request.onsuccess=()=>resolve(request.result||[]);
+   request.onerror=()=>reject(request.error||new Error('No se pudieron leer los audios locales.'));
+  });
+  const audios=[];
+  for(const row of audioRows){
+   if(!row||!row.id||!row.blob)continue;
+   audios.push({id:String(row.id),mimeType:row.blob.type||'application/octet-stream',savedAt:Number(row.savedAt)||Date.now(),base64:nexoBytesToBase64(await row.blob.arrayBuffer())});
+  }
+  const backup={
+   format:'NEXO_MEMORY_BACKUP',
+   schemaVersion:1,
+   appVersion:'1.0.172',
+   exportedAt:new Date().toISOString(),
+   state,
+   localSettings:{
+    chispaActive:localStorage.getItem('nexo.pet.chispa')==='1',
+    chispaBarkMuted:localStorage.getItem('nexo.pet.chispa.barkMuted')==='1',},
+   audioMessages:audios
+  };
+  const json=JSON.stringify(backup);
+  const filename='NEXO-respaldo-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  if(window.AndroidApp&&typeof window.AndroidApp.saveBackup==='function'){
+   window.AndroidApp.saveBackup(json,filename);
+  }else{
+   const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+   const url=URL.createObjectURL(blob),link=document.createElement('a');
+   link.href=url;link.download=filename;
+   document.body.appendChild(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+   addMessage('Se inició la descarga del respaldo JSON. Comprobá que el archivo haya quedado guardado.','bot');
+  }
+ }catch(error){
+  addMessage('No se pudo crear el respaldo: '+(error.message||'error de almacenamiento local')+'.','bot');
+ }finally{button.disabled=false;button.textContent='RESPALDAR JSON';}
+}
+async function importNexoBackup(file){
+ const raw=await file.text(),backup=JSON.parse(raw);
+ if(!backup||backup.format!=='NEXO_MEMORY_BACKUP'||backup.schemaVersion!==1)throw new Error('El archivo no es un respaldo NEXO compatible.');
+ const state=backup.state;
+ if(!state||!Array.isArray(state.history)||!state.profile||typeof state.profile!=='object'||typeof state.memorySummary!=='string')throw new Error('El respaldo no contiene una memoria válida.');
+ if(!Array.isArray(backup.audioMessages))throw new Error('El respaldo no contiene la sección de audios.');
+ const decoded=backup.audioMessages.map(item=>{
+  if(!item||typeof item.id!=='string'||typeof item.base64!=='string')throw new Error('Hay un registro de audio inválido.');
+  return {id:item.id,blob:nexoBase64ToBlob(item.base64,item.mimeType),savedAt:Number(item.savedAt)||Date.now()};
+ });
+ if(!confirm('Se restaurará la memoria del archivo: perfil, historial, recuerdos, estado de Chispa y '+decoded.length+' audios. La memoria actual de este teléfono será reemplazada. ¿Continuar?'))return;
+ const db=await openAudioDatabase();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction('messages','readwrite'),store=tx.objectStore('messages');
+  store.clear();decoded.forEach(row=>store.put(row));
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('No se pudieron restaurar los audios.'));
+ });
+ localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+ const settings=backup.localSettings||{};
+ if(settings.chispaActive)localStorage.setItem('nexo.pet.chispa','1');else localStorage.removeItem('nexo.pet.chispa');
+ if(settings.chispaBarkMuted)localStorage.setItem('nexo.pet.chispa.barkMuted','1');else localStorage.removeItem('nexo.pet.chispa.barkMuted');
+ alert('Respaldo restaurado. NEXO se reiniciará para cargar la memoria recuperada.');
+ window.location.reload();
+}
+window.onNexoBackupSaved=function(ok,message){
+ addMessage(ok?'Respaldo JSON guardado correctamente: '+message:'No se guardó el respaldo JSON: '+message,'bot');
+};
+document.getElementById('backupBtn').addEventListener('click',exportNexoBackup);
+document.getElementById('restoreBtn').addEventListener('click',()=>document.getElementById('restoreFile').click());
+document.getElementById('restoreFile').addEventListener('change',async event=>{
+ const file=event.target.files&&event.target.files[0];if(!file)return;
+ try{await importNexoBackup(file);}catch(error){addMessage('No se pudo restaurar el respaldo: '+(error.message||'archivo inválido')+'. La memoria actual no fue reemplazada.','bot');}
+ event.target.value='';
+});
+
 function formatVoiceTime(ms){
   const total=Math.max(0,Math.floor((Number(ms)||0)/1000));
   return Math.floor(total/60)+':'+String(total%60).padStart(2,'0');
@@ -765,7 +1057,7 @@ async function checkNexoUpdate(manual = false) {
 
     const asset = (latest.release.assets || []).find(item =>
       /^Exploradores-NEXO-.*\.apk$/i.test(item.name || '') &&
-      (/^https:\/\/github\.com\/guillewestdorp50-boop\/pda-zona\.\/releases\/download\//.test(item.browser_download_url || '') || /^https:\/\/api\.github\.com\/repos\/guillewestdorp50-boop\/pda-zona\.\/releases\/assets\/\d+$/.test(item.browser_download_url || ''))
+      /^https:\/\/github\.com\/guillewestdorp50-boop\/pda-zona\.\/releases\/download\//.test(item.browser_download_url || '')
     );
     if (!asset) throw new Error('La versión más reciente todavía no tiene un APK oficial publicado.');
 
@@ -800,6 +1092,37 @@ nexoUpdateButton.addEventListener('click', () => {
 setTimeout(() => checkNexoUpdate(false), 5000);
 </script>
 
-<script type="module-shim" src="./nexo-motion.js?v=1.0.179-importmap-webview-fix"></script>
-<script type="module-shim" src="./nexo-pets.js?v=1.0.179-importmap-webview-fix"></script>
+<script type="module" src="./nexo-motion.js?v=1.0.163-chispa-medium"></script>
+<script type="module" src="./nexo-pets.js?v=1.0.171-chispa-stable"></script>
+<!-- Preparación de publicación 1.0.172; sin cambios funcionales. -->
+
+<script>
+/* Hora local real del teléfono: el ambiente acompaña el día sin conexión ni geolocalización. */
+(function(){
+ const sky=document.querySelector('.nexo-window-scene .garden-sky');
+ if(!sky||sky.dataset.clockReady)return;
+ sky.dataset.clockReady='1';
+ function updateWindowTime(){
+   const now=new Date(),h=now.getHours()+now.getMinutes()/60;
+   let night=0,warm=0,x=68,y=13;
+   if(h>=6&&h<8){warm=1-(h-6)/2;x=18+(h-6)*25;y=38-(h-6)*12}
+   else if(h>=8&&h<16){x=68+(h-8)*2.2;y=11+Math.sin((h-8)/8*Math.PI)*8}
+   else if(h>=16&&h<20){warm=(h-16)/4;x=86-(h-16)*20;y=13+(h-16)*7}
+   else {night=1;x=12;y=35}
+   if(h>=20||h<6)night=1;
+   sky.style.setProperty('--night',night.toFixed(2));
+   sky.style.setProperty('--warm',warm.toFixed(2));
+   sky.style.setProperty('--sun-x',x+'%');
+   sky.style.setProperty('--sun-y',y+'%');
+   sky.dataset.localTime=now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ }
+ updateWindowTime();
+ setInterval(updateWindowTime,60000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateWindowTime()});
+})();
+</script>
+
 </body></html>
+/* NEXO 1.0.179: mantener el contenedor fotográfico absoluto para que el fondo tenga área visible. */
+
+/* NEXO 1.0.179 · disparador de compilación: corrección del contenedor fotográfico. */
