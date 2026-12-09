@@ -287,7 +287,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 .nexo-window-scene .glass-glint{background:linear-gradient(118deg,#ffffff22 0%,transparent 28%,transparent 78%,#ffffff10 100%)!important}
 
 /* NEXO 1.0.177 · ciclo ambiental según reloj local del dispositivo */
-.nexo-window-scene .garden-sky{--night:0;--warm:0;--sun-x:68%;--sun-y:13%;position:relative;isolation:isolate;filter:brightness(calc(1 - var(--night)*.12)) sepia(calc(var(--warm)*.12));transition:filter 90s linear,background-color 90s linear}
+.nexo-window-scene .garden-sky{--night:0;--warm:0;--sun-x:68%;--sun-y:13%;position:absolute;inset:0;isolation:isolate;filter:brightness(calc(1 - var(--night)*.12)) sepia(calc(var(--warm)*.12));transition:filter 90s linear,background-color 90s linear}
 .nexo-window-scene .garden-sky:after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:rgba(8,20,66,calc(var(--night)*.22));mix-blend-mode:multiply;transition:background 90s linear}
 .nexo-window-scene .sun{left:var(--sun-x)!important;top:var(--sun-y)!important;opacity:calc(1 - var(--night));transition:left 90s linear,top 90s linear,opacity 90s linear;z-index:2}
 .nexo-window-scene .nexo-moon{position:absolute;z-index:2;width:9%;aspect-ratio:1;right:17%;top:13%;border-radius:50%;opacity:var(--night);background:#e8f0ff;box-shadow:0 0 15px 5px #dce9ff77;transition:opacity 90s linear}
@@ -1123,3 +1123,4 @@ setTimeout(() => checkNexoUpdate(false), 5000);
 </script>
 
 </body></html>
+/* NEXO 1.0.179: mantener el contenedor fotográfico absoluto para que el fondo tenga área visible. */
