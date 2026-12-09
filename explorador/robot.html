@@ -193,16 +193,57 @@ body{padding:0!important}
 }
 
 
-/* Ventana lateral discreta del laboratorio: ciclo día/noche según la hora local del dispositivo. */
-.lab-window{position:absolute;z-index:1;right:5.5%;top:13%;width:22%;height:42%;max-width:150px;border:3px solid #4c91b6;border-radius:9px;overflow:hidden;opacity:.78;box-shadow:0 0 0 2px #0a2036,0 0 18px #28cfff33,inset 0 0 12px #7eeaff55;background:linear-gradient(180deg,#74c9ef 0%,#d5eff4 62%,#5e9e9c 63%,#315e52 100%);pointer-events:none}
-.lab-window:before{content:"";position:absolute;z-index:2;inset:0;background:linear-gradient(90deg,transparent 47%,#8edfff99 49%,#8edfff99 51%,transparent 53%),linear-gradient(180deg,transparent 48%,#8edfff99 49%,#8edfff99 51%,transparent 53%);box-shadow:inset 0 0 0 3px #9bdff0aa}
-.window-sky{position:absolute;inset:0 0 38%;background:linear-gradient(180deg,#65bfe9,#d9f3f6)}
-.window-horizon{position:absolute;left:-8%;right:-8%;bottom:25%;height:28%;background:linear-gradient(150deg,#547d73,#1c5148);clip-path:polygon(0 100%,0 65%,25% 12%,48% 68%,70% 22%,100% 72%,100% 100%)}
-.window-land{position:absolute;left:-8%;right:-8%;bottom:0;height:33%;background:linear-gradient(180deg,#376d57,#163c38)}
-.lab-window.night{background:linear-gradient(180deg,#08152f 0%,#1a3156 62%,#273d49 63%,#142c31 100%);box-shadow:0 0 0 2px #0a2036,0 0 20px #4e9dff55,inset 0 0 12px #82baff33}
-.lab-window.night .window-sky{background:radial-gradient(circle at 72% 25%,#e7f4ff 0 3%,transparent 4%),radial-gradient(circle at 23% 34%,#d8ecff 0 1px,transparent 2px),radial-gradient(circle at 47% 18%,#d8ecff 0 1px,transparent 2px),linear-gradient(180deg,#07142e,#263e64)}
-.lab-window.night .window-horizon{background:linear-gradient(150deg,#263d50,#132c3b)}
-.lab-window.night .window-land{background:linear-gradient(180deg,#183b3b,#091d29)}
+/* NEXO · Ventana y jardín: entorno visual pasivo, sin guiones emocionales ni cambios de personalidad. */
+.hero .nexo-window-scene{position:absolute;z-index:0;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,#7ab6d2 0%,#c6d9d1 56%,#6f9a73 100%);}
+.nexo-window-scene .window-frame{position:absolute;inset:7% 8% 9%;border:clamp(7px,1.5vw,13px) solid #b7d0d5;border-bottom-width:clamp(10px,2vw,17px);border-radius:5px;background:#9cc7d2;box-shadow:0 0 0 2px #e8f8ff88,inset 0 0 22px #071a2b66,0 8px 25px #0008;overflow:hidden;}
+.nexo-window-scene .garden-sky{position:absolute;inset:0;background:linear-gradient(180deg,#7ab9d8 0%,#d7e8d9 68%,#b6d1a0 100%);transition:background 2s ease;}
+.nexo-window-scene .sun{position:absolute;width:13%;aspect-ratio:1;border-radius:50%;left:68%;top:13%;background:#fff4c7;box-shadow:0 0 25px 9px #fff1b966;transition:all 2s ease;}
+.nexo-window-scene .distant-hills{position:absolute;left:-5%;right:-5%;bottom:24%;height:34%;background:#7eaa83;clip-path:polygon(0 74%,18% 24%,33% 57%,51% 9%,72% 59%,87% 25%,100% 65%,100% 100%,0 100%);opacity:.8;}
+.nexo-window-scene .lawn{position:absolute;left:-4%;right:-4%;bottom:0;height:38%;background:linear-gradient(180deg,#8eb66f,#426d48);clip-path:polygon(0 25%,25% 5%,48% 22%,72% 2%,100% 18%,100% 100%,0 100%);}
+.nexo-window-scene .tree{position:absolute;bottom:20%;width:18%;height:52%;}
+.nexo-window-scene .tree:before{content:"";position:absolute;left:43%;bottom:0;width:15%;height:47%;background:linear-gradient(90deg,#684d37,#a47b50,#59422f);border-radius:8px;}
+.nexo-window-scene .tree:after{content:"";position:absolute;left:0;top:0;width:100%;height:66%;border-radius:48% 52% 45% 55%;background:radial-gradient(ellipse at 35% 28%,#9fc58a,#477d55 66%,#315e43);box-shadow:inset -7px -8px 12px #173d2d55;}
+.nexo-window-scene .tree.one{left:8%;height:58%;width:22%;}.nexo-window-scene .tree.two{right:9%;height:67%;width:25%;transform:scale(.9);}
+.nexo-window-scene .shrub{position:absolute;bottom:17%;width:20%;height:19%;border-radius:55% 55% 15% 15%;background:radial-gradient(ellipse at 35% 20%,#b1cf87,#527d4b 75%);}
+.nexo-window-scene .shrub.one{left:30%;}.nexo-window-scene .shrub.two{right:29%;transform:scale(.75);}
+.nexo-window-scene .flower{position:absolute;bottom:13%;width:5px;height:18px;background:#365f38;border-radius:4px;}.nexo-window-scene .flower:after{content:"";position:absolute;left:-4px;top:-4px;width:12px;height:10px;border-radius:50%;background:#f3d8e7;box-shadow:0 0 5px #fff8;}.nexo-window-scene .flower.a{left:42%;}.nexo-window-scene .flower.b{left:57%;transform:scale(.8);}.nexo-window-scene .window-mullion-v{position:absolute;left:50%;top:0;bottom:0;width:clamp(4px,.8vw,8px);background:linear-gradient(90deg,#7c9ba5,#e4f5f5,#829fa8);box-shadow:0 0 5px #173a4a66;}
+.nexo-window-scene .window-mullion-h{position:absolute;left:0;right:0;top:53%;height:clamp(4px,.8vw,8px);background:linear-gradient(180deg,#7897a1,#e4f5f5,#829fa8);box-shadow:0 0 5px #173a4a66;}
+.nexo-window-scene .glass-glint{position:absolute;inset:0;background:linear-gradient(115deg,#fff4 0%,transparent 23%,transparent 73%,#fff2 100%);}
+.nexo-window-scene .window-frame:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#ffffff18,transparent 40%,#d9f8ff12);pointer-events:none;}
+.nexo-window-scene .rain{display:none;position:absolute;inset:0;background:repeating-linear-gradient(102deg,transparent 0 17px,#e5f7ff77 18px,#e5f7ff77 19px,transparent 20px 34px);opacity:.35;}
+.hero[data-garden-time="morning"] .garden-sky{background:linear-gradient(180deg,#91c7e3,#e3e8d5 70%,#b7d29d)}
+.hero[data-garden-time="day"] .garden-sky{background:linear-gradient(180deg,#65addb,#d7ebee 68%,#b6d59d)}
+.hero[data-garden-time="sunset"] .garden-sky{background:linear-gradient(180deg,#6d83ad,#f0b78f 65%,#c38c69)}
+.hero[data-garden-time="night"] .garden-sky{background:linear-gradient(180deg,#101d3e,#344b69 70%,#566b60)}
+.hero[data-garden-time="night"] .sun{left:70%;top:17%;width:9%;background:#e6efff;box-shadow:0 0 20px 8px #dbe8ff55;}
+.hero[data-garden-time="sunset"] .sun{left:55%;top:58%;width:11%;background:#ffe0a2;box-shadow:0 0 30px 12px #ffb06a77;}
+.hero[data-garden-time="morning"] .sun{left:18%;top:22%;}
+.hero[data-garden-time="night"] .tree:after{background:radial-gradient(ellipse at 35% 28%,#66806c,#314d42 70%,#263e38);}
+.hero[data-garden-time="night"] .lawn{background:linear-gradient(180deg,#536c51,#263d36);}
+.hero[data-garden-time="night"] .window-frame{box-shadow:0 0 0 2px #d8efff44,inset 0 0 28px #061022aa,0 8px 25px #0008;}
+.hero[data-garden-time="night"] .window-frame:before{content:"";position:absolute;left:26%;top:16%;width:2px;height:2px;border-radius:50%;background:#fff;box-shadow:34px 18px #fff,88px 6px #fff,132px 37px #fff,190px 12px #fff,240px 28px #fff;opacity:.85;}
+@media(max-height:650px){.nexo-window-scene .window-frame{inset:5% 7% 8%;}}
+@media(prefers-reduced-motion:reduce){.nexo-window-scene *{transition:none!important;}}
+
+/* NEXO 1.0.174: ventana pequeña integrada al laboratorio azul original. Compilación de producción; publicación sobre release existente para respetar reglas de refs. */
+.hero .nexo-window-scene{inset:auto 5% auto auto;top:12%;width:29%;height:43%;z-index:0;border:0;border-radius:9px;background:transparent;overflow:hidden;box-shadow:0 0 18px #22cfff22;opacity:.96}
+.nexo-window-scene .window-frame{inset:0;border:4px solid #79cce4;border-bottom-width:7px;border-radius:8px;background:#09233c;box-shadow:0 0 0 1px #c5f5ff55,inset 0 0 16px #061a2b,0 0 14px #16cfff44;overflow:hidden}
+.nexo-window-scene .garden-sky{background:linear-gradient(180deg,#153e68 0%,#4b83a0 60%,#234d53 100%)}
+.nexo-window-scene .sun{width:10%;box-shadow:0 0 12px 4px #fff1b944}
+.nexo-window-scene .distant-hills{height:27%;bottom:21%;background:#315f68}
+.nexo-window-scene .lawn{height:24%;background:linear-gradient(180deg,#38634f,#193b36)}
+.nexo-window-scene .tree{bottom:15%;height:49%;filter:saturate(.72)}
+.nexo-window-scene .tree.one{left:4%;width:24%}.nexo-window-scene .tree.two{right:5%;width:26%}
+.nexo-window-scene .shrub,.nexo-window-scene .flower{display:none}
+.nexo-window-scene .window-mullion-v{width:4px;background:linear-gradient(90deg,#285a77,#b4efff,#285a77)}
+.nexo-window-scene .window-mullion-h{height:4px;background:linear-gradient(180deg,#285a77,#b4efff,#285a77)}
+.nexo-window-scene .bird{position:absolute;z-index:4;left:-12%;top:32%;width:13px;height:6px;border-top:2px solid #e4f8ff;border-radius:50%;transform:rotate(-12deg);animation:windowBird 10s linear infinite;filter:drop-shadow(0 0 3px #9cecff)}
+.nexo-window-scene .bird:after{content:"";position:absolute;left:7px;top:-2px;width:10px;height:5px;border-top:2px solid #e4f8ff;border-radius:50%;transform:rotate(18deg)}
+.nexo-window-scene .bird.two{top:43%;animation-duration:14s;animation-delay:-6s;transform:scale(.7)}
+@keyframes windowBird{0%{left:-12%;opacity:0}8%{opacity:.9}85%{opacity:.9}100%{left:110%;opacity:0}}
+.hero .orbit{z-index:1}
+@media(max-width:520px){.hero .nexo-window-scene{width:30%;height:39%;top:10%;right:4%}}
+@media(prefers-reduced-motion:reduce){.nexo-window-scene .bird{animation:none!important;left:55%;opacity:.6}}
 
 </style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
@@ -210,7 +251,7 @@ body{padding:0!important}
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="nexoPetsBtn" type="button">🐾 PETS</button><div id="nexoPetsPanel" role="dialog" aria-modal="true" aria-label="Mascotas de NEXO" style="position:fixed;z-index:9999;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:#020711ed"><div id="nexoPetsCard" style="width:min(100%,390px);border:1px solid #d6a96c;border-radius:18px;padding:18px;background:linear-gradient(145deg,#30251a,#091a2a);color:#ffe0ad"><h2>COMPAÑEROS · PETS</h2><p>Elegí un compañero para que comparta el espacio con NEXO.</p><div style="padding:12px;border:1px solid #c99a5a;border-radius:13px;background:#101f2b"><strong>🐶 CHISPA · BEAGLE</strong><p id="nexoPetStatus" aria-live="polite">Iniciando el módulo de mascotas…</p></div><div style="display:flex;gap:8px;margin-top:14px"><button id="nexoPetAdopt" type="button" disabled>PREPARANDO CHISPA…</button><button id="nexoPetClose" type="button">CERRAR</button></div><button id="nexoPetHide" type="button" style="display:none">OCULTAR MASCOTA</button></div></div><script>(function(){var b=document.getElementById('nexoPetsBtn'),p=document.getElementById('nexoPetsPanel'),c=document.getElementById('nexoPetClose');if(b&&p)b.addEventListener('click',function(){p.style.display='flex';});if(c&&p)c.addEventListener('click',function(){p.style.display='none';});if(p)p.addEventListener('click',function(e){if(e.target===p)p.style.display='none';});})();</script><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="lab-window" id="labWindow" aria-hidden="true"><span class="window-sky"></span><span class="window-horizon"></span><span class="window-land"></span></div><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly_Robot.glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="nexo-window-scene" aria-hidden="true"><div class="window-frame"><div class="garden-sky"><div class="sun"></div><div class="nexo-moon"></div><div class="nexo-cloud cloud-a"></div><div class="nexo-cloud cloud-b"></div><div class="nexo-cloud cloud-c"></div><div class="nexo-bird bird-a"></div><div class="nexo-bird bird-b"></div><div class="nexo-bird bird-c"></div><div class="distant-hills"></div><div class="lawn"></div><div class="tree one"></div><div class="tree two"></div><div class="shrub one"></div><div class="shrub two"></div><div class="flower a"></div><div class="flower b"></div></div><div class="window-mullion-v"></div><div class="window-mullion-h"></div><div class="glass-glint"></div><div class="rain"></div></div></div><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
@@ -963,21 +1004,28 @@ setTimeout(() => checkNexoUpdate(false), 5000);
 <script type="module-shim" src="./nexo-pets.js?v=1.0.180-importmap-order-fix2"></script>
 
 <script>
+/* Hora local real del teléfono: el ambiente acompaña el día sin conexión ni geolocalización. */
 (function(){
-  var win=document.getElementById('labWindow');
-  function updateWindow(){
-    if(!win)return;
-    var h=new Date().getHours();
-    win.classList.toggle('night',h<7||h>=19);
-  }
-  updateWindow();
-  setInterval(updateWindow,60000);
-  setTimeout(function(){
-    if(!window.NexoMotion){
-      var viewer=document.getElementById('nexoModel');
-      if(viewer){viewer.style.display='block';viewer.style.zIndex='3';}
-    }
-  },3500);
+ const sky=document.querySelector('.nexo-window-scene .garden-sky');
+ if(!sky||sky.dataset.clockReady)return;
+ sky.dataset.clockReady='1';
+ function updateWindowTime(){
+   const now=new Date(),h=now.getHours()+now.getMinutes()/60;
+   let night=0,warm=0,x=68,y=13;
+   if(h>=6&&h<8){warm=1-(h-6)/2;x=18+(h-6)*25;y=38-(h-6)*12}
+   else if(h>=8&&h<16){x=68+(h-8)*2.2;y=11+Math.sin((h-8)/8*Math.PI)*8}
+   else if(h>=16&&h<20){warm=(h-16)/4;x=86-(h-16)*20;y=13+(h-16)*7}
+   else {night=1;x=12;y=35}
+   if(h>=20||h<6)night=1;
+   sky.style.setProperty('--night',night.toFixed(2));
+   sky.style.setProperty('--warm',warm.toFixed(2));
+   sky.style.setProperty('--sun-x',x+'%');
+   sky.style.setProperty('--sun-y',y+'%');
+   sky.dataset.localTime=now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ }
+ updateWindowTime();
+ setInterval(updateWindowTime,60000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateWindowTime()});
 })();
 </script>
 
