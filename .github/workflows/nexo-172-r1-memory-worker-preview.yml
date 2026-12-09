@@ -54,3 +54,5 @@ jobs:
           curl --fail --silent --show-error https://nexo-api-core-memory-lab.chazoncba.workers.dev/api/chat \
             -H "Content-Type: application/json" --data-binary @/tmp/nexo-memory-test.json > /tmp/nexo-memory-result.json
           node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/nexo-memory-result.json','utf8')); if(!d.reply || !d.reply.includes('TOKEN-CONTINUIDAD-7319')) { console.error(d); process.exit(1); } console.log('Recuerdo recuperado correctamente desde los 26 mensajes.');"
+
+# Esta prueba permanece aislada y no modifica el Worker productivo.
