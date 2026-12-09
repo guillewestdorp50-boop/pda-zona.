@@ -1,9 +1,9 @@
-name: NEXO 1.0.178 · Ventana integrada al laboratorio
+name: NEXO 1.0.179 · Ventana integrada al laboratorio
 
 on:
   push:
     branches:
-      - nexo-1.0.178-foto-dia-noche
+      - nexo-1.0.179-ventana-foto-visible
     paths:
       - "explorador/robot.html"
       - "explorador/android/app/build.gradle"
@@ -14,17 +14,17 @@ permissions:
   contents: write
 
 concurrency:
-  group: nexo-1.0.178-ventana
+  group: nexo-1.0.179-ventana
   cancel-in-progress: false
 
 jobs:
   build-and-release:
-    if: github.ref == 'refs/heads/nexo-1.0.178-foto-dia-noche'
+    if: github.ref == 'refs/heads/nexo-1.0.179-ventana-foto-visible'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: nexo-1.0.178-foto-dia-noche
+          ref: nexo-1.0.179-ventana-foto-visible
 
       - name: Verificar identidad de paquete y versión
         working-directory: explorador/android
@@ -33,8 +33,8 @@ jobs:
           CODE=$(sed -n "s/.*versionCode \\([0-9]*\\).*/\\1/p" app/build.gradle)
           VERSION=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
           test "$APP_ID" = "com.pdazona.explorador"
-          test "$CODE" = "178"
-          test "$VERSION" = "1.0.178"
+          test "$CODE" = "179"
+          test "$VERSION" = "1.0.179"
           echo "Identidad verificada: $APP_ID · $VERSION · $CODE"
 
       - uses: actions/setup-java@v4
@@ -84,13 +84,13 @@ jobs:
           CERT=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK")
           echo "$CERT"
           echo "$CERT" | grep -Fq "Signer #1 certificate SHA-256 digest: aba2cc66555fe4f54e816467dd77cf8f3ec354765ce902c7a0661ec6758a5322"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.pdazona.explorador' versionCode='178' versionName='1.0.178'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.pdazona.explorador' versionCode='179' versionName='1.0.179'"
           mkdir -p "$RUNNER_TEMP/release"
-          cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.178.apk"
-          sha256sum "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.178.apk"
+          cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.179.apk"
+          sha256sum "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.179.apk"
 
-      - name: Publicar APK 1.0.178 en release existente autorizado
+      - name: Publicar APK 1.0.179 en release existente autorizado
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload exploradores-v1.0.173-r2 "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.178.apk" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload exploradores-v1.0.173-r2 "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.179.apk" --repo "$GITHUB_REPOSITORY" --clobber
