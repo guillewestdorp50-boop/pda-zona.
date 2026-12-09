@@ -12,7 +12,7 @@ on:
       release_tag:
         description: "Etiqueta de versión NEXO"
         required: true
-        default: "exploradores-v1.0.78"
+        default: "exploradores-v1.0.187-r1"
 
 permissions:
   contents: write
@@ -88,6 +88,7 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep -F "Signer #1 certificate SHA-256 digest: aba2cc66555fe4f54e816467dd77cf8f3ec354765ce902c7a0661ec6758a5322"
           mkdir -p "$RUNNER_TEMP/release"
           cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-${{ steps.version.outputs.name }}.apk"
       - name: Publicar APK de prueba
