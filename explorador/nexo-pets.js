@@ -237,8 +237,8 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
         const targetSkin=findSkinnedMesh(targetModel);
         if(!sourceSkin||!targetSkin)throw new Error('No se encontró el esqueleto de origen o destino.');
         const names=buildRetargetNames(targetSkin.skeleton,sourceSkin.skeleton);
-        const sourceHip=sourceSkin.skeleton.bones.find(b=>boneGroup(b.name)==='hips');
-        const targetHip=targetSkin.skeleton.bones.find(b=>boneGroup(b.name)==='hips');
+        const sourceHip=sourceSkin.skeleton.bones.find(b=>boneGroup(b.name)==='hips')||sourceSkin.skeleton.bones.find(b=>/root|pelvis|hip/i.test(b.name))||sourceSkin.skeleton.bones[0];
+        const targetHip=targetSkin.skeleton.bones.find(b=>boneGroup(b.name)==='hips')||targetSkin.skeleton.bones.find(b=>/root|pelvis|hip/i.test(b.name))||targetSkin.skeleton.bones[0];
         if(!sourceHip||!targetHip||Object.keys(names).length<12)throw new Error('Los esqueletos no tienen suficientes articulaciones compatibles ('+Object.keys(names).length+').');
         const targetHipRest=targetHip.position.clone();
         retargetMixer=new THREE.AnimationMixer(targetSkin);
