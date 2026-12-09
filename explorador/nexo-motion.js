@@ -158,6 +158,9 @@ import * as THREE from 'three';
   // Pausas ocasionales: el mismo cuerpo adopta una postura sentada y luego vuelve a levantarse.
   let sitPhase='waiting', sitPhaseAt=0, sitHoldUntil=0, sitBlend=0;
   let nextSitAt=42+Math.random()*24;
+  // Segunda acción independiente: sentarse en el suelo con piernas cruzadas.
+  let meditationPhase='waiting', meditationPhaseAt=0, meditationHoldUntil=0, meditationBlend=0;
+  let nextMeditationAt=100+Math.random()*35;
   const clock=new THREE.Clock();
   let blinkStart=-1, blinkLength=0.16, nextBlink=2.6+Math.random()*2.5;
   // Inspección espontánea de manos: alterna izquierda, derecha y, ocasionalmente, ambas.
@@ -174,7 +177,7 @@ import * as THREE from 'three';
   function animate(){
     requestAnimationFrame(animate);
     const dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
-    if(sitPhase==='waiting' && t>=nextSitAt && mode.value!=='speaking' && mode.value!=='listening' && handGestureStart<0){sitPhase='lowering';sitPhaseAt=t;}
+    if(sitPhase==='waiting' && meditationPhase==='waiting' && t>=nextSitAt && mode.value!=='speaking' && mode.value!=='listening' && handGestureStart<0){sitPhase='lowering';sitPhaseAt=t;}
     if(sitPhase==='lowering'){
       sitBlend=smoothStep(sitPhaseAt,sitPhaseAt+1.9,t);
       if(t>=sitPhaseAt+1.9){sitPhase='seated';sitBlend=1;sitHoldUntil=t+5+Math.random()*3;}
@@ -185,13 +188,25 @@ import * as THREE from 'three';
       sitBlend=1-smoothStep(sitPhaseAt,sitPhaseAt+1.8,t);
       if(t>=sitPhaseAt+1.8){sitPhase='waiting';sitBlend=0;nextSitAt=t+45+Math.random()*35;}
     }
+    // La postura de piernas cruzadas tiene su propio ciclo y no reemplaza el arrodillamiento.
+    if(meditationPhase==='waiting' && sitPhase==='waiting' && t>=nextMeditationAt && mode.value!=='speaking' && mode.value!=='listening' && handGestureStart<0){meditationPhase='lowering';meditationPhaseAt=t;}
+    if(meditationPhase==='lowering'){
+      meditationBlend=smoothStep(meditationPhaseAt,meditationPhaseAt+2.2,t);
+      if(t>=meditationPhaseAt+2.2){meditationPhase='seated';meditationBlend=1;meditationHoldUntil=t+7+Math.random()*4;}
+    }else if(meditationPhase==='seated'){
+      meditationBlend=1;
+      if(t>=meditationHoldUntil){meditationPhase='rising';meditationPhaseAt=t;}
+    }else if(meditationPhase==='rising'){
+      meditationBlend=1-smoothStep(meditationPhaseAt,meditationPhaseAt+2.0,t);
+      if(t>=meditationPhaseAt+2.0){meditationPhase='waiting';meditationBlend=0;nextMeditationAt=t+110+Math.random()*30;nextSitAt=t+38+Math.random()*24;}
+    }
     if(t>=nextGazeAt && t>=autoGazeUntil){
       const choices=['front','front','hands','feet','front'];
       autoGaze=choices[Math.floor(Math.random()*choices.length)];
       nextGazeAt=t+(autoGaze==='front'?3.5+Math.random()*3:1.1+Math.random()*1.1);
     }
     // Dispara una inspección cada tanto, sin interrumpir el habla ni la mirada a los pies.
-    if(handGestureStart<0 && sitBlend<0.02 && t>=nextHandGestureAt && mode.value!=='speaking' && mode.value!=='listening'){
+    if(handGestureStart<0 && sitBlend<0.02 && meditationBlend<0.02 && t>=nextHandGestureAt && mode.value!=='speaking' && mode.value!=='listening'){
       handGestureStart=t;
       handGestureType=Math.random()<0.28?'both':(lastSingleHand==='left'?'right':'left');
       if(handGestureType!=='both') lastSingleHand=handGestureType;
@@ -209,7 +224,8 @@ import * as THREE from 'three';
     const gestureGaze=inspectingHands?'hands':gazeNow;
     const lookingHands=gestureGaze==='hands'||(mode.value==='speaking'&&Math.sin(t*0.42)>0.78);
     const lookingFeet=gazeNow==='feet'||gazeNow==='down';
-    head.position.y=1.62-0.56*sitBlend;
+    const loweredBlend=Math.max(sitBlend,meditationBlend);
+    head.position.y=1.62-0.56*loweredBlend;
     head.rotation.x=inspectingHands?0.23*handPose:lookingFeet?0.27:lookingHands?0.16:gazeNow==='up'?-0.10:Math.sin(t*0.65)*0.018;
     head.rotation.y=inspectingHands?(handGestureType==='left'?-0.10:handGestureType==='right'?0.10:0)*handPose:lookingHands?Math.sin(t*1.2)*0.06:Math.sin(t*0.38)*0.025;
     // Mantener iris y pupilas dentro de la superficie del ojo durante las miradas.
@@ -219,13 +235,13 @@ import * as THREE from 'three';
     pupils.forEach((p,i)=>{p.position.x=pupilX;p.position.y=pupilY;});
     irises.forEach((p,i)=>{p.position.x=pupilX*0.72;p.position.y=pupilY*0.72;});
     const seatedOffset=0.56*sitBlend;
-    torso.rotation.x=-0.16*sitBlend;
+    torso.rotation.x=-0.16*sitBlend+0.015*meditationBlend;
     torso.rotation.z=Math.sin(t*0.8)*0.012;
-    torso.position.y=0.91-seatedOffset+Math.sin(t*1.6)*0.008;
-    neck.position.y=1.08-seatedOffset;
-    waist.position.y=0.60-seatedOffset;
-    buckle.position.y=0.61-seatedOffset;
-    arms.forEach(arm=>{arm.position.y=1.14-seatedOffset;});
+    torso.position.y=0.91-0.56*loweredBlend+Math.sin(t*1.6)*0.008;
+    neck.position.y=1.08-0.56*loweredBlend;
+    waist.position.y=0.60-0.56*loweredBlend;
+    buckle.position.y=0.61-0.56*loweredBlend;
+    arms.forEach(arm=>{arm.position.y=1.14-0.56*loweredBlend;});
     // Inspección coordinada: el brazo sube al frente, flexiona el codo y vuelve a reposo.
     arms.forEach((arm,i)=>{
       const side=i===0?-1:1;
@@ -234,7 +250,7 @@ import * as THREE from 'three';
       const talk=mode.value==='speaking'?0.12:0;
       const listen=mode.value==='listening'?0.035:0;
       arm.rotation.z=side*0.10+(i===0?-talk:talk)+side*0.20*lift+Math.sin(t*1.25+i)*0.012;
-      arm.rotation.x=-0.92*lift-0.48*sitBlend+listen+Math.sin(t*0.9+i)*0.008;
+      arm.rotation.x=-0.92*lift-0.48*sitBlend-0.28*meditationBlend+listen+Math.sin(t*0.9+i)*0.008;
     });
     forearms.forEach((arm,i)=>{
       const side=i===0?-1:1;
@@ -242,33 +258,33 @@ import * as THREE from 'three';
       const lift=inspectingHands&&selected?handPose:0;
       const talk=mode.value==='speaking'?0.10+Math.max(0,Math.sin(t*2.0+i))*0.13:0;
       arm.rotation.z=side*0.035+side*0.10*lift+(i===0?talk:-talk)+Math.sin(t*1.3+i)*0.008;
-      arm.rotation.x=-1.28*lift-0.72*sitBlend+(mode.value==='speaking'?0.035+Math.sin(t*1.7+i)*0.02:0);
+      arm.rotation.x=-1.28*lift-0.72*sitBlend+0.25*meditationBlend+(mode.value==='speaking'?0.035+Math.sin(t*1.7+i)*0.02:0);
     });
     hands.forEach((hand,i)=>{
       const selected=handGestureType==='both'||(handGestureType==='left'&&i===0)||(handGestureType==='right'&&i===1);
       const lift=inspectingHands&&selected?handPose:0;
       hand.rotation.z=(mode.value==='speaking'?Math.sin(t*2.2+i)*0.10:Math.sin(t*0.8+i)*0.015)+Math.sin(t*3.1+i)*0.055*lift;
-      hand.rotation.x=-0.18*lift+0.16*sitBlend;
+      hand.rotation.x=-0.18*lift+0.16*(sitBlend+meditationBlend);
     });
     legs.forEach((leg,i)=>{
       const side=i===0?-1:1;
       // Muslos abiertos hacia los lados y adelantados para apoyar las piernas en el suelo.
-      leg.rotation.x=-1.24*sitBlend+Math.sin(t*1.25+i*Math.PI)*0.012;
-      leg.rotation.z=side*0.72*sitBlend;
-      leg.rotation.y=-side*0.18*sitBlend;
-      leg.position.y=0.59-0.30*sitBlend;
+      leg.rotation.x=-1.24*sitBlend-1.32*meditationBlend+Math.sin(t*1.25+i*Math.PI)*0.012;
+      leg.rotation.z=side*0.72*sitBlend+side*0.92*meditationBlend;
+      leg.rotation.y=-side*0.18*(sitBlend+meditationBlend);
+      leg.position.y=0.59-0.30*(sitBlend+meditationBlend);
     });
     knees.forEach((knee,i)=>{
       const side=i===0?-1:1;
       // Las pantorrillas se pliegan hacia delante y cruzan suavemente los tobillos.
-      knee.rotation.x=2.48*sitBlend;
-      knee.rotation.y=side*0.68*sitBlend;
-      knee.rotation.z=side*0.16*sitBlend;
+      knee.rotation.x=2.48*sitBlend+0.55*meditationBlend;
+      knee.rotation.y=side*0.68*sitBlend-side*0.75*meditationBlend;
+      knee.rotation.z=side*0.16*sitBlend-side*0.10*meditationBlend;
     });
     feet.forEach((foot,i)=>{
       const side=i===0?-1:1;
-      foot.rotation.x=(gazeNow==='feet'?0.045:0)+0.10*sitBlend+Math.sin(t*0.9+i)*0.008;
-      foot.rotation.y=-side*0.58*sitBlend;
+      foot.rotation.x=(gazeNow==='feet'?0.045:0)+0.10*(sitBlend+meditationBlend)+Math.sin(t*0.9+i)*0.008;
+      foot.rotation.y=-side*0.58*sitBlend-side*0.85*meditationBlend;
     });
     const talking=mode.value==='speaking';
     const mouthOpen=talking?(0.025+Math.abs(Math.sin(t*13.5))*0.095):0.012;
