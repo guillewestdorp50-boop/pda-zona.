@@ -209,7 +209,7 @@ import * as THREE from 'three';
     const gestureGaze=inspectingHands?'hands':gazeNow;
     const lookingHands=gestureGaze==='hands'||(mode.value==='speaking'&&Math.sin(t*0.42)>0.78);
     const lookingFeet=gazeNow==='feet'||gazeNow==='down';
-    head.position.y=1.62-0.31*sitBlend;
+    head.position.y=1.62-0.46*sitBlend;
     head.rotation.x=inspectingHands?0.23*handPose:lookingFeet?0.27:lookingHands?0.16:gazeNow==='up'?-0.10:Math.sin(t*0.65)*0.018;
     head.rotation.y=inspectingHands?(handGestureType==='left'?-0.10:handGestureType==='right'?0.10:0)*handPose:lookingHands?Math.sin(t*1.2)*0.06:Math.sin(t*0.38)*0.025;
     // Mantener iris y pupilas dentro de la superficie del ojo durante las miradas.
@@ -218,8 +218,8 @@ import * as THREE from 'three';
     const pupilY=lookingFeet?-0.026:lookingHands?-0.024:0;
     pupils.forEach((p,i)=>{p.position.x=pupilX;p.position.y=pupilY;});
     irises.forEach((p,i)=>{p.position.x=pupilX*0.72;p.position.y=pupilY*0.72;});
-    const seatedOffset=0.31*sitBlend;
-    torso.rotation.x=-0.10*sitBlend;
+    const seatedOffset=0.46*sitBlend;
+    torso.rotation.x=-0.16*sitBlend;
     torso.rotation.z=Math.sin(t*0.8)*0.012;
     torso.position.y=0.91-seatedOffset+Math.sin(t*1.6)*0.008;
     neck.position.y=1.08-seatedOffset;
@@ -253,22 +253,22 @@ import * as THREE from 'three';
     legs.forEach((leg,i)=>{
       const side=i===0?-1:1;
       // Muslos abiertos hacia los lados y adelantados para apoyar las piernas en el suelo.
-      leg.rotation.x=-0.98*sitBlend+Math.sin(t*1.25+i*Math.PI)*0.012;
-      leg.rotation.z=side*0.78*sitBlend;
-      leg.rotation.y=-side*0.12*sitBlend;
-      leg.position.y=0.59-0.19*sitBlend;
+      leg.rotation.x=-1.24*sitBlend+Math.sin(t*1.25+i*Math.PI)*0.012;
+      leg.rotation.z=side*0.92*sitBlend;
+      leg.rotation.y=-side*0.18*sitBlend;
+      leg.position.y=0.59-0.26*sitBlend;
     });
     knees.forEach((knee,i)=>{
       const side=i===0?-1:1;
       // Las pantorrillas se pliegan hacia delante y cruzan suavemente los tobillos.
-      knee.rotation.x=1.78*sitBlend;
-      knee.rotation.y=side*0.62*sitBlend;
-      knee.rotation.z=-side*0.12*sitBlend;
+      knee.rotation.x=2.38*sitBlend;
+      knee.rotation.y=-side*0.88*sitBlend;
+      knee.rotation.z=side*0.16*sitBlend;
     });
     feet.forEach((foot,i)=>{
       const side=i===0?-1:1;
       foot.rotation.x=(gazeNow==='feet'?0.045:0)+0.10*sitBlend+Math.sin(t*0.9+i)*0.008;
-      foot.rotation.y=-side*0.72*sitBlend;
+      foot.rotation.y=side*0.72*sitBlend;
     });
     const talking=mode.value==='speaking';
     const mouthOpen=talking?(0.025+Math.abs(Math.sin(t*13.5))*0.095):0.012;
