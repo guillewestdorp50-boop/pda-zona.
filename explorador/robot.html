@@ -317,12 +317,18 @@ async function exportNexoBackup(){
     chispaBarkMuted:localStorage.getItem('nexo.pet.chispa.barkMuted')==='1',},
    audioMessages:audios
   };
-  const blob=new Blob([JSON.stringify(backup)],{type:'application/json;charset=utf-8'});
-  const url=URL.createObjectURL(blob),link=document.createElement('a');
-  link.href=url;link.download='NEXO-respaldo-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
-  document.body.appendChild(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),30000);
-  addMessage('Respaldo JSON preparado: memoria, perfil, historial, estado de Chispa y '+audios.length+' registros de audio. Guardá el archivo fuera del teléfono, por ejemplo en Drive o una computadora.','bot');
+  const json=JSON.stringify(backup);
+  const filename='NEXO-respaldo-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  if(window.AndroidApp&&typeof window.AndroidApp.saveBackup==='function'){
+   window.AndroidApp.saveBackup(json,filename);
+  }else{
+   const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+   const url=URL.createObjectURL(blob),link=document.createElement('a');
+   link.href=url;link.download=filename;
+   document.body.appendChild(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+   addMessage('Se inició la descarga del respaldo JSON. Comprobá que el archivo haya quedado guardado.','bot');
+  }
  }catch(error){
   addMessage('No se pudo crear el respaldo: '+(error.message||'error de almacenamiento local')+'.','bot');
  }finally{button.disabled=false;button.textContent='RESPALDAR JSON';}
@@ -351,6 +357,9 @@ async function importNexoBackup(file){
  alert('Respaldo restaurado. NEXO se reiniciará para cargar la memoria recuperada.');
  window.location.reload();
 }
+window.onNexoBackupSaved=function(ok,message){
+ addMessage(ok?'Respaldo JSON guardado correctamente: '+message:'No se guardó el respaldo JSON: '+message,'bot');
+};
 document.getElementById('backupBtn').addEventListener('click',exportNexoBackup);
 document.getElementById('restoreBtn').addEventListener('click',()=>document.getElementById('restoreFile').click());
 document.getElementById('restoreFile').addEventListener('change',async event=>{
