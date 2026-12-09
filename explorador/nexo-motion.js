@@ -254,7 +254,7 @@ import * as THREE from 'three';
       const side=i===0?-1:1;
       // Muslos abiertos hacia los lados y adelantados para apoyar las piernas en el suelo.
       leg.rotation.x=-1.24*sitBlend+Math.sin(t*1.25+i*Math.PI)*0.012;
-      leg.rotation.z=-side*0.72*sitBlend;
+      leg.rotation.z=side*0.72*sitBlend;
       leg.rotation.y=-side*0.18*sitBlend;
       leg.position.y=0.59-0.30*sitBlend;
     });
