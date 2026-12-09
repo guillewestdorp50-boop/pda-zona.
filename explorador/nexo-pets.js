@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 
 (() => {
   const hero=document.querySelector('.hero');
@@ -73,15 +72,13 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   // Chispa usa su GLB Beagle original: armature, pesos y clips del propio archivo.
   // No se crean huesos, no se resegmentan mallas y no se modifican vértices.
   // Modelo gratuito de Vinish.dev; licencia CC BY 4.0 (atribución al autor).
-  const pet=new THREE.Group();pet.position.set(-1.05,0,.28);pet.scale.setScalar(.52);scene.add(pet);
+  const pet=new THREE.Group();pet.position.set(-1.05,0,.28);pet.scale.setScalar(.66);scene.add(pet);
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
   // URL versionada: fuerza la descarga del Beagle nuevo y evita reutilizar respuestas HTTP del cuerpo anterior.
   const petModelUrl='https://nexo-api-core.chazoncba.workers.dev/api/pet-model?v=1.0.157';
   const petLoader=new GLTFLoader();
   let mixer=null,actions={},currentAction=null,modelReady=false;
-  let retargetMixer=null,currentExtraAction=null,extraActions={},extraRigReady=false;
-  let restMode='standing',restUntil=0,nextRest=42+Math.random()*24,nextPlay=27+Math.random()*18,petClockTime=0;
   // Ladrido breve CC0, sincronizado exclusivamente con el clip Bark.
   const barkAudio=new Audio('https://sfxmint.com/dl/animal-dog-bark-04.mp3');
   barkAudio.preload='auto';
@@ -103,65 +100,6 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   }
   const clock=new THREE.Clock();
   const clipsByName={};
-  // Capas procedurales aditivas: no sustituyen ni editan los seis clips originales.
-  // Solo se activan si el GLB expone huesos con nombres reconocibles.
-  let petHeadBone=null,petTailBones=[],petEarBones=[];
-  const petRestQuaternions=new Map();
-  const petAnimatedBoneNames=new Set();
-  const petExtraAnimatedBoneNames=new Set();
-  let nextHeadTilt=14,nextSniff=22,headTiltUntil=0,sniffUntil=0;
-  function discoverPetBones(root){
-    root.traverse(node=>{
-      if(!node.isBone)return;
-      petRestQuaternions.set(node,node.quaternion.clone());
-      const key=String(node.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-      if(!petHeadBone&&/(head|skull)/.test(key))petHeadBone=node;
-      if(/tail/.test(key))petTailBones.push(node);
-      if(/ear/.test(key))petEarBones.push(node);
-    });
-    console.info('NEXO PET: capas procedurales disponibles',{
-      head:petHeadBone?.name||null,
-      tail:petTailBones.map(b=>b.name),
-      ears:petEarBones.map(b=>b.name)
-    });
-  }
-  const petAxisX=new THREE.Vector3(1,0,0);
-  const petAxisY=new THREE.Vector3(0,1,0);
-  const petAxisZ=new THREE.Vector3(0,0,1);
-  function collectAnimatedBoneTracks(clips){
-    petAnimatedBoneNames.clear();
-    for(const clip of clips||[])for(const track of clip.tracks||[]){
-      const match=String(track.name||'').match(/\.bones\[([^\]]+)\]\.(?:quaternion|position|scale)$/);
-      if(match)petAnimatedBoneNames.add(match[1]);
-    }
-  }
-  function applyBoneOffset(bone,offset){
-    const rest=petRestQuaternions.get(bone);
-    if(!rest)return;
-    const animatedByExtra=!!currentExtraAction&&petExtraAnimatedBoneNames.has(bone.name);
-    const baseline=(animatedByExtra||petAnimatedBoneNames.has(bone.name))?bone.quaternion.clone():rest;
-    bone.quaternion.copy(baseline).multiply(offset);
-  }
-  function applyPetProceduralPose(t){
-    if(!mixer)return;
-    if(t>=nextHeadTilt){headTiltUntil=t+1.25;nextHeadTilt=t+17+Math.random()*13;}
-    if(t>=nextSniff){sniffUntil=t+1.65;nextSniff=t+24+Math.random()*18;}
-    const tilt= t<headTiltUntil ? Math.sin(((headTiltUntil-t)/1.25)*Math.PI)*.16 : 0;
-    const sniff= t<sniffUntil ? Math.sin(((sniffUntil-t)/1.65)*Math.PI*3)*.105 : 0;
-    if(petHeadBone&&(tilt||sniff)){
-      const q=new THREE.Quaternion().setFromAxisAngle(petAxisZ,tilt)
-        .multiply(new THREE.Quaternion().setFromAxisAngle(petAxisX,sniff));
-      applyBoneOffset(petHeadBone,q);
-    }
-    const wag=(routePhase==='walk'?.23:.105)*Math.sin(t*6.4);
-    for(const bone of petTailBones){
-      applyBoneOffset(bone,new THREE.Quaternion().setFromAxisAngle(petAxisZ,wag));
-    }
-    const earSwing=.035*Math.sin(t*3.1);
-    for(const bone of petEarBones){
-      applyBoneOffset(bone,new THREE.Quaternion().setFromAxisAngle(petAxisX,earSwing));
-    }
-  }
   function playClip(name,fade=.22){
     if(!mixer||!clipsByName[name])return;
     const next=clipsByName[name];
@@ -179,126 +117,6 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     if(key)playClip(key,fade);
   }
 
-  function boneGroup(name){
-    const raw=String(name||'').toLowerCase();
-    const compact=raw.replace(/[^a-z0-9]/g,'');
-    const tokens=raw.split(/[^a-z0-9]+/).filter(Boolean);
-    const has=(v)=>tokens.includes(v)||compact.includes(v);
-    if(/hip|pelvis/.test(compact))return 'hips';
-    if(/spine/.test(compact))return 'spine';
-    if(/chest|thorax/.test(compact))return 'chest';
-    if(/neck/.test(compact))return 'neck';
-    if(/head|skull/.test(compact))return 'head';
-    if(/jaw|mandible/.test(compact))return 'jaw';
-    if(/ear/.test(compact))return /left|earl|_l/.test(raw)?'ear_left':/right|earr|_r/.test(raw)?'ear_right':'ear';
-    if(/tail/.test(compact))return 'tail';
-    const leftCode=tokens.includes('fl')||tokens.includes('bl')||compact.includes('frontleft')||compact.includes('hindleft');
-    const rightCode=tokens.includes('fr')||tokens.includes('br')||compact.includes('frontright')||compact.includes('hindright');
-    const side=tokens.includes('left')||compact.includes('left')||tokens.includes('l')||leftCode||/(^|[^a-z])l([^a-z]|$)/.test(raw)?'left':tokens.includes('right')||compact.includes('right')||tokens.includes('r')||rightCode||/(^|[^a-z])r([^a-z]|$)/.test(raw)?'right':'';
-    const front=tokens.includes('front')||tokens.includes('fore')||compact.includes('front')||tokens.includes('fl')||tokens.includes('fr')?'front':tokens.includes('hind')||tokens.includes('rear')||tokens.includes('back')||tokens.includes('hl')||tokens.includes('hr')?'hind':'';
-    const segment=/upper|thigh|shoulder/.test(compact)?'upper':/lower|shin|forearm/.test(compact)?'lower':/pastern|ankle|hock/.test(compact)?'pastern':/paw|foot|toe/.test(compact)?'paw':'';
-    if(front&&side&&segment)return `leg_${front}_${side}_${segment}`;
-    return '';
-  }
-  function findSkinnedMesh(root){let found=null;root.traverse(node=>{if(!found&&node.isSkinnedMesh)found=node;});return found;}
-  function buildRetargetNames(targetSkeleton,sourceSkeleton){
-    const sourceGroups=new Map(),targetGroups=new Map();
-    for(const bone of sourceSkeleton.bones){const key=boneGroup(bone.name);if(key){if(!sourceGroups.has(key))sourceGroups.set(key,[]);sourceGroups.get(key).push(bone);}}
-    for(const bone of targetSkeleton.bones){const key=boneGroup(bone.name);if(key){if(!targetGroups.has(key))targetGroups.set(key,[]);targetGroups.get(key).push(bone);}}
-    const names={};
-    for(const [key,targetBones] of targetGroups){
-      const sourceBones=sourceGroups.get(key)||[];
-      targetBones.forEach((targetBone,index)=>{
-        const exact=sourceSkeleton.bones.find(b=>b.name===targetBone.name);
-        const sourceBone=exact||sourceBones[index];
-        if(sourceBone)names[targetBone.name]=sourceBone.name;
-      });
-    }
-    return names;
-  }
-  function playExtraClip(name,fade=.24){
-    const next=extraActions[name];
-    if(!retargetMixer||!next)return false;
-    if(currentAction)currentAction.fadeOut(fade);
-    if(currentExtraAction&&currentExtraAction!==next)currentExtraAction.fadeOut(fade);
-    next.reset();
-    if(name==='LieIdle')next.setLoop(THREE.LoopRepeat,Infinity);
-    else next.setLoop(THREE.LoopOnce,1);
-    next.clampWhenFinished=name!=='LieIdle';
-    next.fadeIn(fade).play();
-    currentExtraAction=next;
-    return true;
-  }
-  function loadRetargetedPetClips(targetModel){
-    const sourceUrl='https://lowpolycrate.com/api/v1/models/animated-dog-01.glb';
-    petLoader.load(sourceUrl,sourceGltf=>{
-      try{
-        const sourceSkin=findSkinnedMesh(sourceGltf.scene);
-        const targetSkin=findSkinnedMesh(targetModel);
-        if(!sourceSkin||!targetSkin)throw new Error('No se encontró el esqueleto de origen o destino.');
-        const names=buildRetargetNames(targetSkin.skeleton,sourceSkin.skeleton);
-        const sourceHip=sourceSkin.skeleton.bones.find(b=>boneGroup(b.name)==='hips')||sourceSkin.skeleton.bones.find(b=>/root|pelvis|hip/i.test(b.name))||sourceSkin.skeleton.bones[0];
-        const targetHip=targetSkin.skeleton.bones.find(b=>boneGroup(b.name)==='hips')||targetSkin.skeleton.bones.find(b=>/root|pelvis|hip/i.test(b.name))||targetSkin.skeleton.bones[0];
-        if(!sourceHip||!targetHip||Object.keys(names).length<12)throw new Error('Los esqueletos no tienen suficientes articulaciones compatibles ('+Object.keys(names).length+').');
-        const targetHipRest=targetHip.position.clone();
-        retargetMixer=new THREE.AnimationMixer(targetSkin);
-        const wanted={liedown:'LieDown',lieidle:'LieIdle',getup:'GetUp',jump:'Jump',eat:'Eat'};
-        const loaded=[];
-        for(const sourceClip of sourceGltf.animations){
-          const key=String(sourceClip.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-          const outputName=wanted[key];
-          if(!outputName)continue;
-          const converted=SkeletonUtils.retargetClip(targetSkin,sourceSkin.skeleton,sourceClip,{
-            names,hip:sourceHip.name,fps:30,useFirstFramePosition:true,
-            preserveBoneMatrix:true,preserveBonePositions:true
-          });
-          if(!converted.tracks.length)continue;
-          converted.name=outputName;
-          for(const track of converted.tracks){
-            const boneMatch=String(track.name||'').match(/\.bones\[([^\]]+)\]\.(?:quaternion|position|scale)$/);
-            if(boneMatch)petExtraAnimatedBoneNames.add(boneMatch[1]);
-          }
-          const hipTrack=converted.tracks.find(track=>track.name===`.bones[${targetHip.name}].position`);
-          if(hipTrack&&hipTrack.values){
-            const ratio=.51/.76;
-            for(let i=0;i<hipTrack.values.length;i+=3){
-              hipTrack.values[i]=targetHipRest.x+hipTrack.values[i]*ratio;
-              hipTrack.values[i+1]=targetHipRest.y+hipTrack.values[i+1]*ratio;
-              hipTrack.values[i+2]=targetHipRest.z+hipTrack.values[i+2]*ratio;
-            }
-          }
-          extraActions[outputName]=retargetMixer.clipAction(converted);
-          loaded.push(outputName);
-        }
-        if(!loaded.includes('LieDown')||!loaded.includes('LieIdle')||!loaded.includes('GetUp'))throw new Error('El paquete no devolvió LieDown, LieIdle y GetUp. Detectadas: '+loaded.join(', '));
-        extraRigReady=true;
-        status.textContent='Chispa listo · 6 originales + '+loaded.join(', ');
-        console.info('NEXO PET: clips externos adaptados al esqueleto original de Chispa',{
-          targetBones:targetSkin.skeleton.bones.map(b=>b.name),
-          sourceBones:sourceSkin.skeleton.bones.map(b=>b.name),
-          mappedBones:Object.keys(names).length,clips:loaded
-        });
-        retargetMixer.addEventListener('finished',event=>{
-          if(event.action!==currentExtraAction)return;
-          const finishedName=event.action.getClip().name;
-          currentExtraAction=null;
-          if(finishedName==='LieDown'&&extraActions.LieIdle){
-            restMode='lying';playExtraClip('LieIdle',.3);restUntil=petClockTime+15+Math.random()*18;
-          }else if(finishedName==='GetUp'){
-            restMode='standing';playNamed('Idle',.3);nextRest=petClockTime+45+Math.random()*35;
-          }else playNamed('Idle',.25);
-        });
-      }catch(error){
-        extraRigReady=false;
-        console.warn('NEXO PET: no se pudieron adaptar clips adicionales; se conservan los seis originales.',error);
-        status.textContent='Chispa listo · 6 originales (adaptación extra pendiente)';
-      }
-    },undefined,error=>{
-      console.warn('NEXO PET: no se pudo descargar el paquete adicional de animaciones.',error);
-      status.textContent='Chispa listo · 6 originales (sin clips extra por conexión)';
-    });
-  }
-
   petLoader.load(petModelUrl,gltf=>{
     const model=gltf.scene;
     const bounds=new THREE.Box3().setFromObject(model);
@@ -312,9 +130,7 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
       if(node.isMesh){node.frustumCulled=false;node.castShadow=false;node.receiveShadow=false;}
     });
     pet.add(model);
-    discoverPetBones(model);
     mixer=new THREE.AnimationMixer(model);
-    collectAnimatedBoneTracks(gltf.animations);
     for(const clip of gltf.animations){
       clipsByName[clip.name]=mixer.clipAction(clip);
     }
@@ -324,18 +140,11 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
       status.textContent='Chispa cargó, pero faltan clips: '+missing.join(', ');
       console.error('NEXO PET: faltan animaciones esperadas',missing,Object.keys(clipsByName));
     }else{
-      const extraGestures=[];
-      if(petTailBones.length)extraGestures.push('cola');
-      if(petHeadBone)extraGestures.push('cabeza');
-      if(petEarBones.length)extraGestures.push('orejas');
-      status.textContent='Chispa listo · 6 animaciones originales'+(extraGestures.length?' + gestos automáticos: '+extraGestures.join(', '):'');
-      console.info('NEXO PET: Beagle GLB cargado con clips originales y gestos compatibles',{
-        clips:Object.keys(clipsByName),extraGestures
-      });
+      status.textContent='Chispa listo · 6 animaciones originales y esqueleto activo';
+      console.info('NEXO PET: Beagle GLB cargado con armature y clips originales',Object.keys(clipsByName));
     }
     modelReady=true;
     playNamed('Idle',0);
-    loadRetargetedPetClips(model);
   },progress=>{
     if(progress&&progress.total>0){
       const percent=Math.round(progress.loaded/progress.total*100);
@@ -381,17 +190,6 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   function stopRenderLoop(){pet.visible=false;}
   function updatePet(dt,t){
     if(!active||!heroVisible||document.hidden||!modelReady)return;
-    petClockTime=t;
-    if(restMode==='lying'&&t>=restUntil){
-      if(playExtraClip('GetUp'))restMode='getting_up';
-      else{restMode='standing';playNamed('Idle',.25);}
-    }
-    if(restMode!=='standing'||(currentExtraAction&&currentExtraAction.getClip().name!=='LieIdle')){
-      if(mixer)mixer.update(dt);
-      if(retargetMixer)retargetMixer.update(dt);
-      applyPetProceduralPose(t);
-      return;
-    }
     const waypoint=route[routeIndex];
     if(routePhase==='walk'){
       const dx=waypoint.x-pet.position.x,dz=waypoint.z-pet.position.z;
@@ -415,17 +213,7 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     }
     const yawDelta=Math.atan2(Math.sin(routeTargetYaw-pet.rotation.y),Math.cos(routeTargetYaw-pet.rotation.y));
     pet.rotation.y+=yawDelta*(1-Math.exp(-dt*4.5));
-    if(routePhase==='pause'&&extraRigReady&&t>=nextRest){
-      if(playExtraClip('LieDown'))restMode='lying_down';
-      nextRest=t+75+Math.random()*45;
-    }else if(routePhase==='pause'&&extraRigReady&&t>=nextPlay){
-      const choice=Math.random()<.5?'Jump':'Eat';
-      if(playExtraClip(choice))nextPlay=t+55+Math.random()*35;
-    }
     if(mixer)mixer.update(dt);
-    if(retargetMixer)retargetMixer.update(dt);
-    // Gestos aditivos parten de la pose del clip o de la pose base: no acumulan giros.
-    applyPetProceduralPose(t);
     if(t>=nextInteraction){
       if(routePhase==='walk'&&Math.random()<.35)playNamed(Math.random()<.5?'Trot':'Run',.2);
       nextInteraction=t+10+Math.random()*8;
