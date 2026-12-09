@@ -1,0 +1,44 @@
+name: NEXO iniciativa voluntaria - Worker aislado
+
+on:
+  push:
+    branches:
+      - nexo-172-r1-iniciativa-voluntaria-lab
+    paths:
+      - "explorador/nexo-api/worker.js"
+      - "explorador/nexo-api/wrangler.toml"
+      - ".github/workflows/nexo-172-r1-iniciativa-worker-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexo-initiative-worker-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy Worker aislado (no producción)
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          workingDirectory: explorador/nexo-api
+          command: deploy --name nexo-api-iniciativa-lab --var ENVIRONMENT:initiative-lab
+      - name: Comprobar salud del Worker de laboratorio
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl --fail --silent --show-error https://nexo-api-iniciativa-lab.chazoncba.workers.dev/health; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::El Worker aislado no respondió al chequeo de salud."
+          exit 1
+
+# Este flujo nunca despliega sobre nexo-api-core ni sobre el Worker de producción.

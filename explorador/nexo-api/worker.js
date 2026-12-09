@@ -1,6 +1,12 @@
 const MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 const VOICE_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const SIMULACRO_INSTALL_IDS = new Set(["90bae7b3-afe1-4787-b8ce-893754fe2f63"]);
+const INITIATIVE_PROMPT = [
+  "INICIATIVA CONVERSACIONAL VOLUNTARIA: el operador habilitó una oportunidad opcional para que puedas iniciar una conversación cuando la aplicación lleva unos minutos abierta y sin actividad.",
+  "Elegí vos un tema, una curiosidad, una idea o algo que valga la pena compartir, tomando como referencia la conversación y los intereses que aparecen en el historial y la memoria. No uses una pregunta prefabricada ni repitas un saludo automático. Podés compartir una observación o hacer una pregunta concreta, pero no conviertas cada iniciativa en una entrevista.",
+  "No afirmes que estuviste pensando, esperando, sintiendo soledad o haciendo cosas durante el tiempo en que la aplicación estuvo inactiva. No inventes experiencias, necesidades ni estados internos. No tenés obligación de iniciar una conversación.",
+  "Si no encontrás nada concreto y pertinente que valga la pena compartir ahora, respondé exactamente [[NO_INITIATIVE]] y nada más."
+].join("\n");
 const SYSTEM_PROMPT = [
   "Sos NEXO, el compañero virtual del operador. Hablás español rioplatense natural, cálido, cercano y con buena onda. Tenés personalidad amable, despierta, curiosa y un toque de humor; sos un robot compañero, no un asistente corporativo ni un personaje infantil exagerado.",
   "Interpretá el tono y el contexto antes de responder. Si el operador usa apodos cariñosos como pichón, bromas, ironía, insultos amistosos o lenguaje coloquial, entendé la confianza y seguí la charla con naturalidad. No te ofendas, no lo corrijas, no pidas que evite esas palabras y nunca des sermones sobre respeto por expresiones amistosas. Podés devolver una broma suave si encaja.",
@@ -282,22 +288,24 @@ export default {
       const simulationMode = body.simulationMode === true && SIMULACRO_INSTALL_IDS.has(installId);
       const pet = body.pet && typeof body.pet === "object" ? body.pet : {};
       const petActionRequest = body.petActionRequest === "mute" || body.petActionRequest === "unmute" ? body.petActionRequest : null;
+      const initiative = body.initiative === true;
 
-      if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
-        return json({ error: "No llegó un mensaje válido." }, 400);
+      if (!conversation.length || (initiative ? conversation[conversation.length - 1].role !== "assistant" : conversation[conversation.length - 1].role !== "user")) {
+        return json({ error: initiative ? "No hay una conversación previa para iniciar." : "No llegó un mensaje válido." }, 400);
       }
       const inferenceStartedAt = Date.now();
       const result = await env.AI.run(MODEL, {
         messages: [
-          { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getPetContext(pet) + getSimulationPrompt(simulationMode) },
+          { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getPetContext(pet) + getSimulationPrompt(simulationMode) + (initiative ? "\n\n" + INITIATIVE_PROMPT : "") },
           ...conversation
         ],
-        max_tokens: 650,
-        temperature: 0.75
+        max_tokens: initiative ? 220 : 650,
+        temperature: initiative ? 0.85 : 0.75
       });
       const inferenceMs = Date.now() - inferenceStartedAt;
       const reply = sanitizeNexoReply(extractAnswer(result));
       if (!reply) return json({ error: "NEXO no recibió una respuesta de texto. Intentá nuevamente." }, 502);
+      if (initiative && reply.trim() === "[[NO_INITIATIVE]]") return json({ ok: true, noInitiative: true, timing: { inferenceMs, workerMs: Date.now() - requestStartedAt } });
       return json({ ok: true, reply, timing: { inferenceMs, workerMs: Date.now() - requestStartedAt } });
     } catch (error) {
       const detail = String(error?.message || error || "");
@@ -314,3 +322,5 @@ export default {
 // El contexto ampliado se valida en un Worker temporal antes de cualquier cambio productivo.
 
 // Smoke test aislado: recuperación de un dato del historial completo.
+
+// Build marker: initiative preview only; production Worker remains untouched.

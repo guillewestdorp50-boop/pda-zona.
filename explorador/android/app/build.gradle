@@ -6,11 +6,11 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.pdazona.explorador'
+        applicationId 'com.pdazona.explorador.iniciativalab'
         minSdk 24
         targetSdk 35
-        versionCode 172
-        versionName '1.0.172'
+        versionCode 1173
+        versionName '1.0.172-iniciativa-lab'
     }
 
     signingConfigs {

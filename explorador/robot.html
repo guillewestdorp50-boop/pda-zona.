@@ -70,7 +70,7 @@ header{display:flex;align-items:center;justify-content:space-between;border-bott
 #mic[aria-pressed=true]{background:#7c1f37;border-color:#ff7c9b;color:#fff}
 .foot{display:flex;justify-content:space-between;align-items:center;color:#648ba3;font:9px ui-monospace,monospace;letter-spacing:.7px;padding:0 4px}
 button{cursor:pointer}button:active{transform:scale(.97)}
-#voiceBtn{border:1px solid #39dfff88;border-radius:9px;background:#102b45;color:#8ef5ff;padding:7px 9px;font:700 9px ui-monospace,monospace;letter-spacing:.5px}
+#voiceBtn,#initiativeBtn{border:1px solid #39dfff88;border-radius:9px;background:#102b45;color:#8ef5ff;padding:7px 9px;font:700 9px ui-monospace,monospace;letter-spacing:.5px}#initiativeBtn[aria-pressed="false"]{border-color:#527083;color:#9bb0bd;background:#0a1825}
 #voicePicker{position:fixed;z-index:50;inset:0;background:#020711ed;display:none;align-items:center;justify-content:center;padding:18px}
 #voicePicker.open{display:flex}
 #voicePanel{width:min(100%,520px);max-height:85dvh;overflow:auto;border:1px solid #38dfff88;border-radius:17px;background:linear-gradient(145deg,#0b2941,#04101e);padding:16px;box-shadow:0 0 35px #00bfff33}
@@ -154,7 +154,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="shell">
-<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button><button id="importBackupBtn" type="button">↥ RESPALDO</button></div></header>
+<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="initiativeBtn" type="button" aria-pressed="true">INICIATIVA ✓</button><button id="updateBtn" type="button" disabled data-lab-disabled="true">LAB AISLADO</button><button id="importBackupBtn" type="button">↥ RESPALDO</button></div></header>
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
@@ -175,7 +175,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 <div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
 </div>
 <script>
-const API_BASE='https://nexo-api-core-memory-lab.chazoncba.workers.dev';
+const API_BASE='https://nexo-api-iniciativa-lab.chazoncba.workers.dev';
 const messagesEl=document.getElementById('messages');
 messagesEl.addEventListener('dragstart',event=>{if(event.target.closest('.msg'))event.preventDefault();});
 const nexoModel=document.getElementById('nexoModel');
@@ -443,6 +443,7 @@ function detectChispaRequest(text){
 }
 async function sendToNexo(text){
  if(busy)return;
+ clearNexoInitiativeTimer();initiativeCycleConsumed=false;
  const chispaAction=detectChispaRequest(text);
  const command=String(text||"").trim().toLocaleLowerCase("es-AR");
  const normalizedCommand=command.replace(/[.,!?¡¿;:]/g,"").replace(/\s+/g," ").trim();
@@ -530,7 +531,7 @@ async function sendToNexo(text){
   addMessage(message,'bot');
   connection.textContent='NÚCLEO IA · REVISAR CONEXIÓN';
  }finally{
-  busy=false;document.getElementById('send').disabled=false;
+  busy=false;document.getElementById('send').disabled=false;scheduleNexoInitiative();
  }
 }
 document.getElementById('form').addEventListener('submit',e=>{
@@ -538,6 +539,93 @@ document.getElementById('form').addEventListener('submit',e=>{
  addMessage(text,'user');entry.value='';sendToNexo(text);
 });
 restoreConversation();
+
+const INITIATIVE_STORAGE_KEY='nexo.initiative.enabled';
+if(localStorage.getItem(INITIATIVE_STORAGE_KEY)===null)localStorage.setItem(INITIATIVE_STORAGE_KEY,'1');
+let initiativeEnabled=localStorage.getItem(INITIATIVE_STORAGE_KEY)==='1';
+let initiativeTimer=null;
+let initiativeCycleConsumed=!!(history.length&&history[history.length-1]?.initiative===true);
+const initiativeButton=document.getElementById('initiativeBtn');
+function clearNexoInitiativeTimer(){if(initiativeTimer!==null){clearTimeout(initiativeTimer);initiativeTimer=null;}}
+function renderNexoInitiativeButton(){
+ initiativeButton.textContent=initiativeEnabled?'INICIATIVA ✓':'INICIATIVA PAUSADA';
+ initiativeButton.setAttribute('aria-pressed',initiativeEnabled?'true':'false');
+}
+function canNexoInitiate(){
+ const voicePickerElement=document.getElementById('voicePicker');
+ return initiativeEnabled&&!initiativeCycleConsumed&&!busy&&history.length>=2&&history[history.length-1]?.role==='assistant'&&document.visibilityState==='visible'&&!entry.value.trim()&&document.activeElement!==entry&&!(voicePickerElement&&voicePickerElement.classList.contains('open'))&&!micButton.classList.contains('recording')&&!micButton.classList.contains('locked');
+}
+function scheduleNexoInitiative(){
+ clearNexoInitiativeTimer();
+ if(!initiativeEnabled||initiativeCycleConsumed||busy||document.visibilityState!=='visible'||history.length<2||history[history.length-1]?.role!=='assistant')return;
+ initiativeTimer=setTimeout(()=>{initiativeTimer=null;if(canNexoInitiate())requestNexoInitiative();},180000);
+}
+async function requestNexoInitiative(){
+ if(!canNexoInitiate())return;
+ initiativeCycleConsumed=true;
+ busy=true;
+ document.getElementById('send').disabled=true;
+ connection.textContent='NEXO · INICIATIVA';
+ const pending=document.createElement('div');
+ pending.className='msg bot';
+ pending.textContent='NEXO está preparando algo para compartir…';
+ messagesEl.appendChild(pending);
+ messagesEl.scrollTop=messagesEl.scrollHeight;
+ try{
+  const requestStartedAt=performance.now();
+  const response=await fetch(API_BASE+'/api/chat',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    messages:history.slice(-26),
+    profile,
+    memorySummary,
+    pet:getActivePetContext(),
+    initiative:true,
+    simulationMode:(()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})(),
+    installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==='function'?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})()
+   })
+  });
+  const data=await response.json().catch(()=>({}));
+  pending.remove();
+  if(!response.ok)throw new Error(data.error||'No se pudo iniciar la conversación.');
+  if(data.noInitiative===true){connection.textContent='NÚCLEO IA · EN LÍNEA';return;}
+  if(!data.reply)throw new Error('No llegó un mensaje de iniciativa válido.');
+  data.reply=sanitizeNexoText(data.reply);
+  history.push({role:'assistant',content:data.reply,initiative:true});
+  saveNexoState();
+  const elapsed=Math.round(performance.now()-requestStartedAt);
+  const timingLabel=(elapsed/1000).toFixed(1).replace('.',',')+' s · INICIATIVA';
+  connection.textContent='NÚCLEO IA · EN LÍNEA';
+  queueNexoVoiceReply(data.reply,timingLabel);
+  updateLongTermMemory();
+ }catch(error){
+  pending.remove();
+  connection.textContent='NÚCLEO IA · EN LÍNEA';
+ }finally{
+  busy=false;
+  document.getElementById('send').disabled=false;
+  setNexoMode('');
+ }
+}
+renderNexoInitiativeButton();
+initiativeButton.addEventListener('click',()=>{
+ initiativeEnabled=!initiativeEnabled;
+ localStorage.setItem(INITIATIVE_STORAGE_KEY,initiativeEnabled?'1':'0');
+ renderNexoInitiativeButton();
+ if(initiativeEnabled){initiativeCycleConsumed=!!(history.length&&history[history.length-1]?.initiative===true);scheduleNexoInitiative();}
+ else clearNexoInitiativeTimer();
+});
+entry.addEventListener('focus',clearNexoInitiativeTimer);
+entry.addEventListener('blur',scheduleNexoInitiative);
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden')clearNexoInitiativeTimer();
+ else scheduleNexoInitiative();
+});
+window.addEventListener('pagehide',clearNexoInitiativeTimer);
+window.addEventListener('pageshow',scheduleNexoInitiative);
+scheduleNexoInitiative();
+
 function setNexoMode(mode){
  const hero=document.querySelector('.hero');
  if(window.NexoMotion)window.NexoMotion.setMode(mode);
@@ -630,6 +718,7 @@ function stopVoiceRecording(send){
  }
 }
 async function sendVoiceMessage(blob){
+ clearNexoInitiativeTimer();initiativeCycleConsumed=false;
  const installId=(()=>{try{return window.AndroidApp&&window.AndroidApp.getInstallId?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})();
  if(!installId){voiceState.textContent='DISPOSITIVO NO IDENTIFICADO';return;}
  busy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · ESCUCHANDO AUDIO';
@@ -665,15 +754,15 @@ async function sendVoiceMessage(blob){
   queueNexoVoiceReply(data.reply,timingLabel);
   updateLongTermMemory();
  }catch(error){pending.remove();addMessage(error.message||'No se pudo enviar el audio.','bot');voiceState.textContent='ERROR AL ENVIAR';}
- finally{busy=false;document.getElementById('send').disabled=false;setNexoMode('');}
+ finally{busy=false;document.getElementById('send').disabled=false;setNexoMode('');scheduleNexoInitiative();}
 }
-micButton.addEventListener('pointerdown',e=>{e.preventDefault();voicePointerId=e.pointerId;voiceStartY=e.clientY;micButton.setPointerCapture?.(e.pointerId);beginVoice();});
+micButton.addEventListener('pointerdown',e=>{clearNexoInitiativeTimer();e.preventDefault();voicePointerId=e.pointerId;voiceStartY=e.clientY;micButton.setPointerCapture?.(e.pointerId);beginVoice();});
 micButton.addEventListener('pointermove',e=>{if(!voiceHeld||voicePointerId!==e.pointerId||voiceLocked)return;if(voiceStartY-e.clientY>65){voiceHeld=false;showVoiceControls(true);voiceState.textContent='GRABACIÓN BLOQUEADA · TERMINAR CUANDO QUIERAS';}});
 micButton.addEventListener('pointerup',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld||voiceStartPending)stopVoiceRecording(true);});
 micButton.addEventListener('pointercancel',e=>{if(voicePointerId!==e.pointerId)return;voicePointerId=null;if(voiceHeld||voiceStartPending)stopVoiceRecording(false);});
 micButton.addEventListener('contextmenu',e=>e.preventDefault());
 voiceSend.addEventListener('click',()=>stopVoiceRecording(true));
-voiceCancel.addEventListener('click',()=>stopVoiceRecording(false));
+voiceCancel.addEventListener('click',()=>{stopVoiceRecording(false);scheduleNexoInitiative();});
 document.getElementById('back').addEventListener('click',()=>{
  setNexoMode('');if(window.AndroidSpeech&&window.AndroidSpeech.stop)window.AndroidSpeech.stop();
  if(window.AndroidApp&&window.AndroidApp.exit)window.AndroidApp.exit();else window.history.back();
@@ -735,6 +824,7 @@ window.onNexoVoiceSelected=function(ok,name){
  else addMessage('No pude activar esa voz. Puede que el motor de Android todavía no la tenga instalada.','bot');
 };
 voiceBtn.addEventListener('click',openNexoVoicePicker);
+document.getElementById('voiceClose').addEventListener('click',scheduleNexoInitiative);
 document.getElementById('voiceClose').addEventListener('click',()=>voicePicker.classList.remove('open'));
 voicePicker.addEventListener('click',e=>{if(e.target===voicePicker)voicePicker.classList.remove('open');});
 document.getElementById('voiceDownload').addEventListener('click',()=>{if(window.AndroidSpeech&&window.AndroidSpeech.openVoiceSettings)window.AndroidSpeech.openVoiceSettings();});
@@ -743,6 +833,7 @@ document.getElementById('voiceDownload').addEventListener('click',()=>{if(window
 let nexoUpdateCheckInFlight = false;
 let nexoPendingUpdateUrl = null;
 const nexoUpdateButton = document.getElementById('updateBtn');
+nexoUpdateButton.dataset.labDisabled='true';
 
 // Android comunica el resultado de DownloadManager por este callback.
 // Sin él, la descarga podía finalizar pero la interfaz quedaba en DESCARGANDO.
@@ -768,6 +859,7 @@ window.onNativeUpdateMessage = function(message) {
 
 
 async function checkNexoUpdate(manual = false) {
+  if (nexoUpdateButton.dataset.labDisabled === 'true') return;
   if (nexoUpdateCheckInFlight) return;
   if (!window.AndroidUpdater || typeof window.AndroidUpdater.fetchReleases !== 'function') {
     nexoUpdateButton.disabled = false;
@@ -871,4 +963,5 @@ setTimeout(() => checkNexoUpdate(false), 5000);
 <script type="module" src="./nexo-pets.js?v=1.0.171-chispa-stable"></script>
 <!-- Preparación de publicación 1.0.172; sin cambios funcionales. -->
 <!-- NEXO memoria profunda: historial reciente ampliado y continuidad preservada. -->
+<!-- Iniciativa voluntaria: prueba aislada, temporizador opcional y desactivable. -->
 </body></html>
