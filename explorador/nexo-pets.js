@@ -131,7 +131,7 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   function collectAnimatedBoneTracks(clips){
     petAnimatedBoneNames.clear();
     for(const clip of clips||[])for(const track of clip.tracks||[]){
-      const match=String(track.name||'').match(/\\.bones\\[([^\\]]+)\\]\\.(?:quaternion|position|scale)$/);
+      const match=String(track.name||'').match(/\.bones\[([^\]]+)\]\.(?:quaternion|position|scale)$/);
       if(match)petAnimatedBoneNames.add(match[1]);
     }
   }
@@ -255,7 +255,7 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
           if(!converted.tracks.length)continue;
           converted.name=outputName;
           for(const track of converted.tracks){
-            const boneMatch=String(track.name||'').match(/\\.bones\\[([^\\]]+)\\]\\.(?:quaternion|position|scale)$/);
+            const boneMatch=String(track.name||'').match(/\.bones\[([^\]]+)\]\.(?:quaternion|position|scale)$/);
             if(boneMatch)petExtraAnimatedBoneNames.add(boneMatch[1]);
           }
           const hipTrack=converted.tracks.find(track=>track.name===`.bones[${targetHip.name}].position`);
