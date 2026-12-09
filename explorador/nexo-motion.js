@@ -103,7 +103,7 @@ import * as THREE from 'three';
   }
 
   // Cuello y torso compacto.
-  cylinder(root,'Cuello',[0,1.08,0],0.13,0.13,0.16,graphite);
+  const neck=cylinder(root,'Cuello',[0,1.08,0],0.13,0.13,0.16,graphite);
   const torso=new THREE.Group(); torso.position.set(0,0.91,0); root.add(torso);
   sphere(torso,'Torso blanco',[0,0.13,0],[0.34,0.39,0.235],white);
   sphere(torso,'Pecho superior',[0,0.24,0.018],[0.31,0.22,0.225],whiteShade);
@@ -112,8 +112,8 @@ import * as THREE from 'three';
     sphere(torso,'Botón naranja',[x,-0.005,0.224],[0.045,0.045,0.025],orange);
   }
   // Cintura y cadera.
-  sphere(root,'Cintura',[0,0.60,0],[0.24,0.14,0.19],graphite);
-  sphere(root,'Hebilla',[0,0.61,0.19],[0.10,0.07,0.035],orange);
+  const waist=sphere(root,'Cintura',[0,0.60,0],[0.24,0.14,0.19],graphite);
+  const buckle=sphere(root,'Hebilla',[0,0.61,0.19],[0.10,0.07,0.035],orange);
 
   const arms=[], forearms=[], hands=[];
   for(const side of [-1,1]){
@@ -133,12 +133,12 @@ import * as THREE from 'three';
     capsule(hand,'Pulgar',[side*-0.105,-0.07,0.015],0.025,0.055,whiteShade);
   }
 
-  const legs=[], feet=[];
+  const legs=[], knees=[], feet=[];
   for(const side of [-1,1]){
     const hip=new THREE.Group(); hip.position.set(side*0.145,0.59,0); root.add(hip); legs.push(hip);
     sphere(hip,'Cadera',[0,0,0],[0.13,0.13,0.13],graphite);
     capsule(hip,'Muslo',[0,-0.15,0],0.085,0.16,whiteShade);
-    const knee=new THREE.Group(); knee.position.set(0,-0.29,0); hip.add(knee);
+    const knee=new THREE.Group(); knee.position.set(0,-0.29,0); hip.add(knee); knees.push(knee);
     sphere(knee,'Rodilla',[0,0,0.015],[0.105,0.10,0.105],graphite);
     sphere(knee,'Tapa rodilla',[0,0,0.09],[0.055,0.055,0.025],cyan);
     capsule(knee,'Pantorrilla',[0,-0.16,0],0.09,0.16,white);
@@ -155,6 +155,9 @@ import * as THREE from 'three';
   let petFrameUpdate = null;
   const mode={value:'idle',gaze:'front'};
   let autoGazeUntil=0, autoGaze='front', nextGazeAt=4.5;
+  // Pausas ocasionales: el mismo cuerpo adopta una postura sentada y luego vuelve a levantarse.
+  let sitPhase='waiting', sitPhaseAt=0, sitHoldUntil=0, sitBlend=0;
+  let nextSitAt=42+Math.random()*24;
   const clock=new THREE.Clock();
   let blinkStart=-1, blinkLength=0.16, nextBlink=2.6+Math.random()*2.5;
   // Inspección espontánea de manos: alterna izquierda, derecha y, ocasionalmente, ambas.
@@ -171,13 +174,24 @@ import * as THREE from 'three';
   function animate(){
     requestAnimationFrame(animate);
     const dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
+    if(sitPhase==='waiting' && t>=nextSitAt && mode.value!=='speaking' && mode.value!=='listening' && handGestureStart<0){sitPhase='lowering';sitPhaseAt=t;}
+    if(sitPhase==='lowering'){
+      sitBlend=smoothStep(sitPhaseAt,sitPhaseAt+1.9,t);
+      if(t>=sitPhaseAt+1.9){sitPhase='seated';sitBlend=1;sitHoldUntil=t+5+Math.random()*3;}
+    }else if(sitPhase==='seated'){
+      sitBlend=1;
+      if(t>=sitHoldUntil){sitPhase='rising';sitPhaseAt=t;}
+    }else if(sitPhase==='rising'){
+      sitBlend=1-smoothStep(sitPhaseAt,sitPhaseAt+1.8,t);
+      if(t>=sitPhaseAt+1.8){sitPhase='waiting';sitBlend=0;nextSitAt=t+45+Math.random()*35;}
+    }
     if(t>=nextGazeAt && t>=autoGazeUntil){
       const choices=['front','front','hands','feet','front'];
       autoGaze=choices[Math.floor(Math.random()*choices.length)];
       nextGazeAt=t+(autoGaze==='front'?3.5+Math.random()*3:1.1+Math.random()*1.1);
     }
     // Dispara una inspección cada tanto, sin interrumpir el habla ni la mirada a los pies.
-    if(handGestureStart<0 && t>=nextHandGestureAt && mode.value!=='speaking' && mode.value!=='listening'){
+    if(handGestureStart<0 && sitBlend<0.02 && t>=nextHandGestureAt && mode.value!=='speaking' && mode.value!=='listening'){
       handGestureStart=t;
       handGestureType=Math.random()<0.28?'both':(lastSingleHand==='left'?'right':'left');
       if(handGestureType!=='both') lastSingleHand=handGestureType;
@@ -195,6 +209,7 @@ import * as THREE from 'three';
     const gestureGaze=inspectingHands?'hands':gazeNow;
     const lookingHands=gestureGaze==='hands'||(mode.value==='speaking'&&Math.sin(t*0.42)>0.78);
     const lookingFeet=gazeNow==='feet'||gazeNow==='down';
+    head.position.y=1.62-0.13*sitBlend;
     head.rotation.x=inspectingHands?0.23*handPose:lookingFeet?0.27:lookingHands?0.16:gazeNow==='up'?-0.10:Math.sin(t*0.65)*0.018;
     head.rotation.y=inspectingHands?(handGestureType==='left'?-0.10:handGestureType==='right'?0.10:0)*handPose:lookingHands?Math.sin(t*1.2)*0.06:Math.sin(t*0.38)*0.025;
     // Mantener iris y pupilas dentro de la superficie del ojo durante las miradas.
@@ -203,8 +218,14 @@ import * as THREE from 'three';
     const pupilY=lookingFeet?-0.026:lookingHands?-0.024:0;
     pupils.forEach((p,i)=>{p.position.x=pupilX;p.position.y=pupilY;});
     irises.forEach((p,i)=>{p.position.x=pupilX*0.72;p.position.y=pupilY*0.72;});
+    const seatedOffset=0.12*sitBlend;
+    torso.rotation.x=-0.10*sitBlend;
     torso.rotation.z=Math.sin(t*0.8)*0.012;
-    torso.position.y=0.91+Math.sin(t*1.6)*0.008;
+    torso.position.y=0.91-seatedOffset+Math.sin(t*1.6)*0.008;
+    neck.position.y=1.08-seatedOffset;
+    waist.position.y=0.60-seatedOffset;
+    buckle.position.y=0.61-seatedOffset;
+    arms.forEach(arm=>{arm.position.y=1.14-seatedOffset;});
     // Inspección coordinada: el brazo sube al frente, flexiona el codo y vuelve a reposo.
     arms.forEach((arm,i)=>{
       const side=i===0?-1:1;
@@ -229,7 +250,8 @@ import * as THREE from 'three';
       hand.rotation.z=(mode.value==='speaking'?Math.sin(t*2.2+i)*0.10:Math.sin(t*0.8+i)*0.015)+Math.sin(t*3.1+i)*0.055*lift;
       hand.rotation.x=-0.18*lift;
     });
-    legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*1.25+i*Math.PI)*0.012;});
+    legs.forEach((leg,i)=>{leg.rotation.x=-1.08*sitBlend+Math.sin(t*1.25+i*Math.PI)*0.012;});
+    knees.forEach(knee=>{knee.rotation.x=1.18*sitBlend;});
     feet.forEach((foot,i)=>{foot.rotation.x=(gazeNow==='feet'?0.045:0)+Math.sin(t*0.9+i)*0.008;});
     const talking=mode.value==='speaking';
     const mouthOpen=talking?(0.025+Math.abs(Math.sin(t*13.5))*0.095):0.012;
