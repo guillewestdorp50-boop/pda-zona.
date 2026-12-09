@@ -407,7 +407,7 @@ async function updateLongTermMemory(){
   });
   const data=await response.json().catch(()=>({}));
   if(response.ok&&typeof data.memory==='string'&&data.memory.trim()){
-   memorySummary=sanitizeNexoText(data.memory).trim().slice(0,5000);memoryMessageCount=history.length;saveNexoState();
+   memorySummary=sanitizeNexoText(data.memory).trim().slice(0,9000);memoryMessageCount=history.length;saveNexoState();
   }
  }catch(e){/* La conversación y el perfil ya están guardados localmente. */}
  finally{memoryUpdateRunning=false;}
@@ -510,7 +510,7 @@ async function sendToNexo(text){
   const requestStartedAt=performance.now();
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,pet:getActivePetContext(),petActionRequest:chispaAction,simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})()})
+   body:JSON.stringify({messages:history.slice(-26),profile,memorySummary,pet:getActivePetContext(),petActionRequest:chispaAction,simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})()})
   });
   const data=await response.json().catch(()=>({}));
   pending.remove();
@@ -637,7 +637,7 @@ async function sendVoiceMessage(blob){
  try{
   const requestStartedAt=performance.now();
   const form=new FormData();form.append('audio',blob,'mensaje-voz.'+(blob.type.includes('mp4')?'m4a':'webm'));form.append('installId',installId);
-  form.append('messages',JSON.stringify(history.slice(-15)));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));
+  form.append('messages',JSON.stringify(history.slice(-26)));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));
   const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'No se pudo procesar el audio.');
