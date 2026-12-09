@@ -296,4 +296,4 @@ import * as THREE from 'three';
   animate();
 })();
 
-// Prueba aislada: postura sentada con piernas cruzadas; conserva la animación base.
+// Prueba aislada: pelvis apoyada y piernas plegadas; conserva la animación base.
