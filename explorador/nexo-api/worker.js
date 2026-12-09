@@ -309,3 +309,5 @@ export default {
     }
   }
 };
+
+// NEXO: prueba aislada de recuperación ampliada; no modifica el Worker de producción.
