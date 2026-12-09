@@ -1,0 +1,101 @@
+name: NEXO 1.0.173 · Ventana y jardín
+
+on:
+  push:
+    branches:
+      - nexo-1.0.173-ventana-jardin
+    paths:
+      - "explorador/robot.html"
+      - "explorador/android/app/build.gradle"
+      - ".github/workflows/nexo-1.0.173-ventana.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nexo-1.0.173-ventana
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    if: github.ref == 'refs/heads/nexo-1.0.173-ventana-jardin'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nexo-1.0.173-ventana-jardin
+
+      - name: Verificar identidad de paquete y versión
+        working-directory: explorador/android
+        run: |
+          APP_ID=$(sed -n "s/.*applicationId '\\([^']*\\)'.*/\\1/p" app/build.gradle)
+          CODE=$(sed -n "s/.*versionCode \\([0-9]*\\).*/\\1/p" app/build.gradle)
+          VERSION=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
+          test "$APP_ID" = "com.pdazona.explorador"
+          test "$CODE" = "173"
+          test "$VERSION" = "1.0.173"
+          echo "Identidad verificada: $APP_ID · $VERSION · $CODE"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Instalar plataforma y herramientas Android
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Configurar firma de producción
+        env:
+          KS: ${{ secrets.EXPLORER_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.EXPLORER_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.EXPLORER_KEY_ALIAS }}
+          KP: ${{ secrets.EXPLORER_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KSP" ] || [ -z "$ALIAS" ] || [ -z "$KP" ]; then
+            echo "::error::Faltan secretos de firma de producción. No se generará un APK de depuración."
+            exit 1
+          fi
+          echo "$KS" | base64 --decode > "$RUNNER_TEMP/exploradores-release.jks"
+          echo "EXPLORER_KEYSTORE_PATH=$RUNNER_TEMP/exploradores-release.jks" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEYSTORE_PASSWORD=$KSP" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEY_PASSWORD=$KP" >> "$GITHUB_ENV"
+
+      - name: Compilar APK de actualización
+        working-directory: explorador/android
+        run: gradle --no-daemon --build-cache :app:assembleRelease
+
+      - name: Verificar firma, paquete y versión del APK
+        working-directory: explorador/android
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          CERT=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK")
+          echo "$CERT"
+          echo "$CERT" | grep -Fq "Signer #1 certificate SHA-256 digest: aba2cc66555fe4f54e816467dd77cf8f3ec354765ce902c7a0661ec6758a5322"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.pdazona.explorador' versionCode='173' versionName='1.0.173'"
+          mkdir -p "$RUNNER_TEMP/release"
+          cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.173.apk"
+          sha256sum "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.173.apk"
+
+      - name: Publicar actualización oficial para el botón ACTUALIZAR
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: exploradores-v1.0.173
+          name: NEXO 1.0.173 · Ventana y jardín
+          draft: false
+          prerelease: false
+          files: ${{ runner.temp }}/release/Exploradores-NEXO-1.0.173.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
