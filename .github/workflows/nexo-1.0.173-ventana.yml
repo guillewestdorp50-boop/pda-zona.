@@ -89,13 +89,8 @@ jobs:
           cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.174.apk"
           sha256sum "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.174.apk"
 
-      - name: Publicar actualización oficial para el botón ACTUALIZAR
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: exploradores-v1.0.174
-          name: NEXO 1.0.174 · Ventana integrada al laboratorio
-          draft: false
-          prerelease: false
-          files: ${{ runner.temp }}/release/Exploradores-NEXO-1.0.174.apk
+      - name: Publicar APK 1.0.174 en release existente autorizado
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload exploradores-v1.0.173-r2 "$RUNNER_TEMP/release/Exploradores-NEXO-1.0.174.apk" --repo "$GITHUB_REPOSITORY" --clobber
