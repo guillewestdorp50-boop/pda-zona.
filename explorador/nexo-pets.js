@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 
-(() => {
+(async () => {
   const hero=document.querySelector('.hero');
   const button=document.getElementById('nexoPetsBtn');
   if(!hero||!button)return;
@@ -20,6 +20,7 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     .nexo-pet-option strong{display:block;color:#fff0d4;font:700 12px ui-monospace,monospace}
     .nexo-pet-option small{display:block;color:#9db8c8;font:10px system-ui;margin-top:4px}
     .nexo-pet-actions{display:flex;gap:8px;margin-top:14px}
+    .nexo-pet-actions button:disabled{opacity:.48;cursor:wait}
     .nexo-pet-actions button{flex:1;border:1px solid #c99a5a;border-radius:9px;padding:10px;background:#4a3521;color:#ffe3b8;font:700 10px ui-monospace,monospace}
     .nexo-pet-actions button.secondary{border-color:#4a7890;background:#10283a;color:#bcecff}
     #nexoPetCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
@@ -40,6 +41,8 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   document.body.appendChild(panel);
 
   const adopt=panel.querySelector('#nexoPetAdopt');
+  adopt.disabled=true;
+  adopt.textContent='CARGANDO ESCENA…';
   const hide=panel.querySelector('#nexoPetHide');
   const status=panel.querySelector('#nexoPetStatus');
   const close=()=>panel.classList.remove('open');
@@ -61,8 +64,21 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   });
 
   // Chispa comparte escena, cámara, renderer y depth buffer con el NEXO original.
-  const sharedScene=window.NexoScene;
-  if(!sharedScene){status.textContent='No se pudo inicializar la escena 3D compartida.';return;}
+  // Los módulos ES se descargan en paralelo: esperar a que NEXO publique su escena.
+  let sharedScene=window.NexoScene;
+  if(!sharedScene){
+    status.textContent='Conectando con la escena de NEXO…';
+    const deadline=Date.now()+12000;
+    while(!sharedScene&&Date.now()<deadline){
+      await new Promise(resolve=>setTimeout(resolve,50));
+      sharedScene=window.NexoScene;
+    }
+  }
+  if(!sharedScene){
+    status.textContent='La escena 3D de NEXO no respondió. Cerrá y volvé a abrir PETS.';
+    adopt.disabled=true;
+    return;
+  }
   const {scene,camera,renderer,registerPetFrame}=sharedScene;
 
   // Chispa usa su GLB Beagle original: armature, pesos y clips del propio archivo.
@@ -70,6 +86,8 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   // Modelo gratuito de Vinish.dev; licencia CC BY 4.0 (atribución al autor).
   const pet=new THREE.Group();pet.position.set(-1.05,0,.28);pet.scale.setScalar(.66);scene.add(pet);
   pet.visible=active;
+  adopt.disabled=false;
+  syncPanel();
   if(active)hero.classList.add('pet-active');
   // URL versionada: fuerza la descarga del Beagle nuevo y evita reutilizar respuestas HTTP del cuerpo anterior.
   const petModelUrl='https://nexo-api-core.chazoncba.workers.dev/api/pet-model?v=1.0.157';
