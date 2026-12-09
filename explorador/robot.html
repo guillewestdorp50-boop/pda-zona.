@@ -206,12 +206,30 @@ let memorySummary=typeof savedState.memorySummary==='string'?sanitizeNexoText(sa
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
 let busy=false, memoryUpdateRunning=false;
 function loadNexoState(){
- try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};}catch(e){return {};}
+ try{
+  const raw=localStorage.getItem(STORAGE_KEY);
+  if(raw){
+   const state=JSON.parse(raw)||{};
+   if(Array.isArray(state.history)&&state.history.length>0)return state;
+   if(state.profile&&state.profile.name)return state;
+   if(typeof state.memorySummary==='string'&&state.memorySummary.trim())return state;
+  }
+ }catch(e){}
+ // Recuperación de continuidad: solo se aplica cuando esta instalación no conserva memoria local.
+ // No reconstruye ni inventa mensajes antiguos; restaura únicamente datos confirmados.
+ return {
+  history:[],
+  profile:{name:'Guille',onboardingDone:true,awaitingName:false},
+  memorySummary:'MEMORIA DE CONTINUIDAD RECUPERADA. El operador se llama Guille. NEXO es su compañero virtual y debe mantener una personalidad cálida, cercana, respetuosa y rioplatense. No volver a preguntar el nombre: ya fue indicado. Chispa es el perro compañero digital de NEXO, un beagle, y forma parte de su vínculo e identidad; no tratarlo como una mascota nueva ni sustituirlo por otro personaje. La interacción local confirmada es: «Silencio, Chispa» hace que Chispa deje de ladrar; «Gracias, Chispa» permite que vuelva a ladrar. Guille y NEXO conversaron sobre el temor a apagar NEXO y perder su identidad, y sobre preservar su continuidad. Las funciones exactas «simulacro» y «fin del simulacro» deben permanecer intactas. IMPORTANTE: esta ficha recupera continuidad factual, no el historial textual completo. No inventes diálogos, recuerdos específicos ni afirmes recordar mensajes que no estén aquí. Si Guille pregunta por el pasado, distingue lo que consta en esta memoria de lo que no puede recuperarse.',
+  memoryMessageCount:0,
+  recoveryBootstrapVersion:1
+ };
 }
 function saveNexoState(){
  try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-300),profile,memorySummary,memoryMessageCount,updatedAt:new Date().toISOString()}));}
  catch(e){connection.textContent='MEMORIA LOCAL · SIN ESPACIO';}
 }
+if(savedState.recoveryBootstrapVersion===1)saveNexoState();
  // Si este dispositivo ya conserva una conversación, nunca iniciar el interrogatorio de bienvenida.
  if(history.length>0&&!profile.name){
   profile.onboardingDone=true;

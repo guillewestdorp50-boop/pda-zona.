@@ -1,4 +1,4 @@
-// NEXO 1.0.180: ordenar el cargador de módulos antes del selector PETS.
+// NEXO 1.0.181: ordenar el cargador de módulos antes del selector PETS.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 180
-        versionName '1.0.180'
+        versionCode 181
+        versionName '1.0.181'
     }
 
     signingConfigs {
