@@ -231,7 +231,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   }
   window.NexoPet={
     show:()=>{active=true;pet.visible=true;try{localStorage.setItem('nexo.pet.chispa','1');}catch(_){}hero.classList.add('pet-active');syncPanel();startRenderLoop();},
-    hide:()=>{active=false;pet.visible=false;try{localStorage.removeItem('nexo.pet.chispa');}catch(_){}hero.classList.remove('pet-active');syncPanel();stopRenderLoop();},
+    hide:()=>{active=false;pet.visible=false;try{localStorage.setItem('nexo.pet.chispa','0');}catch(_){}hero.classList.remove('pet-active');syncPanel();stopRenderLoop();},
     muteBarking:()=>setBarkMuted(true),
     enableBarking:()=>setBarkMuted(false),
     isBarkingMuted:()=>barkMuted
