@@ -110,7 +110,10 @@ jobs:
             const version = '${{ steps.version.outputs.name }}';
             const tag = 'exploradores-v' + version;
             const assetName = 'Exploradores-NEXO-' + version + '.apk';
-            const assetUrl = 'https://github.com/' + owner + '/' + repo + '/releases/download/' + tag + '/' + assetName;
+            const published = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
+            const publishedAsset = (published.data.assets || []).find(asset => asset.name === assetName);
+            if (!publishedAsset) throw new Error('El APK publicado no aparece entre los assets del release.');
+            const assetUrl = 'https://api.github.com/repos/' + owner + '/' + repo + '/releases/assets/' + publishedAsset.id;
             manifest.releases = (manifest.releases || []).filter(item => item.tag_name !== tag);
             manifest.releases.unshift({ tag_name: tag, assets: [{ name: assetName, browser_download_url: assetUrl }] });
             manifest.releases = manifest.releases.slice(0, 20);
