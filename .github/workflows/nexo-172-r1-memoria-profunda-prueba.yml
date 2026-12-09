@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nexo-172-r1-importar-json-prueba
+  group: nexo-172-r1-memoria-profunda-prueba-unique
   cancel-in-progress: true
 
 jobs:
