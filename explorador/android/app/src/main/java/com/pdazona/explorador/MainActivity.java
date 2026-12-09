@@ -37,6 +37,7 @@ import java.util.UUID;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
 import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -56,6 +57,8 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
     private PermissionRequest pendingAudioPermissionRequest;
+    private ValueCallback<Uri[]> pendingBackupFileCallback;
+    private static final int REQUEST_NEXO_BACKUP_FILE = 413;
     private MediaRecorder nativeAudioRecorder;
     private File nativeAudioFile;
     private boolean pendingNativeAudioStart = false;
@@ -202,6 +205,22 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new AppBridge(), "AndroidApp");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                if (pendingBackupFileCallback != null) pendingBackupFileCallback.onReceiveValue(null);
+                pendingBackupFileCallback = filePathCallback;
+                try {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    startActivityForResult(intent, REQUEST_NEXO_BACKUP_FILE);
+                    return true;
+                } catch (Exception error) {
+                    pendingBackupFileCallback = null;
+                    filePathCallback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, "No se pudo abrir el selector de respaldos.", Toast.LENGTH_LONG).show();
+                    return false;
+                }
+            }
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
                     boolean audioRequested = false;
@@ -233,6 +252,17 @@ public class MainActivity extends Activity {
             }
         });
         webView.loadUrl("https://appassets.androidplatform.net/assets/robot.html");
+    }
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_NEXO_BACKUP_FILE) {
+            if (pendingBackupFileCallback != null) {
+                Uri[] result = resultCode == RESULT_OK && data != null && data.getData() != null
+                    ? new Uri[]{data.getData()} : null;
+                pendingBackupFileCallback.onReceiveValue(result);
+                pendingBackupFileCallback = null;
+            }
+        }
     }
     private void callVoiceCallback(String functionName, String value) {
         if (webView == null) return;
