@@ -58,7 +58,7 @@ function getIdentityContext(profile, memorySummary) {
     "Memoria de conversaciones anteriores:",
     memorySummary || "Todavía no hay recuerdos resumidos.",
     "",
-    "REGLAS DE IDENTIDAD Y TRATO: Si todavía no hay nombre y aún no hiciste la presentación, saludá con naturalidad, presentate como NEXO y preguntá cómo se llama el operador. Si está pendiente que responda su nombre, recibí ese dato con calidez y seguí la charla; no vuelvas a preguntar. Si ya conocés su nombre, usalo solo ocasionalmente cuando suene natural, nunca en cada respuesta. Aprovechá la memoria y el historial reciente para continuar temas anteriores. Nunca afirmes recordar algo que no figure en el contexto."
+    "REGLAS DE IDENTIDAD Y TRATO: Si todavía no hay nombre y aún no hiciste la presentación, saludá con naturalidad, presentate como NEXO y preguntá cómo se llama el operador. Si está pendiente que responda su nombre, recibí ese dato con calidez y seguí la charla; no vuelvas a preguntar. Si ya conocés su nombre, usalo solo ocasionalmente cuando suene natural, nunca en cada respuesta. Aprovechá de forma activa la memoria persistente y cada mensaje del historial disponible para continuar temas anteriores. Cuando te pregunten qué recordás, buscá episodios, decisiones, personas, hechos y expresiones concretas presentes en esas fuentes; respondé con detalles verificables en vez de una descripción genérica. Si un dato está en la memoria o el historial, no digas que no lo recordás. Si no está, reconocé el límite y no inventes. No confundas un resumen con una transcripción literal."
   ].join("\n");
 }
 function getPetContext(pet) {
@@ -162,10 +162,10 @@ export default {
     if (url.pathname === "/api/memory" && request.method === "POST") {
       try {
         const raw = await request.text();
-        if (raw.length > 32_000) return json({ error: "La memoria enviada es demasiado extensa." }, 413);
+        if (raw.length > 40_000) return json({ error: "La memoria enviada es demasiado extensa." }, 413);
         const body = JSON.parse(raw || "{}");
         const messages = cleanMessages(body.messages, 40, 900);
-        const currentMemory = typeof body.currentMemory === "string" ? sanitizeNexoReply(body.currentMemory).slice(0, 5000) : "";
+        const currentMemory = typeof body.currentMemory === "string" ? sanitizeNexoReply(body.currentMemory).slice(0, 9000) : "";
         const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
         const memoryInput = [
           "Nombre del operador: " + String(profile.name || "todavía no indicado"),
@@ -230,13 +230,13 @@ export default {
 
         const priorMessages = cleanMessages(
           (() => { try { return JSON.parse(String(form.get("messages") || "[]")); } catch { return []; } })(),
-          15,
+          26,
           3000
         );
         let profile = {};
         try { profile = JSON.parse(String(form.get("profile") || "{}")); } catch {}
         profile = profile && typeof profile === "object" ? profile : {};
-        const memorySummary = sanitizeNexoReply(String(form.get("memorySummary") || "")).slice(0, 5000);
+        const memorySummary = sanitizeNexoReply(String(form.get("memorySummary") || "")).slice(0, 9000);
         const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
         const petActionRequest = detectVoicePetAction(transcript);
         let pet = {};
@@ -273,11 +273,11 @@ export default {
 
     try {
       const raw = await request.text();
-      if (raw.length > 24_000) return json({ error: "El mensaje es demasiado largo." }, 413);
+      if (raw.length > 40_000) return json({ error: "El mensaje es demasiado largo." }, 413);
       const body = JSON.parse(raw || "{}");
-      const conversation = cleanMessages(body.messages, 16, 4000);
+      const conversation = cleanMessages(body.messages, 26, 4000);
       const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
-      const memorySummary = typeof body.memorySummary === "string" ? body.memorySummary.slice(0, 5000) : "";
+      const memorySummary = typeof body.memorySummary === "string" ? body.memorySummary.slice(0, 9000) : "";
       const installId = typeof body.installId === "string" ? body.installId.trim() : "";
       const simulationMode = body.simulationMode === true && SIMULACRO_INSTALL_IDS.has(installId);
       const pet = body.pet && typeof body.pet === "object" ? body.pet : {};
