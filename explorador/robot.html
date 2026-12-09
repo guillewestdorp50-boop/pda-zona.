@@ -172,7 +172,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
   </div>
  </div>
 </div>
-<div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div>
+<div class="foot"><span>PROTOCOLO NEXO / LABORATORIO</span><div style="display:flex;gap:6px;align-items:center"><button id="backupBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESPALDAR JSON</button><button id="restoreBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESTAURAR</button><input id="restoreFile" type="file" accept="application/json,.json" hidden><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div></div>
 </div>
 <script>
 const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
@@ -263,6 +263,93 @@ async function loadAudioLocally(id){
   request.onerror=()=>reject(request.error||new Error('No se pudo leer el audio local.'));
  });
 }
+
+function nexoBytesToBase64(buffer){
+ const bytes=new Uint8Array(buffer);let binary='';
+ for(let offset=0;offset<bytes.length;offset+=0x8000){
+  binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(bytes.length,offset+0x8000)));
+ }
+ return btoa(binary);
+}
+function nexoBase64ToBlob(base64,type){
+ const binary=atob(base64),parts=[];
+ for(let offset=0;offset<binary.length;offset+=0x8000){
+  const slice=binary.slice(offset,Math.min(binary.length,offset+0x8000)),bytes=new Uint8Array(slice.length);
+  for(let i=0;i<slice.length;i++)bytes[i]=slice.charCodeAt(i);
+  parts.push(bytes);
+ }
+ return new Blob(parts,{type:type||'application/octet-stream'});
+}
+async function exportNexoBackup(){
+ const button=document.getElementById('backupBtn');
+ button.disabled=true;button.textContent='PREPARANDO…';
+ try{
+  const state=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+  if(!state||typeof state!=='object'||Array.isArray(state))throw new Error('No se encontró un estado de memoria válido.');
+  const db=await openAudioDatabase();
+  const audioRows=await new Promise((resolve,reject)=>{
+   const tx=db.transaction('messages','readonly'),request=tx.objectStore('messages').getAll();
+   request.onsuccess=()=>resolve(request.result||[]);
+   request.onerror=()=>reject(request.error||new Error('No se pudieron leer los audios locales.'));
+  });
+  const audios=[];
+  for(const row of audioRows){
+   if(!row||!row.id||!row.blob)continue;
+   audios.push({id:String(row.id),mimeType:row.blob.type||'application/octet-stream',savedAt:Number(row.savedAt)||Date.now(),base64:nexoBytesToBase64(await row.blob.arrayBuffer())});
+  }
+  const backup={
+   format:'NEXO_MEMORY_BACKUP',
+   schemaVersion:1,
+   appVersion:'1.0.182',
+   exportedAt:new Date().toISOString(),
+   state,
+   localSettings:{
+    chispaActive:localStorage.getItem('nexo.pet.chispa')==='1',
+    chispaBarkMuted:localStorage.getItem('nexo.pet.chispa.barkMuted')==='1'
+   },
+   audioMessages:audios
+  };
+  const blob=new Blob([JSON.stringify(backup)],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='NEXO-respaldo-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  addMessage('Respaldo JSON creado: memoria, perfil, historial, estado de Chispa y '+audios.length+' registros de audio local. Guardá el archivo fuera del teléfono.','bot');
+ }catch(error){
+  addMessage('No se pudo crear el respaldo: '+(error.message||'error de almacenamiento local')+'.','bot');
+ }finally{button.disabled=false;button.textContent='RESPALDAR JSON';}
+}
+async function importNexoBackup(file){
+ const raw=await file.text(),backup=JSON.parse(raw);
+ if(!backup||backup.format!=='NEXO_MEMORY_BACKUP'||backup.schemaVersion!==1)throw new Error('El archivo no es un respaldo NEXO compatible.');
+ const state=backup.state;
+ if(!state||!Array.isArray(state.history)||!state.profile||typeof state.profile!=='object'||typeof state.memorySummary!=='string')throw new Error('El respaldo no contiene una memoria válida.');
+ if(!Array.isArray(backup.audioMessages))throw new Error('El respaldo no contiene la sección de audios.');
+ const decoded=backup.audioMessages.map(item=>{
+  if(!item||typeof item.id!=='string'||typeof item.base64!=='string')throw new Error('Hay un registro de audio inválido.');
+  return {id:item.id,blob:nexoBase64ToBlob(item.base64,item.mimeType),savedAt:Number(item.savedAt)||Date.now()};
+ });
+ if(!confirm('Se restaurarán perfil, historial, recuerdos, Chispa y '+decoded.length+' registros de audio. La memoria local actual será reemplazada. ¿Continuar?'))return;
+ const db=await openAudioDatabase();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction('messages','readwrite'),store=tx.objectStore('messages');
+  store.clear();decoded.forEach(row=>store.put(row));
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('No se pudieron restaurar los audios.'));
+ });
+ localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+ const settings=backup.localSettings||{};
+ if(settings.chispaActive)localStorage.setItem('nexo.pet.chispa','1');else localStorage.removeItem('nexo.pet.chispa');
+ if(settings.chispaBarkMuted)localStorage.setItem('nexo.pet.chispa.barkMuted','1');else localStorage.removeItem('nexo.pet.chispa.barkMuted');
+ alert('Respaldo restaurado. NEXO se reiniciará para cargar la memoria recuperada.');
+ window.location.reload();
+}
+document.getElementById('backupBtn').addEventListener('click',exportNexoBackup);
+document.getElementById('restoreBtn').addEventListener('click',()=>document.getElementById('restoreFile').click());
+document.getElementById('restoreFile').addEventListener('change',async event=>{
+ const file=event.target.files&&event.target.files[0];if(!file)return;
+ try{await importNexoBackup(file);}catch(error){addMessage('No se pudo restaurar el respaldo: '+(error.message||'archivo inválido')+'. La memoria actual no fue reemplazada.','bot');}
+ event.target.value='';
+});
 function formatVoiceTime(ms){
   const total=Math.max(0,Math.floor((Number(ms)||0)/1000));
   return Math.floor(total/60)+':'+String(total%60).padStart(2,'0');
@@ -759,11 +846,11 @@ async function checkNexoUpdate(manual = false) {
     });
 
     const candidates = releases.map(release => {
-      const match = (release.tag_name || '').match(/^exploradores-v(\d+)\.(\d+)\.(\d+)$/);
-      return match ? { release, version: match.slice(1).map(Number) } : null;
+      const match = (release.tag_name || '').match(/^exploradores-v(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/);
+      return match ? { release, version: match.slice(1, 4).map(Number), revision: Number(match[4] || 0) } : null;
     }).filter(Boolean).sort((a, b) => {
       for (let i = 0; i < 3; i++) if (a.version[i] !== b.version[i]) return b.version[i] - a.version[i];
-      return 0;
+      return b.revision - a.revision;
     });
 
     if (!candidates.length) throw new Error('El manifiesto no contiene versiones oficiales de NEXO.');
