@@ -52,8 +52,8 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   button.addEventListener('click',()=>{syncPanel();panel.classList.add('open');});
   panel.querySelector('#nexoPetClose').addEventListener('click',close);
   panel.addEventListener('click',e=>{if(e.target===panel)close();});
-  let active=true;
-  try{active=localStorage.getItem('nexo.pet.chispa')!=='0';}catch(_){}
+  let active=false;
+  try{active=localStorage.getItem('nexo.pet.chispa')==='1';}catch(_){}
   function syncPanel(){adopt.textContent=active?'✓ CHISPA ESTÁ CON NEXO':'SUMAR A CHISPA';hide.style.display=active?'block':'none';}
   adopt.addEventListener('click',()=>{
     active=true;try{localStorage.setItem('nexo.pet.chispa','1');}catch(_){}
@@ -62,7 +62,7 @@ import * as SkeletonUtils from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     if(window.NexoMotion)window.NexoMotion.setGaze('front');
   });
   hide.addEventListener('click',()=>{
-    active=false;try{localStorage.setItem('nexo.pet.chispa','0');}catch(_){}
+    active=false;try{localStorage.removeItem('nexo.pet.chispa');}catch(_){}
     pet.visible=false;hero.classList.remove('pet-active');stopRenderLoop();syncPanel();close();
   });
 
