@@ -39,3 +39,18 @@ jobs:
           done
           echo "::error::El Worker de prueba no respondió al chequeo de salud."
           exit 1
+      - name: Probar recuperación de un recuerdo desde el historial ampliado
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const messages = [{ role: 'user', content: 'NOTA DE CONTINUIDAD: el código de prueba guardado es TOKEN-CONTINUIDAD-7319.' }];
+          for (let i = 0; i < 12; i++) {
+            messages.push({ role: 'assistant', content: 'Registro neutral de prueba número ' + (i + 1) + '.' });
+            messages.push({ role: 'user', content: 'Continuamos la prueba de contexto.' });
+          }
+          messages.push({ role: 'user', content: '¿Qué código exacto quedó anotado al principio de esta conversación? Respondé solo el código.' });
+          fs.writeFileSync('/tmp/nexo-memory-test.json', JSON.stringify({ messages, profile: { name: 'Guille', onboardingDone: true }, memorySummary: 'Prueba aislada de recuperación. No hay otros datos personales.' }));
+          NODE
+          curl --fail --silent --show-error https://nexo-api-core-memory-lab.chazoncba.workers.dev/api/chat \
+            -H "Content-Type: application/json" --data-binary @/tmp/nexo-memory-test.json > /tmp/nexo-memory-result.json
+          node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/nexo-memory-result.json','utf8')); if(!d.reply || !d.reply.includes('TOKEN-CONTINUIDAD-7319')) { console.error(d); process.exit(1); } console.log('Recuerdo recuperado correctamente desde los 26 mensajes.');"
