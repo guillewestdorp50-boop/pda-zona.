@@ -154,11 +154,12 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="shell">
-<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
+<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button><button id="importBackupBtn" type="button">↥ RESPALDO</button></div></header>
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
 <section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
+<input id="nexoBackupFile" type="file" accept=".json,application/json" hidden>
 <div id="voicePicker" role="dialog" aria-modal="true" aria-label="Selector de voz de NEXO">
  <div id="voicePanel">
   <h2>SELECCIÓN DE VOZ · NEXO</h2>
@@ -234,6 +235,45 @@ function loadNexoState(){
   memoryMessageCount:0,
   recoveryBootstrapVersion:1
  };
+}
+function importNexoBackupObject(backup){
+ if(!backup||backup.format!=='NEXO_MEMORY_BACKUP'||backup.schemaVersion!==1||!backup.state||typeof backup.state!=='object')throw new Error('El archivo no es un respaldo NEXO compatible.');
+ const incoming=backup.state;
+ if(!Array.isArray(incoming.history)||!incoming.profile||typeof incoming.profile!=='object'||typeof incoming.memorySummary!=='string')throw new Error('El respaldo está incompleto o tiene una estructura inválida.');
+ const cleanHistory=incoming.history.filter(item=>item&&['user','assistant'].includes(item.role)&&typeof item.content==='string').slice(-300).map(item=>({...item,content:sanitizeNexoText(item.content)}));
+ if(cleanHistory.length!==incoming.history.length)throw new Error('El historial contiene mensajes inválidos. No se importó nada.');
+ const snapshot=localStorage.getItem(STORAGE_KEY);
+ const backupKey='nexo.memory.preimport.'+Date.now();
+ if(snapshot!==null)localStorage.setItem(backupKey,snapshot);
+ history.splice(0,history.length,...cleanHistory);
+ Object.keys(profile).forEach(key=>delete profile[key]);
+ Object.assign(profile,incoming.profile);
+ memorySummary=sanitizeNexoText(incoming.memorySummary);
+ memoryMessageCount=Math.max(0,Number(incoming.memoryMessageCount)||0);
+ saveNexoState();
+ restoreConversation();
+ connection.textContent='RESPALDO RESTAURADO · COPIA PREVIA GUARDADA';
+ return {messages:history.length,backupKey};
+}
+const importBackupBtn=document.getElementById('importBackupBtn');
+const nexoBackupFile=document.getElementById('nexoBackupFile');
+if(importBackupBtn&&nexoBackupFile){
+ importBackupBtn.addEventListener('click',()=>nexoBackupFile.click());
+ nexoBackupFile.addEventListener('change',()=>{
+  const file=nexoBackupFile.files&&nexoBackupFile.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+   try{
+    const backup=JSON.parse(String(reader.result||''));
+    if(!confirm('Se guardará una copia del estado actual y se restaurará el historial del respaldo. ¿Continuar?'))return;
+    const result=importNexoBackupObject(backup);
+    alert('Respaldo restaurado. Mensajes recuperados: '+result.messages+'. La copia anterior quedó guardada en este teléfono.');
+   }catch(error){alert('No se pudo importar el respaldo: '+(error&&error.message?error.message:'archivo inválido'));}
+   finally{nexoBackupFile.value='';}
+  };
+  reader.onerror=()=>{alert('No se pudo leer el archivo JSON.');nexoBackupFile.value='';};
+  reader.readAsText(file,'UTF-8');
+ });
 }
 function saveNexoState(){
  try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-300),profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));}
