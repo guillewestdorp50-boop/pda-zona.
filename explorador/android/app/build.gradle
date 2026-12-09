@@ -1,4 +1,4 @@
-// NEXO 1.0.175: descarga del APK mediante endpoint de assets de GitHub.
+// NEXO 1.0.180: ordenar el cargador de módulos antes del selector PETS.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 179
-        versionName '1.0.179'
+        versionCode 180
+        versionName '1.0.180'
     }
 
     signingConfigs {
