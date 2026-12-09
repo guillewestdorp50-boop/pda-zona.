@@ -1,16 +1,16 @@
-name: NEXO sentado cruzado - APK de prueba
+name: NEXO sentado apoyado - APK de prueba
 
 on:
   push:
     branches:
-      - nexo-172-sentarse-cruzado-lab
+      - nexo-172-sentarse-apoyado-lab
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: nexo-sentado-cruzado-prueba
+  group: nexo-sentado-apoyado-prueba
   cancel-in-progress: true
 
 jobs:
@@ -58,10 +58,10 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p "$RUNNER_TEMP/nexo-test"
-          cp "$APK" "$RUNNER_TEMP/nexo-test/NEXO-1.0.172-sentarse-cruzado-PRUEBA.apk"
-          sha256sum "$RUNNER_TEMP/nexo-test/NEXO-1.0.172-sentarse-cruzado-PRUEBA.apk" > "$RUNNER_TEMP/nexo-test/SHA256.txt"
+          cp "$APK" "$RUNNER_TEMP/nexo-test/NEXO-1.0.172-sentarse-apoyado-PRUEBA.apk"
+          sha256sum "$RUNNER_TEMP/nexo-test/NEXO-1.0.172-sentarse-apoyado-PRUEBA.apk" > "$RUNNER_TEMP/nexo-test/SHA256.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: NEXO-1.0.172-sentarse-cruzado-PRUEBA
+          name: NEXO-1.0.172-sentarse-apoyado-PRUEBA
           path: ${{ runner.temp }}/nexo-test/*
           retention-days: 14
