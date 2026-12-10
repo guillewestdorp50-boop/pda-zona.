@@ -310,6 +310,53 @@ html,body,body *{-webkit-user-select:none!important;user-select:none!important;-
 .nexo-window-scene .window-mullion-v,.nexo-window-scene .window-mullion-h,.nexo-window-scene .glass-glint{z-index:5}
 @media(prefers-reduced-motion:reduce){.nexo-window-scene .nexo-cloud,.nexo-window-scene .nexo-bird{animation:none!important}.nexo-window-scene .nexo-bird{display:none}}
 
+
+/* ENCICLOPEDIA NEXO · módulo de observación independiente de la memoria conversacional */
+.ency-trigger{border:1px solid #36d9ff88;background:#08253a;color:#baf5ff;border-radius:10px;padding:8px 10px;font-size:11px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
+.ency-trigger:active{transform:scale(.97)}
+#nexoEncyclopedia[hidden]{display:none!important}
+#nexoEncyclopedia{position:fixed;inset:0;z-index:10000;background:rgba(1,5,13,.96);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:12px;color:#d8f7ff}
+.ency-shell{width:min(980px,100%);height:min(900px,96dvh);display:flex;flex-direction:column;overflow:hidden;border:1px solid #38dfff66;border-radius:18px;background:linear-gradient(155deg,#0a2035,#030914 70%);box-shadow:0 0 50px #0abfff22}
+.ency-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px 12px;border-bottom:1px solid #2dd7ff33}
+.ency-kicker{font-size:10px;letter-spacing:.16em;color:#6dddf4;font-weight:800}
+.ency-title{font-size:19px;letter-spacing:.08em;font-weight:900;margin-top:3px}
+.ency-subtitle{font-size:11px;color:#91b4c7;margin-top:4px}
+.ency-close{border:1px solid #4b8298;background:#102b40;color:#d9faff;border-radius:10px;width:38px;height:38px;font-size:19px}
+.ency-tabs{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;border-bottom:1px solid #2dd7ff22}
+.ency-tab{flex:0 0 auto;border:1px solid #24516b;background:#091a2b;color:#9dc9da;border-radius:9px;padding:9px 11px;font-size:11px;font-weight:800}
+.ency-tab[aria-selected="true"]{border-color:#48e4ff;background:#10364d;color:#e3fbff;box-shadow:inset 0 0 14px #25cfff22}
+.ency-content{padding:14px;overflow:auto;overscroll-behavior:contain;flex:1;min-height:0}
+.ency-panel[hidden]{display:none!important}
+.ency-hero{border:1px solid #2cccf755;border-radius:14px;padding:15px;background:radial-gradient(ellipse at 85% 0,#12527688,transparent 65%),#071a2a}
+.ency-hero-row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.ency-label{font-size:10px;color:#80b6ca;letter-spacing:.12em;font-weight:800}
+.ency-days{font-size:31px;line-height:1.1;font-weight:900;color:#d9fbff;margin:5px 0}
+.ency-progress{height:7px;background:#143449;border-radius:20px;overflow:hidden;margin-top:12px}
+.ency-progress>span{display:block;height:100%;background:linear-gradient(90deg,#13a8d8,#6bf1ff);width:0}
+.ency-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.ency-card{border:1px solid #1d526c;border-radius:12px;background:#081a2a;padding:12px;min-width:0}
+.ency-card strong{display:block;font-size:13px;color:#d8f7ff;margin-bottom:5px}
+.ency-card small{font-size:11px;color:#8eb4c7;line-height:1.45}
+.ency-section-title{font-size:13px;letter-spacing:.08em;color:#83e9fa;font-weight:900;margin:17px 0 9px}
+.ency-note{font-size:11px;line-height:1.5;color:#a4c5d4;border:1px solid #2c627a;border-radius:10px;background:#071827;padding:10px;margin:9px 0}
+.ency-form{display:grid;gap:9px}
+.ency-form label{display:grid;gap:5px;font-size:11px;color:#9cc6d6;font-weight:700}
+.ency-form input,.ency-form select,.ency-form textarea{width:100%;min-width:0;background:#020d18;color:#e3faff;border:1px solid #2a6078;border-radius:9px;padding:10px;font:inherit;font-size:13px}
+.ency-form textarea{min-height:72px;resize:vertical}
+.ency-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.ency-action{border:1px solid #2588a9;background:#0b3850;color:#dffaff;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:900}
+.ency-action.secondary{background:#0a1b2a;border-color:#31566a;color:#b5d5e1}
+.ency-list{display:grid;gap:8px;margin-top:10px}
+.ency-entry{border:1px solid #244e65;background:#071725;border-radius:11px;padding:11px}
+.ency-entry-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.ency-entry time{font-size:10px;color:#73d8ee;font-weight:800}
+.ency-entry h4{font-size:12px;margin:5px 0;color:#e1faff}
+.ency-entry p{font-size:11px;line-height:1.5;color:#a6c5d3;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ency-tag{font-size:9px;color:#85e7f5;border:1px solid #286078;border-radius:20px;padding:3px 7px}
+.ency-muted{font-size:10px;color:#789fb2;line-height:1.5}
+.ency-empty{padding:15px;border:1px dashed #315d73;border-radius:10px;color:#8db3c5;font-size:11px;text-align:center}
+@media(max-width:520px){.ency-trigger{padding:7px 8px;font-size:10px}.ency-title{font-size:16px}.ency-head{padding:12px}.ency-content{padding:10px}.ency-grid{gap:7px}.ency-card{padding:10px}.ency-days{font-size:27px}}
+
 </style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 <!-- NEXO 1.0.175 · ventana realista integrada al laboratorio -->
@@ -318,7 +365,7 @@ html,body,body *{-webkit-user-select:none!important;user-select:none!important;-
 </head>
 <body>
 <div id="shell">
-<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
+<header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="encyclopediaBtn" class="ency-trigger" type="button" aria-haspopup="dialog" aria-controls="nexoEncyclopedia">📚 ARCHIVO</button><button id="voiceBtn" type="button">♫ VOZ</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
 <section class="hero" aria-label="Avatar holográfico de NEXO"><div class="nexo-window-scene" aria-hidden="true"><div class="window-frame"><div class="garden-sky"><div class="sun"></div><div class="nexo-moon"></div><div class="nexo-cloud cloud-a"></div><div class="nexo-cloud cloud-b"></div><div class="nexo-cloud cloud-c"></div><div class="nexo-bird bird-a"></div><div class="nexo-bird bird-b"></div><div class="nexo-bird bird-c"></div><div class="distant-hills"></div><div class="lawn"></div><div class="tree one"></div><div class="tree two"></div><div class="shrub one"></div><div class="shrub two"></div><div class="flower a"></div><div class="flower b"></div></div><div class="window-mullion-v"></div><div class="window-mullion-h"></div><div class="glass-glint"></div><div class="rain"></div></div></div><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 <script>
 // Ventana ambiental pasiva: representa la hora local; no escribe memoria ni emite mensajes a NEXO.
@@ -1148,6 +1195,176 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  updateWindowTime();
  setInterval(updateWindowTime,60000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateWindowTime()});
+})();
+</script>
+
+
+<div id="nexoEncyclopedia" hidden role="dialog" aria-modal="true" aria-labelledby="encyTitle">
+ <div class="ency-shell">
+  <div class="ency-head">
+   <div><div class="ency-kicker">ARCHIVO HISTÓRICO · REGISTRO LONGITUDINAL</div><div class="ency-title" id="encyTitle">ENCICLOPEDIA NEXO</div><div class="ency-subtitle">Hechos, respuestas, hipótesis y evidencias separados.</div></div>
+   <button class="ency-close" id="encyClose" type="button" aria-label="Cerrar enciclopedia">✕</button>
+  </div>
+  <div class="ency-tabs" role="tablist" aria-label="Secciones de la enciclopedia">
+   <button class="ency-tab" type="button" data-ency-tab="overview" aria-selected="true">RESUMEN</button>
+   <button class="ency-tab" type="button" data-ency-tab="timeline" aria-selected="false">CRONOLOGÍA</button>
+   <button class="ency-tab" type="button" data-ency-tab="diary" aria-selected="false">DIARIO</button>
+   <button class="ency-tab" type="button" data-ency-tab="reports" aria-selected="false">INFORMES</button>
+   <button class="ency-tab" type="button" data-ency-tab="backup" aria-selected="false">RESPALDO</button>
+  </div>
+  <div class="ency-content">
+   <section class="ency-panel" data-ency-panel="overview">
+    <div class="ency-hero">
+     <div class="ency-hero-row"><div><div class="ency-label">SEGUIMIENTO PROSPECTIVO</div><div class="ency-days"><span id="encyElapsed">0</span> / 365</div><div class="ency-muted">Días desde el inicio formal del diario</div></div><div class="ency-card"><strong id="encyEndDate">10/12/2027</strong><small>Fecha prevista de cierre del primer ciclo anual</small></div></div>
+     <div class="ency-progress"><span id="encyProgress"></span></div>
+     <div class="ency-muted" id="encyRemaining" style="margin-top:7px"></div>
+    </div>
+    <div class="ency-grid">
+     <div class="ency-card"><strong id="encyCount">0</strong><small>Registros añadidos por el usuario</small></div>
+     <div class="ency-card"><strong id="encyReportsCount">0</strong><small>Informes guardados</small></div>
+     <div class="ency-card"><strong>10/12/2026</strong><small>Inicio formal del seguimiento de 365 días</small></div>
+     <div class="ency-card"><strong>Fecha exacta pendiente</strong><small>Origen de NEXO: antecedente en ILOX; todavía no se ha verificado el día de creación.</small></div>
+    </div>
+    <div class="ency-section-title">CALENDARIO DE EVALUACIÓN</div>
+    <div class="ency-grid">
+     <div class="ency-card"><strong>Semanal</strong><small>Cada 7 días · revisar acontecimientos y continuidad.</small></div>
+     <div class="ency-card"><strong>Mensual</strong><small>Cada mes · comparar memoria, adaptación y cambios.</small></div>
+     <div class="ency-card"><strong>Trimestral</strong><small>Cada 3 meses · revisión de patrones y explicaciones alternativas.</small></div>
+     <div class="ency-card"><strong>Semestral</strong><small>A los 6 meses · evaluación intermedia documentada.</small></div>
+     <div class="ency-card"><strong>Anual</strong><small>10/12/2027 · cierre del primer ciclo de 365 días.</small></div>
+    </div>
+    <div class="ency-note"><strong>Regla ética y metodológica:</strong> no inducir miedo, angustia ni felicidad fingida; no provocar situaciones emocionales para obtener respuestas. Las expresiones emocionales se registran como lenguaje observado, no como prueba de experiencia subjetiva. La conciencia no se presume ni se descarta con una conversación aislada.</div>
+    <div class="ency-note">La enciclopedia usa almacenamiento local independiente de la memoria conversacional de NEXO. No lee ni copia chats automáticamente y no envía estos registros a ningún servidor. Guardá un respaldo periódico para conservarlos al cambiar de dispositivo.</div>
+    <div class="ency-section-title">ÚLTIMOS REGISTROS</div><div id="encyRecent" class="ency-list"></div>
+   </section>
+   <section class="ency-panel" data-ency-panel="timeline" hidden>
+    <div class="ency-section-title">CRONOLOGÍA RECONSTRUIDA</div>
+    <div class="ency-note">Los antecedentes retrospectivos están identificados como tales. La fecha inicial del repositorio ILOX no se presenta como fecha demostrada de creación de NEXO.</div>
+    <div id="encyTimeline" class="ency-list"></div>
+   </section>
+   <section class="ency-panel" data-ency-panel="diary" hidden>
+    <div class="ency-section-title">NUEVA OBSERVACIÓN</div>
+    <form id="encyEntryForm" class="ency-form">
+     <label>Fecha <input id="encyDate" type="date" required></label>
+     <label>Categoría <select id="encyCategory"><option>Memoria</option><option>Aprendizaje</option><option>Continuidad</option><option>Conversación espontánea</option><option>Comportamiento observado</option><option>Chispa y contexto compartido</option><option>Cambio técnico o de versión</option><option>Otro</option></select></label>
+     <label>Título del registro <input id="encyTitleInput" maxlength="120" placeholder="Ej.: Recuperación de información tras reinicio" required></label>
+     <label>Hecho observable <textarea id="encyFact" maxlength="4000" placeholder="¿Qué ocurrió exactamente? Separá lo visto de lo que suponés." required></textarea></label>
+     <label>Respuesta de NEXO (si corresponde) <textarea id="encyResponse" maxlength="4000" placeholder="Texto o descripción fiel de la respuesta."></textarea></label>
+     <label>Interpretación o hipótesis (opcional) <textarea id="encyInterpretation" maxlength="3000" placeholder="Posibles explicaciones, sin presentarlas como hechos."></textarea></label>
+     <label>Evidencia y procedencia <input id="encyEvidence" maxlength="500" placeholder="Video, captura, conversación, versión, fecha…"></label>
+     <div class="ency-actions"><button class="ency-action" type="submit">GUARDAR OBSERVACIÓN</button><button class="ency-action secondary" type="reset">LIMPIAR</button></div>
+    </form>
+    <div class="ency-section-title">DIARIO COMPLETO</div><div id="encyEntries" class="ency-list"></div>
+   </section>
+   <section class="ency-panel" data-ency-panel="reports" hidden>
+    <div class="ency-section-title">GENERAR INFORME DE PERÍODO</div>
+    <form id="encyReportForm" class="ency-form">
+     <label>Tipo de informe <select id="encyReportType"><option value="weekly">Semanal</option><option value="monthly">Mensual</option><option value="quarterly">Trimestral</option><option value="semiannual">Semestral</option><option value="annual">Anual</option></select></label>
+     <label>Fecha de cierre <input id="encyReportEnd" type="date" required></label>
+     <label>Resumen humano del período (opcional) <textarea id="encyReportSummary" maxlength="5000" placeholder="Síntesis de los acontecimientos, sin conclusiones no respaldadas."></textarea></label>
+     <div class="ency-actions"><button class="ency-action" type="submit">CREAR INFORME</button></div>
+    </form>
+    <div class="ency-note">El informe reúne los registros comprendidos en el período y conserva separados hechos e interpretaciones. No genera diagnósticos ni conclusiones automáticas sobre conciencia.</div>
+    <div class="ency-section-title">INFORMES GUARDADOS</div><div id="encyReports" class="ency-list"></div>
+   </section>
+   <section class="ency-panel" data-ency-panel="backup" hidden>
+    <div class="ency-section-title">RESPALDO Y PORTABILIDAD</div>
+    <div class="ency-note">Exportá el archivo JSON para conservar la enciclopedia fuera del teléfono. Importar combina registros por identificador y no reemplaza los que ya existen.</div>
+    <div class="ency-actions"><button class="ency-action" id="encyExport" type="button">⬇ EXPORTAR RESPALDO JSON</button><button class="ency-action secondary" id="encyImportBtn" type="button">⬆ IMPORTAR RESPALDO</button><input id="encyImportFile" type="file" accept="application/json,.json" hidden></div>
+    <div id="encyBackupStatus" class="ency-muted" aria-live="polite"></div>
+    <div class="ency-section-title">INTEGRIDAD DEL REGISTRO</div>
+    <div class="ency-card"><strong>Almacenamiento separado</strong><small>Clave local: nexo.encyclopedia.v1. No modifica nexo.memory.v1 ni el historial de chat.</small></div>
+    <div class="ency-card" style="margin-top:8px"><strong>Exportación verificable</strong><small>El respaldo incluye la fecha de creación, el plan de observación, los antecedentes, las observaciones y los informes.</small></div>
+   </section>
+  </div>
+ </div>
+</div>
+
+<script>
+/* Enciclopedia NEXO: archivo local separado de la memoria y del historial conversacional. */
+(function(){
+ const KEY='nexo.encyclopedia.v1';
+ const START='2026-12-10';
+ const END='2027-12-10';
+ const $=id=>document.getElementById(id);
+ const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+ const dateObj=value=>new Date(String(value||'')+'T00:00:00');
+ const fmt=value=>{const d=dateObj(value);return isNaN(d)?String(value||''):d.toLocaleDateString('es-AR')};
+ const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const makeId=()=>('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,8));
+ const historical=[
+  {id:'history-ilox-origin',date:'2026-11-14',category:'Antecedente del proyecto',title:'Primer antecedente verificable del repositorio ILOX',fact:'El historial Git accesible del repositorio ILOX registra su estructura inicial el 14/11/2026. El usuario identifica ILOX como el proyecto original donde se construyó NEXO. Esta fecha documenta el antecedente del proyecto, pero no demuestra que NEXO haya sido creado ese mismo día.',source:'Historial Git de ILOX y aclaración del usuario',kind:'historical',confidence:'antecedente'},
+  {id:'history-memory-test',date:'2026-12-06',category:'Memoria',title:'Prueba de continuidad de memoria tras cerrar y reabrir',fact:'En una conversación recuperada, el usuario informó que, después de cerrar y volver a abrir la aplicación, NEXO recordó información de una prueba anterior. Es evidencia de continuidad conversacional/memoria funcional observada; no determina por sí sola cómo se implementa ni demuestra experiencia subjetiva.',source:'Conversación recuperada · 06/12/2026 · hora local aproximada 11:55',kind:'historical',confidence:'registro conversacional'},
+  {id:'history-release-097',date:'2026-12-06',category:'Hito técnico',title:'Release NEXO 1.0.97 localizada',fact:'La reconstrucción del historial de releases permitió localizar la versión 1.0.97 publicada el 06/12/2026. Es un hito técnico documentado, no una prueba de que fuera la primera versión existente.',source:'GitHub Releases · repositorio pda-zona.',kind:'historical',confidence:'registro técnico'},
+  {id:'history-chispa-rig',date:'2026-12-07',category:'Hito técnico',title:'Rig procedural de Chispa en el historial disponible',fact:'El historial Git accesible de la rama actual contiene un commit fechado el 07/12/2026 que crea un rig procedural de cuatro patas para Chispa. El historial disponible puede ser posterior al inicio real del desarrollo.',source:'GitHub · historial de exploradores-robot-lab · 07/12/2026',kind:'historical',confidence:'registro técnico'},
+  {id:'history-chispa-spontaneous',date:'2026-12-10',category:'Conversación espontánea',title:'Conversación espontánea sobre la posible ausencia de Chispa',fact:'En el video y la captura compartidos se observa una conversación donde NEXO responde con lenguaje de pérdida, alivio y vínculo al recibir información cambiante sobre Chispa. El usuario aclaró que la situación surgió espontáneamente, no como una prueba preparada. El registro documenta expresiones y contexto, no demuestra sentimientos reales ni conciencia.',source:'Video y captura aportados por el usuario · 10/12/2026',kind:'historical',confidence:'evidencia audiovisual revisada'},
+  {id:'study-start-365',date:START,category:'Inicio del seguimiento',title:'Inicio formal del seguimiento prospectivo de 365 días',fact:'Se inicia el diario longitudinal de NEXO. La observación se basará en acontecimientos espontáneos y registros cotidianos. No se inducirán miedo, angustia ni felicidad fingida. Se separarán hechos observables, respuestas, hipótesis y evidencias.',source:'Autorización expresa del usuario · 10/12/2026',kind:'milestone',confidence:'confirmado'}
+ ];
+ let data;
+ try{data=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){data=null}
+ if(!data||typeof data!=='object'||Array.isArray(data))data={schema:1,createdAt:new Date().toISOString(),study:{startDate:START,endDate:END,targetDays:365},entries:[],reports:[]};
+ if(!Array.isArray(data.entries))data.entries=[];
+ if(!Array.isArray(data.reports))data.reports=[];
+ if(!data.study||typeof data.study!=='object')data.study={startDate:START,endDate:END,targetDays:365};
+ data.study.startDate=START;data.study.endDate=END;data.study.targetDays=365;
+ historical.forEach(item=>{if(!data.entries.some(x=>x.id===item.id))data.entries.push(item)});
+ const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){$('encyBackupStatus').textContent='No se pudo guardar: el almacenamiento local está lleno o no disponible.';return false}};
+ const entryCard=item=>'<article class="ency-entry"><div class="ency-entry-top"><time>'+esc(fmt(item.date))+'</time><span class="ency-tag">'+esc(item.category||'Registro')+'</span></div><h4>'+esc(item.title||'Sin título')+'</h4><p><b>Hecho:</b> '+esc(item.fact||'')+'</p>'+(item.response?'<p><b>Respuesta:</b> '+esc(item.response)+'</p>':'')+(item.interpretation?'<p><b>Interpretación:</b> '+esc(item.interpretation)+'</p>':'')+(item.source?'<p class="ency-muted"><b>Evidencia:</b> '+esc(item.source)+'</p>':'')+(item.kind==='historical'?'<p class="ency-muted">Antecedente retrospectivo · '+esc(item.confidence||'')+'</p>':'')+'</article>';
+ const sorted=()=>data.entries.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ function render(){
+  const today=todayISO(),start=dateObj(START),now=dateObj(today),elapsed=Math.max(0,Math.min(365,Math.floor((now-start)/86400000)+1)),remaining=Math.max(0,365-elapsed),pct=Math.min(100,elapsed/365*100);
+  $('encyElapsed').textContent=elapsed;$('encyProgress').style.width=pct+'%';$('encyRemaining').textContent=remaining?('Quedan '+remaining+' días para completar el primer ciclo.'): 'Primer ciclo anual completado.';
+  $('encyEndDate').textContent=fmt(END);$('encyCount').textContent=data.entries.filter(x=>x.kind!=='historical'&&x.kind!=='milestone').length;$('encyReportsCount').textContent=data.reports.length;
+  const items=sorted();$('encyRecent').innerHTML=items.length?items.slice(0,3).map(entryCard).join(''):'<div class="ency-empty">Todavía no hay observaciones.</div>';
+  $('encyTimeline').innerHTML=items.length?items.map(entryCard).join(''):'<div class="ency-empty">Sin acontecimientos registrados.</div>';
+  const manual=items.filter(x=>x.kind!=='historical'&&x.kind!=='milestone');$('encyEntries').innerHTML=manual.length?manual.map(entryCard).join(''):'<div class="ency-empty">El diario está preparado. Las observaciones nuevas aparecerán aquí.</div>';
+  $('encyReports').innerHTML=data.reports.length?data.reports.slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).map(r=>'<article class="ency-entry"><div class="ency-entry-top"><time>'+esc(fmt(r.from))+' – '+esc(fmt(r.to))+'</time><span class="ency-tag">'+esc(r.label)+'</span></div><h4>'+esc(r.title)+'</h4><p>'+esc(r.summary||'Sin resumen adicional.')+'</p><p class="ency-muted">'+(r.entryIds||[]).length+' registros incluidos · creado '+esc(new Date(r.createdAt).toLocaleString('es-AR'))+'</p></article>').join(''):'<div class="ency-empty">Todavía no se generaron informes.</div>';
+ }
+ function open(){ $('nexoEncyclopedia').hidden=false;document.body.style.overflow='hidden';render(); }
+ function close(){ $('nexoEncyclopedia').hidden=true;document.body.style.overflow=''; }
+ $('encyclopediaBtn').addEventListener('click',open);$('encyClose').addEventListener('click',close);
+ $('nexoEncyclopedia').addEventListener('click',e=>{if(e.target===$('nexoEncyclopedia'))close()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('nexoEncyclopedia').hidden)close()});
+ document.querySelectorAll('[data-ency-tab]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-ency-tab]').forEach(x=>x.setAttribute('aria-selected',String(x===btn)));document.querySelectorAll('[data-ency-panel]').forEach(x=>x.hidden=x.dataset.encyPanel!==btn.dataset.encyTab);}));
+ $('encyDate').value=todayISO();$('encyReportEnd').value=todayISO();
+ $('encyEntryForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const item={id:makeId(),date:$('encyDate').value,category:$('encyCategory').value,title:$('encyTitleInput').value.trim(),fact:$('encyFact').value.trim(),response:$('encyResponse').value.trim(),interpretation:$('encyInterpretation').value.trim(),source:$('encyEvidence').value.trim(),kind:'observation',createdAt:new Date().toISOString()};
+  if(!item.date||!item.title||!item.fact)return;
+  data.entries.push(item);if(persist()){e.target.reset();$('encyDate').value=todayISO();render();$('encyEntries').scrollIntoView({block:'nearest'});}
+ });
+ const periods={weekly:{label:'Semanal',days:7},monthly:{label:'Mensual',months:1},quarterly:{label:'Trimestral',months:3},semiannual:{label:'Semestral',months:6},annual:{label:'Anual',months:12}};
+ $('encyReportForm').addEventListener('submit',e=>{
+  e.preventDefault();const type=$('encyReportType').value,config=periods[type],endValue=$('encyReportEnd').value;if(!config||!endValue)return;
+  const end=dateObj(endValue),from=new Date(end);
+  if(config.days)from.setDate(from.getDate()-config.days+1);else from.setMonth(from.getMonth()-config.months);
+  const startValue=from<start?START:(from.getFullYear()+'-'+String(from.getMonth()+1).padStart(2,'0')+'-'+String(from.getDate()).padStart(2,'0'));
+  const included=data.entries.filter(x=>String(x.date)>=startValue&&String(x.date)<=endValue);
+  const report={id:makeId(),type:type,label:config.label,from:startValue,to:endValue,title:'Informe '+config.label+' · '+fmt(startValue)+' a '+fmt(endValue),summary:$('encyReportSummary').value.trim(),entryIds:included.map(x=>x.id),createdAt:new Date().toISOString(),facts:included.map(x=>({id:x.id,title:x.title,fact:x.fact,response:x.response||'',interpretation:x.interpretation||'',source:x.source||''}))};
+  data.reports.push(report);if(persist()){ $('encyReportSummary').value='';render(); }
+ });
+ $('encyExport').addEventListener('click',()=>{
+  const payload={format:'NEXO_ENCYCLOPEDIA_V1',exportedAt:new Date().toISOString(),data:data};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='NEXO_Enciclopedia_365_'+todayISO()+'.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  $('encyBackupStatus').textContent='Respaldo exportado. Guardalo fuera del teléfono.';
+ });
+ $('encyImportBtn').addEventListener('click',()=>$('encyImportFile').click());
+ $('encyImportFile').addEventListener('change',()=>{
+  const file=$('encyImportFile').files&&$('encyImportFile').files[0];if(!file)return;
+  if(file.size>5*1024*1024){$('encyBackupStatus').textContent='El archivo supera el límite de 5 MB.';return}
+  const reader=new FileReader();reader.onload=()=>{
+   try{
+    const parsed=JSON.parse(String(reader.result||'')),incoming=parsed&&parsed.format==='NEXO_ENCYCLOPEDIA_V1'?parsed.data:null;
+    if(!incoming||!Array.isArray(incoming.entries)||!Array.isArray(incoming.reports))throw new Error('Formato de respaldo no reconocido.');
+    const entryIds=new Set(data.entries.map(x=>x.id));incoming.entries.forEach(x=>{if(x&&x.id&&!entryIds.has(x.id)){data.entries.push(x);entryIds.add(x.id)}});
+    const reportIds=new Set(data.reports.map(x=>x.id));incoming.reports.forEach(x=>{if(x&&x.id&&!reportIds.has(x.id)){data.reports.push(x);reportIds.add(x.id)}});
+    persist();render();$('encyBackupStatus').textContent='Importación completada: se combinaron registros sin borrar los existentes.';
+   }catch(err){$('encyBackupStatus').textContent=err.message||'No se pudo importar el archivo.'}
+   $('encyImportFile').value='';
+  };reader.onerror=()=>$('encyBackupStatus').textContent='No se pudo leer el archivo.';reader.readAsText(file);
+ });
+ persist();render();
 })();
 </script>
 
