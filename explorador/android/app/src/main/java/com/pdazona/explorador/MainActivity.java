@@ -993,9 +993,13 @@ public class MainActivity extends Activity {
             }, "exploradores-release-check").start();
         }
         private void deliverReleaseResult(String callbackName, String payload) {
-            final String script = "if(window." + callbackName + ")window." + callbackName + "(" + payload + ")";
+            // callbackName ya fue validado con una whitelist antes de iniciar la consulta.
+            // La notación por índice evita depender de la resolución de propiedades con punto.
+            final String safeCallback = JSONObject.quote(callbackName);
+            final String script = "var cb=window[" + safeCallback + "];if(typeof cb==='function'){cb(" + payload + ");}";
             runOnUiThread(() -> {
-                if (webView != null) webView.evaluateJavascript(script, null);
+                WebView target = webView;
+                if (target != null) target.evaluateJavascript(script, null);
             });
         }
     }
