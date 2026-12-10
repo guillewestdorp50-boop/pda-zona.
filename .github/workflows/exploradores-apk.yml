@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - exploradores-robot-lab
+      - fix/nexo-updater-1.0.189-isolated
     paths:
       - "explorador/**"
       - "!explorador/update-manifest.json"
@@ -12,7 +13,7 @@ on:
       release_tag:
         description: "Etiqueta de versión NEXO"
         required: true
-        default: "exploradores-v1.0.182-r1"
+        default: "exploradores-v1.0.190-r1"
 
 permissions:
   contents: write
@@ -111,7 +112,7 @@ jobs:
             const response = await github.rest.repos.getContent({ owner, repo, path, ref: branch });
             const manifest = JSON.parse(Buffer.from(response.data.content, 'base64').toString('utf8'));
             const version = '${{ steps.version.outputs.name }}';
-            const tag = 'exploradores-v' + version + '-r1';
+            const tag = '${{ inputs.release_tag || format('exploradores-v{0}-r1', steps.version.outputs.name) }}';
             const assetName = 'Exploradores-NEXO-' + version + '.apk';
             const published = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
             const publishedAsset = (published.data.assets || []).find(asset => asset.name === assetName);
