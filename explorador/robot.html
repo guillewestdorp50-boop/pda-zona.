@@ -146,9 +146,9 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 
 /* Restaurar el robot procedural que se veía en la versión anterior. */
 .hero model-viewer{display:none!important;}
-/* Chat NEXO: permitir selección y copia de texto manteniendo intactos los controles de audio. */
-.msg,.msg *{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
-#messages{-webkit-touch-callout:default}
+/* Chat NEXO: impedir selección, menú contextual y acciones de copiar/cortar/pegar en mensajes HTML. */
+#messages,.msg,.msg *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+#messages{-webkit-tap-highlight-color:transparent}
 #mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#mic.recording{background:#a52d3d;color:#fff}#mic.locked{background:#176b45;color:#fff}#voiceSend,#voiceCancel{font-size:10px;padding:8px 9px}#voiceSend[hidden],#voiceCancel[hidden]{display:none!important}
 /* NEXO · Ventana y jardín: entorno visual pasivo, sin guiones emocionales ni cambios de personalidad. */
 .hero .nexo-window-scene{position:absolute;z-index:0;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,#7ab6d2 0%,#c6d9d1 56%,#6f9a73 100%);}
@@ -346,6 +346,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
 const messagesEl=document.getElementById('messages');
 messagesEl.addEventListener('dragstart',event=>{if(event.target.closest('.msg'))event.preventDefault();});
+['contextmenu','selectstart','copy','cut','paste'].forEach(type=>messagesEl.addEventListener(type,event=>{if(event.target.closest('.msg'))event.preventDefault();}));
 const nexoModel=document.getElementById('nexoModel');
 let nexoAnimations=[];
 if(nexoModel){
