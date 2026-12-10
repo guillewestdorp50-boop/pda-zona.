@@ -12,7 +12,7 @@ on:
       release_tag:
         description: "Etiqueta de versión NEXO"
         required: true
-        default: "exploradores-v1.0.182-r1"
+        default: "exploradores-v1.0.192-r1"
 
 permissions:
   contents: write
