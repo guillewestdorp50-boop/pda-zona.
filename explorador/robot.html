@@ -1076,8 +1076,9 @@ async function checkNexoUpdate(manual = false) {
       if ((latest.version[i] || 0) < (installed[i] || 0)) break;
     }
 
-    const sameVersion = !newer && latest.version.every((part, index) => (part || 0) === (installed[index] || 0));
-    if (!newer && !sameVersion) {
+    // Si la versión instalada es igual o superior a la última publicada, no ofrecer reinstalación.
+    if (!newer) {
+      nexoPendingUpdateUrl = null;
       nexoUpdateButton.textContent = '✓ AL DÍA';
       nexoUpdateButton.disabled = false;
       return;
@@ -1090,7 +1091,7 @@ async function checkNexoUpdate(manual = false) {
     if (!asset) throw new Error('La versión más reciente todavía no tiene un APK oficial publicado.');
 
     nexoPendingUpdateUrl = asset.browser_download_url;
-    nexoUpdateButton.textContent = (sameVersion ? '↻ REINSTALAR ' : '⬆ NEXO ') + latest.version.join('.');
+    nexoUpdateButton.textContent = '⬆ NEXO ' + latest.version.join('.');
     nexoUpdateButton.disabled = false;
   } catch (error) {
     nexoUpdateButton.disabled = false;
