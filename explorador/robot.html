@@ -146,6 +146,8 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 
 /* Restaurar el robot procedural que se veía en la versión anterior. */
 .hero model-viewer{display:none!important;}
+/* NEXO: impedir selección de texto y menú Copiar/Seleccionar todo en toda la interfaz. Los campos siguen siendo editables. */
+html,body,body *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}
 /* Chat NEXO: bloquear selección y copia de texto en burbujas, sin interferir con imágenes ni controles multimedia. */
 #messages,.msg,.msg *:not(button):not(input):not(img):not(svg):not(video):not(audio){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
 .msg button,.msg input,.msg img,.msg svg,.msg video,.msg audio{-webkit-user-select:auto!important;user-select:auto!important;-webkit-touch-callout:default!important}
@@ -545,6 +547,27 @@ function formatVoiceTime(ms){
   const total=Math.max(0,Math.floor((Number(ms)||0)/1000));
   return Math.floor(total/60)+':'+String(total%60).padStart(2,'0');
  }
+ function appendNexoFormattedText(container, source){
+  const raw=String(source==null?'':source);
+  // Interpreta solo formato básico de mensajes; nunca copia atributos ni ejecuta contenido activo.
+  const parsed=new DOMParser().parseFromString('<body>'+raw+'</body>','text/html');
+  const allowed=new Set(['P','BR','STRONG','B','EM','I','U','S','UL','OL','LI','BLOCKQUOTE','CODE','PRE','H1','H2','H3','H4','H5','H6']);
+  function copySafe(node,parent){
+    if(node.nodeType===Node.TEXT_NODE){parent.appendChild(document.createTextNode(node.nodeValue||''));return;}
+    if(node.nodeType!==Node.ELEMENT_NODE)return;
+    if(['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH','TEMPLATE'].includes(node.tagName))return;
+    if(allowed.has(node.tagName)){
+      const clean=document.createElement(node.tagName.toLowerCase());
+      for(const child of node.childNodes)copySafe(child,clean);
+      parent.appendChild(clean);
+    }else{
+      for(const child of node.childNodes)copySafe(child,parent);
+    }
+  }
+  const fragment=document.createDocumentFragment();
+  for(const child of parsed.body.childNodes)copySafe(child,fragment);
+  container.appendChild(fragment);
+ }
  function addMessage(text,who,record=null,timingLabel=null){
   const el=document.createElement('div');el.className='msg '+who;
   const hasReplyAudio=!!(record&&record.replyAudioId&&who==='bot');
@@ -580,7 +603,7 @@ function formatVoiceTime(ms){
    const transcript=document.createElement('div');transcript.className='voice-transcript-text';transcript.textContent=text||'';
    transcriptButton.addEventListener('click',()=>{transcript.classList.toggle('open');transcriptButton.textContent=transcript.classList.contains('open')?'− OCULTAR TRANSCRIPCIÓN':'＋ VER TRANSCRIPCIÓN';});
    el.append(transcriptButton,transcript);
-  }else if(text){el.appendChild(document.createTextNode(text));}
+  }else if(text){if(who==='bot')appendNexoFormattedText(el,text);else el.appendChild(document.createTextNode(text));}
   messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;
  }
  window.onNexoReplyReady=function(id){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(p){const t=p.querySelector('time');if(t)t.textContent='LISTO';}};
