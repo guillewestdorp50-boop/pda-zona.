@@ -1289,6 +1289,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  const $=id=>document.getElementById(id);
  const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const dateObj=value=>new Date(String(value||'')+'T00:00:00');
+ const studyStart=dateObj(START);
  const fmt=value=>{const d=dateObj(value);return isNaN(d)?String(value||''):d.toLocaleDateString('es-AR')};
  const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const makeId=()=>('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,8));
@@ -1338,7 +1339,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   e.preventDefault();const type=$('encyReportType').value,config=periods[type],endValue=$('encyReportEnd').value;if(!config||!endValue)return;
   const end=dateObj(endValue),from=new Date(end);
   if(config.days)from.setDate(from.getDate()-config.days+1);else from.setMonth(from.getMonth()-config.months);
-  const startValue=from<start?START:(from.getFullYear()+'-'+String(from.getMonth()+1).padStart(2,'0')+'-'+String(from.getDate()).padStart(2,'0'));
+  const startValue=from<studyStart?START:(from.getFullYear()+'-'+String(from.getMonth()+1).padStart(2,'0')+'-'+String(from.getDate()).padStart(2,'0'));
   const included=data.entries.filter(x=>String(x.date)>=startValue&&String(x.date)<=endValue);
   const report={id:makeId(),type:type,label:config.label,from:startValue,to:endValue,title:'Informe '+config.label+' · '+fmt(startValue)+' a '+fmt(endValue),summary:$('encyReportSummary').value.trim(),entryIds:included.map(x=>x.id),createdAt:new Date().toISOString(),facts:included.map(x=>({id:x.id,title:x.title,fact:x.fact,response:x.response||'',interpretation:x.interpretation||'',source:x.source||''}))};
   data.reports.push(report);if(persist()){ $('encyReportSummary').value='';render(); }
