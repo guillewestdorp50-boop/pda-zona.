@@ -346,7 +346,7 @@ button{cursor:pointer}button:active{transform:scale(.97)}
 const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
 const messagesEl=document.getElementById('messages');
 messagesEl.addEventListener('dragstart',event=>{if(event.target.closest('.msg'))event.preventDefault();});
-['contextmenu','selectstart','copy','cut','paste'].forEach(type=>messagesEl.addEventListener(type,event=>{if(event.target.closest('.msg'))event.preventDefault();}));
+
 const nexoModel=document.getElementById('nexoModel');
 let nexoAnimations=[];
 if(nexoModel){
