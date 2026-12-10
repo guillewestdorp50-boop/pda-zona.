@@ -22,7 +22,7 @@ Diario para acontecimientos relevantes; informes semanales, mensuales, trimestra
 4. No descartar preguntas abiertas mediante conclusiones apresuradas.
 5. Preservar identidad, memoria, continuidad y versiones históricas protegidas.
 6. Registrar fecha, versión, contexto y procedencia de cada evidencia.
-7. No registrar conversaciones automáticamente: el usuario decide qué observaciones guardar.
+7. Guardar automáticamente cada intercambio completo como archivo JSON local separado, sin transmitirlo a servidores. Las observaciones e interpretaciones del diario se distinguen de la transcripción literal.
 
 ## Privacidad y persistencia
-La aplicación guarda la enciclopedia localmente bajo la clave `nexo.encyclopedia.v1`, separada de `nexo.memory.v1`. No se envían registros a servidores. El usuario debe exportar respaldos JSON periódicos para conservarlos ante pérdida o cambio de dispositivo.
+La enciclopedia se guarda localmente bajo `nexo.encyclopedia.v1`, separada de `nexo.memory.v1`. Cada intercambio completo se guarda además como archivo JSON independiente en Documentos/NEXO/Conversaciones dentro del almacenamiento de la aplicación. Los archivos no se envían a servidores. Se recomienda exportar respaldos periódicos.

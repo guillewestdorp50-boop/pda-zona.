@@ -8,6 +8,7 @@ import android.media.MediaPlayer;
 import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognitionListener;
 import android.app.DownloadManager;
@@ -549,6 +550,23 @@ public class MainActivity extends Activity {
                 prefs.edit().putString("install_id", id).apply();
             }
             return id;
+        }
+        @JavascriptInterface public boolean saveConversationFile(String filename, String content) {
+            try {
+                if (filename == null || !filename.matches("NEXO_[A-Za-z0-9_-]{1,80}\\.json")) return false;
+                if (content == null || content.length() > 1024 * 1024) return false;
+                new JSONObject(content);
+                File base = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                if (base == null) base = new File(getFilesDir(), "Documents");
+                File folder = new File(base, "NEXO/Conversaciones");
+                if (!folder.exists() && !folder.mkdirs()) return false;
+                File target = new File(folder, filename);
+                try (FileOutputStream output = new FileOutputStream(target, false)) {
+                    output.write(content.getBytes(StandardCharsets.UTF_8));
+                    output.flush();
+                }
+                return target.isFile() && target.length() > 0;
+            } catch (Exception error) { return false; }
         }
     }
     private void notifyNexoSpeech(String callback) {
