@@ -1027,21 +1027,25 @@ async function checkNexoUpdate(manual = false) {
         try { delete window[callback]; } catch (_) { window[callback] = undefined; }
         if (error) reject(error); else resolve(payload);
       };
-      const timer = setTimeout(() => finish(new Error('La consulta a GitHub superó el tiempo de espera.')), 20000);
+      const timer = setTimeout(() => finish(new Error('Android no respondió la búsqueda de versiones en 20 segundos.')), 20000);
       window[callback] = payload => {
         if (payload && payload.ok === true && Array.isArray(payload.releases)) finish(null, payload.releases);
         else finish(new Error(payload && payload.error ? payload.error : 'GitHub no devolvió versiones válidas.'));
       };
-      try { window.AndroidUpdater.fetchReleases(callback); }
-      catch (error) { finish(error); }
+      try {
+        if (!window.AndroidUpdater || typeof window.AndroidUpdater.fetchReleases !== 'function') {
+          throw new Error('El servicio de actualización de Android no está disponible.');
+        }
+        window.AndroidUpdater.fetchReleases(callback);
+      } catch (error) { finish(error); }
     });
 
     const candidates = releases.map(release => {
-      const match = (release.tag_name || '').match(/^exploradores-v(\d+)\.(\d+)\.(\d+)(?:-r\d+)?$/);
-      return match ? { release, version: match.slice(1).map(Number) } : null;
+      const match = (release.tag_name || '').match(/^exploradores-v(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/);
+      return match ? { release, version: match.slice(1, 4).map(Number), revision: Number(match[4] || 0) } : null;
     }).filter(Boolean).sort((a, b) => {
       for (let i = 0; i < 3; i++) if (a.version[i] !== b.version[i]) return b.version[i] - a.version[i];
-      return 0;
+      return b.revision - a.revision;
     });
 
     if (!candidates.length) throw new Error('El manifiesto no contiene versiones oficiales de NEXO.');
@@ -1070,9 +1074,10 @@ async function checkNexoUpdate(manual = false) {
     nexoUpdateButton.textContent = (sameVersion ? '↻ REINSTALAR ' : '⬆ NEXO ') + latest.version.join('.');
     nexoUpdateButton.disabled = false;
   } catch (error) {
+    nexoPendingUpdateUrl = null;
     nexoUpdateButton.disabled = false;
     nexoUpdateButton.textContent = '↻ REINTENTAR';
-    if (manual) addMessage(error.message || 'No se pudo buscar la actualización.', 'bot');
+    if (manual) addMessage('Actualizador: ' + (error.message || 'No se pudo buscar la actualización.'), 'bot');
   } finally {
     nexoUpdateCheckInFlight = false;
   }
