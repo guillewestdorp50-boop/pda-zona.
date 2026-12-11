@@ -34,7 +34,8 @@ class TvRemoteController(context: Context, private val listener: (String, String
         scope.launch {
             closePairing()
             closeRemote()
-            val session = AtvPairingSession(address, identity)
+            val savedIdentity = kotlinx.coroutines.withContext(Dispatchers.IO) { identity }
+            val session = AtvPairingSession(address, savedIdentity)
             pairing = session
             emit("status", "Conectando con la TV para iniciar el emparejamiento…")
             val result = session.start("NEXO")
@@ -61,7 +62,8 @@ class TvRemoteController(context: Context, private val listener: (String, String
         if (host.isBlank()) { emit("error", "Primero ingresá la IP de la TV."); return }
         scope.launch {
             closeRemote()
-            val client = AtvRemoteClient(host, identity,
+            val savedIdentity = kotlinx.coroutines.withContext(Dispatchers.IO) { identity }
+            val client = AtvRemoteClient(host, savedIdentity,
                 onPowerState = { on -> emit("power", if (on) "encendida" else "en espera") },
                 onDisconnect = { reason -> emit("disconnected", reason) })
             remote = client
