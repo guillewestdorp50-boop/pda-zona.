@@ -26,6 +26,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLSocket;
@@ -45,6 +48,10 @@ final class ControlRemote {
     private final Context context;
     private final Listener listener;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService volumeScheduler = Executors.newSingleThreadScheduledExecutor();
+    private final Object volumeBurstLock = new Object();
+    private ScheduledFuture<?> volumeBurstFuture;
+    private int volumeBurstRemaining = 0;
     private volatile PairingSession pairing;
     private volatile RemoteSession remote;
     private volatile boolean closed;
@@ -240,6 +247,53 @@ final class ControlRemote {
         }
     }
 
+    boolean sendKeyBurst(int keyCode, int count, int intervalMs) {
+        if ((keyCode != 24 && keyCode != 25) || count < 1 || count > 50 || intervalMs < 70 || intervalMs > 250 || !isReady()) return false;
+        stopVolumeBurst();
+        synchronized (volumeBurstLock) {
+            if (!isReady()) return false;
+            volumeBurstRemaining = count;
+            try {
+                volumeBurstFuture = volumeScheduler.scheduleAtFixedRate(() -> {
+                    if (!isReady() || !sendKey(keyCode)) {
+                        stopVolumeBurst();
+                        return;
+                    }
+                    synchronized (volumeBurstLock) {
+                        volumeBurstRemaining--;
+                        if (volumeBurstRemaining <= 0) {
+                            ScheduledFuture<?> task = volumeBurstFuture;
+                            volumeBurstFuture = null;
+                            volumeBurstRemaining = 0;
+                            if (task != null) task.cancel(false);
+                        }
+                    }
+                }, 0L, intervalMs, TimeUnit.MILLISECONDS);
+                return true;
+            } catch (RuntimeException error) {
+                volumeBurstFuture = null;
+                volumeBurstRemaining = 0;
+                return false;
+            }
+        }
+    }
+
+    boolean hasActiveVolumeBurst() {
+        synchronized (volumeBurstLock) {
+            return volumeBurstFuture != null && !volumeBurstFuture.isDone();
+        }
+    }
+
+    boolean stopVolumeBurst() {
+        synchronized (volumeBurstLock) {
+            boolean active = volumeBurstFuture != null && !volumeBurstFuture.isDone();
+            if (volumeBurstFuture != null) volumeBurstFuture.cancel(false);
+            volumeBurstFuture = null;
+            volumeBurstRemaining = 0;
+            return active;
+        }
+    }
+
     boolean launchApp(String appLink) {
         RemoteSession s = remote;
         if (s == null || !s.ready || s.conn.socket.isClosed() || (s.activeFeatures & 512) == 0) return false;
@@ -283,12 +337,13 @@ final class ControlRemote {
         if (s != null) s.conn.close();
     }
     private void closeRemote() {
+        stopVolumeBurst();
         RemoteSession s = remote; remote = null;
         if (s != null) s.conn.close();
     }
 
     void close() {
-        closed = true; cancel(); io.shutdownNow();
+        closed = true; cancel(); io.shutdownNow(); volumeScheduler.shutdownNow();
     }
 
     private void emit(String stage, String text, String host) {
