@@ -835,9 +835,20 @@ function executeNexoTvAction(command){
  try{
   if(command.action==="launch_app"){
    const app=String(command.app||"").toLowerCase();
-   const links={youtube:"vnd.youtube://",netflix:"netflix://"};
+   const links={
+    youtube:"vnd.youtube://",netflix:"netflix://",
+    disney_plus:"https://www.disneyplus.com",
+    pluto_tv:"https://pluto.tv/en/live-tv",
+    prime_video:"https://app.primevideo.com",
+    mlb:"mlbatbat://",spotify:"spotify://",twitch:"twitch://home",
+    youtube_music:"https://music.youtube.com",
+    google_play_store:"https://play.google.com/store",
+    mercado_play:"https://play.mercadolibre.com.ar/",
+    cien_radios:"https://www.cienradios.com/",
+    google_play_games:"https://play.google.com/googleplaygames"
+   };
    const ok=!!links[app]&&!!window.AndroidControl.launchApp(links[app]);
-   log("Abrir "+(app==="youtube"?"YouTube":app==="netflix"?"Netflix":"aplicación"),ok);return ok;
+   log("Abrir "+app.replace(/_/g," "),ok);return ok;
   }
   if(command.action==="search_youtube"){
    const query=String(command.query||"").trim().slice(0,160);
