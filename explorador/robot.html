@@ -861,7 +861,7 @@ function executeNexoTvAction(command){
    const routes={
     search_youtube:"https://www.youtube.com/tv?launch=voice&vq="+encodeURIComponent("search for "+query),
     search_netflix:"https://www.netflix.com/search?q="+encodeURIComponent(query),
-    search_pluto:"https://pluto.tv/search?query="+encodeURIComponent(query)
+    search_pluto:"https://pluto.tv/us/search/?query="+encodeURIComponent(query)
    };
    const target=command.action==="search_youtube"?"YouTube":command.action==="search_netflix"?"Netflix":"Pluto TV";
    const ok=!!window.AndroidControl.launchApp(routes[command.action]);
