@@ -206,6 +206,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
         tvRemoteController = new TvRemoteController(this, (event, message) -> {
             if (webView != null) webView.evaluateJavascript("if(window.onNexoTvEvent)window.onNexoTvEvent(" + JSONObject.quote(event) + "," + JSONObject.quote(message) + ")", null);
+            return kotlin.Unit.INSTANCE;
         });
         webView.addJavascriptInterface(new TvBridge(), "AndroidTV");
         webView.setWebChromeClient(new WebChromeClient() {
