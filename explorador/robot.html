@@ -972,7 +972,15 @@ window.onNativeSpeechStatus=function(status){
 };
 window.onNativeSpeechResult=function(transcript){
  document.getElementById('mic').setAttribute('aria-pressed','false');
- entry.value=transcript;entry.focus();entry.setSelectionRange(entry.value.length,entry.value.length);voiceState.textContent='TEXTO LISTO PARA ENVIAR';setNexoMode('');
+ setNexoMode('');
+ if(routeNexoTvCommand(transcript)){
+  entry.value='';
+  addMessage(transcript,'user');
+  voiceState.textContent='EJECUTANDO ORDEN DE TV';
+  sendToNexo(transcript);
+  return;
+ }
+ entry.value=transcript;entry.focus();entry.setSelectionRange(entry.value.length,entry.value.length);voiceState.textContent='TEXTO LISTO PARA ENVIAR';
 };
 window.onNativeSpeechError=function(message){
  setNexoMode('');document.getElementById('mic').setAttribute('aria-pressed','false');
