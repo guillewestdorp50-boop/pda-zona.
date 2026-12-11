@@ -68,8 +68,8 @@ final class ControlDiscovery {
     }
 
     void probe(String host) {
-        if (host == null || !host.matches("[0-9]{1,3}(\\\\.[0-9]{1,3}){3}")) {
-            listener.onResult("{\\"ok\\":false,\\"error\\":\\"Dirección IP no válida\\"}");
+        if (host == null || !host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) {
+            try { JSONObject error = new JSONObject(); error.put("ok", false); error.put("error", "Dirección IP no válida"); listener.onResult(error.toString()); } catch (Exception ignored) {}
             return;
         }
         io.execute(() -> {
