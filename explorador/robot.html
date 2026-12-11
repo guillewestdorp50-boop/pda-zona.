@@ -786,6 +786,7 @@ function detectChispaRequest(text){
 const NEXO_CONTROL_CAPABILITIES=[
  {action:"volume_up",description:"Subir el volumen"},
  {action:"volume_down",description:"Bajar el volumen"},
+ {action:"set_volume",description:"Establecer porcentaje real de volumen"},
  {action:"mute",description:"Silenciar el televisor"},
  {action:"unmute",description:"Restaurar el sonido"},
  {action:"power",description:"Encender o apagar el televisor"},
@@ -812,6 +813,7 @@ const NEXO_CONTROL_CAPABILITIES=[
 function getNexoControlCapabilities(){
  if(!isNexoTvControlReady())return [];
  return NEXO_CONTROL_CAPABILITIES.filter(item=>{
+  if(item.action==="set_volume")return !!(window.AndroidControl&&typeof window.AndroidControl.supportsAbsoluteVolume==="function"&&window.AndroidControl.supportsAbsoluteVolume());
   if(item.action==="launch_app"||item.action==="search_youtube")return !!(window.AndroidControl&&typeof window.AndroidControl.supportsAppLinks==="function"&&window.AndroidControl.supportsAppLinks());
   if(item.action==="type_text")return !!(window.AndroidControl&&typeof window.AndroidControl.supportsTextInput==="function"&&window.AndroidControl.supportsTextInput());
   return true;
@@ -819,6 +821,13 @@ function getNexoControlCapabilities(){
 }
 function isNexoTvControlReady(){
  try{return !!(window.AndroidControl&&typeof window.AndroidControl.isReady==="function"&&window.AndroidControl.isReady());}catch(e){return false;}
+}
+function getNexoControlVolumeInfo(){
+ try{
+  if(!window.AndroidControl||typeof window.AndroidControl.getVolumeInfo!=="function")return null;
+  const info=JSON.parse(String(window.AndroidControl.getVolumeInfo()||"null"));
+  return info&&info.available===true?info:null;
+ }catch(e){return null;}
 }
 function executeNexoTvAction(command){
  if(!command||!isNexoTvControlReady())return false;
