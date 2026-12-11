@@ -619,6 +619,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean sendKey(int keyCode) {
             return controlRemote != null && controlRemote.sendKey(keyCode);
         }
+        @JavascriptInterface public boolean sendKeyBurst(int keyCode, int count, int intervalMs) {
+            return controlRemote != null && controlRemote.sendKeyBurst(keyCode, count, intervalMs);
+        }
+        @JavascriptInterface public boolean hasActiveVolumeBurst() {
+            return controlRemote != null && controlRemote.hasActiveVolumeBurst();
+        }
+        @JavascriptInterface public boolean stopVolumeBurst() {
+            return controlRemote != null && controlRemote.stopVolumeBurst();
+        }
         @JavascriptInterface public boolean launchApp(String appLink) {
             return controlRemote != null && controlRemote.launchApp(appLink);
         }
