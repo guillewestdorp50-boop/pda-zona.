@@ -71,7 +71,7 @@ function getPetContext(pet) {
     "Chispa es el mismo compañero que NEXO ya conoce por el historial reciente y la memoria persistente. Esas fuentes conservan su ficha, historia, personalidad, experiencias y vínculo; no las reemplaces ni las contradigas por el cambio de modelo visual.",
     "LÍMITE DEL RECURSO VISUAL: el archivo GLB Beagle es solamente un cuerpo 3D intercambiable para mostrar a Chispa en pantalla. No es una ficha de identidad ni una fuente de conocimiento. No concluyas que Chispa es de raza Beagle ni agregues datos de raza, origen, tamaño, peso, pelaje, temperamento, salud o cuidados a partir del modelo.",
     "Si preguntan por Chispa, recuperá y respetá lo que ya figure en el historial y la memoria persistente. Si un dato individual no está allí, reconocé que no lo sabés; nunca inventes ni sustituyas su ficha por características del modelo 3D."
-  ].join("\\n");
+  ].join("\n");
 }
 function getSimulationPrompt(enabled) {
   if (!enabled) return "";
@@ -179,14 +179,14 @@ function getTvControlContext(action,available,reportedCapabilities=[]) {
     ? reportedCapabilities.map(item=>String(item?.action||"")).filter(name=>TV_ACTIONS.has(name))
     : [];
   const capabilities = (reported.length?reported:Array.from(TV_ACTIONS)).filter(name=>TV_CAPABILITY_DESCRIPTIONS[name]);
-  const catalogue = capabilities.map(name=>"- "+name+": "+TV_CAPABILITY_DESCRIPTIONS[name]).join("\\n");
+  const catalogue = capabilities.map(name=>"- "+name+": "+TV_CAPABILITY_DESCRIPTIONS[name]).join("\n");
   if(!available) {
-    if(!action)return "\\n\\nESTADO DE CONTROL: el mando del televisor no está conectado en este momento. No afirmes que podés ejecutar acciones ni inventes acceso. Si el operador pide controlar la TV, explicá que NEXO está intentando recuperar la conexión o que debe abrir CONTROL si no se restablece.";
-    return "\\n\\nCONTROL DE TELEVISOR: el operador pidió una acción para la TV, pero el mando no está conectado. No afirmes haberla ejecutado. Informá brevemente que CONTROL no está conectado.";
+    if(!action)return "\n\nESTADO DE CONTROL: el mando del televisor no está conectado en este momento. No afirmes que podés ejecutar acciones ni inventes acceso. Si el operador pide controlar la TV, explicá que NEXO está intentando recuperar la conexión o que debe abrir CONTROL si no se restablece.";
+    return "\n\nCONTROL DE TELEVISOR: el operador pidió una acción para la TV, pero el mando no está conectado. No afirmes haberla ejecutado. Informá brevemente que CONTROL no está conectado.";
   }
-  const tools="\\n\\nHERRAMIENTAS LOCALES AUTORIZADAS DE CONTROL (conexión autenticada activa):\\n"+catalogue+"\\nEl sistema Android ejecuta la acción estructurada devuelta por el intérprete. No digas que no podés controlar el televisor. No inventes acciones fuera de este catálogo. Si el mensaje no contiene una orden inequívoca, conversá normalmente y no ejecutes nada.";
+  const tools="\n\nHERRAMIENTAS LOCALES AUTORIZADAS DE CONTROL (conexión autenticada activa):\n"+catalogue+"\nEl sistema Android ejecuta la acción estructurada devuelta por el intérprete. No digas que no podés controlar el televisor. No inventes acciones fuera de este catálogo. Si el mensaje no contiene una orden inequívoca, conversá normalmente y no ejecutes nada.";
   if(!action)return tools;
-  return tools+"\\nORDEN DETECTADA: el sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
+  return tools+"\nORDEN DETECTADA: el sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
 }
 
 export default {
@@ -336,7 +336,7 @@ export default {
         const inferenceStartedAt = Date.now();
         const replyResult = await env.AI.run(MODEL, {
           messages: [
-            { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getPetContext(pet) + (petActionRequest === "mute" ? "\\n\\nORDEN LOCAL DE CHISPA: El operador te pidió que le indiques a Chispa que haga silencio. Respondé únicamente con la frase exacta: Silencio, Chispa." : petActionRequest === "unmute" ? "\\n\\nORDEN LOCAL DE CHISPA: El operador te pidió que habilites nuevamente los ladridos de Chispa. Respondé únicamente con la frase exacta: Gracias, Chispa." : "") + getSimulationPrompt(simulationMode) + tvControlContext },
+            { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getPetContext(pet) + (petActionRequest === "mute" ? "\n\nORDEN LOCAL DE CHISPA: El operador te pidió que le indiques a Chispa que haga silencio. Respondé únicamente con la frase exacta: Silencio, Chispa." : petActionRequest === "unmute" ? "\n\nORDEN LOCAL DE CHISPA: El operador te pidió que habilites nuevamente los ladridos de Chispa. Respondé únicamente con la frase exacta: Gracias, Chispa." : "") + getSimulationPrompt(simulationMode) + tvControlContext },
             ...priorMessages,
             { role: "user", content: transcript }
           ],
