@@ -58,6 +58,15 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ControlDiscovery controlDiscovery;
     private ControlRemote controlRemote;
+    private boolean controlActivityResumed = false;
+    private final Handler controlReconnectHandler = new Handler(Looper.getMainLooper());
+    private final Runnable controlReconnectRunnable = new Runnable() {
+        @Override public void run() {
+            if (!controlActivityResumed || controlRemote == null) return;
+            if (!controlRemote.isReady() && controlRemote.hasSavedPairing()) controlRemote.reconnectSavedPairing();
+            controlReconnectHandler.postDelayed(this, 5000L);
+        }
+    };
     private PermissionRequest pendingAudioPermissionRequest;
     private MediaRecorder nativeAudioRecorder;
     private File nativeAudioFile;
@@ -543,7 +552,16 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        controlActivityResumed = true;
+        controlReconnectHandler.removeCallbacks(controlReconnectRunnable);
+        controlReconnectRunnable.run();
         if (getPreferences(MODE_PRIVATE).contains("pending_update_apk")) installPendingUpdate();
+    }
+
+    @Override protected void onPause() {
+        controlActivityResumed = false;
+        controlReconnectHandler.removeCallbacks(controlReconnectRunnable);
+        super.onPause();
     }
     private String appVersionName() {
         try {
@@ -1087,6 +1105,8 @@ public class MainActivity extends Activity {
         super.onBackPressed();
     }
     @Override protected void onDestroy() {
+        controlActivityResumed = false;
+        controlReconnectHandler.removeCallbacks(controlReconnectRunnable);
         stopVoiceSession(false);
         if (controlDiscovery != null) { controlDiscovery.close(); controlDiscovery = null; }
         if (controlRemote != null) { controlRemote.close(); controlRemote = null; }
