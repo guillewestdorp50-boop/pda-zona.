@@ -174,6 +174,11 @@ function detectDirectTvAction(messages, activeApp=null) {
     const aliases={"disney":"disney_plus","disney+":"disney_plus","disney plus":"disney_plus","pluto":"pluto_tv","prime video":"prime_video","amazon prime video":"prime_video","mlb tv":"mlb","youtube music":"youtube_music","google play store":"google_play_store","play store":"google_play_store","google play juegos":"google_play_games","google play games":"google_play_games","mercado play":"mercado_play","cien radios":"cien_radios"};
     return {action:"launch_app",app:aliases[name]||name.replace(/\s+/g,"_")};
   }
+  const searchPrefix=latest.match(/\b(?:busca|buscame|buscar)\s+en\s+(youtube|netflix|pluto tv|pluto)\s+(.+)$/);
+  if(searchPrefix){
+    const target=searchPrefix[1]==="pluto"?"pluto_tv":searchPrefix[1], query=searchPrefix[2].trim();
+    if(query.length>=2&&query.length<=160)return {action:target==="youtube"?"search_youtube":target==="netflix"?"search_netflix":"search_pluto",query};
+  }
   const searchMatch=latest.match(/\b(?:busca|buscame|buscar|mostrame|mostra|encontra|encontrame)\s+(.+?)(?:\s+en\s+(youtube|yt|netflix|pluto tv|pluto))?$/);
   if(searchMatch){
     const query=searchMatch[1].replace(/^\s*(?:algo sobre|algo relacionado a|videos? de|un video de|resultados? de)\s*/,"").trim();
@@ -187,11 +192,6 @@ function detectDirectTvAction(messages, activeApp=null) {
       if(target==="pluto_tv")return {action:"search_pluto",query};
       return {action:"search_needs_target",query};
     }
-  }
-  const searchPrefix=latest.match(/\b(?:busca|buscame|buscar)\s+en\s+(youtube|netflix|pluto tv|pluto)\s+(.+)$/);
-  if(searchPrefix){
-    const target=searchPrefix[1]==="pluto"?"pluto_tv":searchPrefix[1], query=searchPrefix[2].trim();
-    if(query.length>=2&&query.length<=160)return {action:target==="youtube"?"search_youtube":target==="netflix"?"search_netflix":"search_pluto",query};
   }
   const textMatch=latest.match(/\b(?:escribi|escribe|pone en el buscador|tipea|teclea)\s+(.+)$/);
   if(textMatch&&textMatch[1].trim().length<=160)return {action:"type_text",text:textMatch[1].trim()};
