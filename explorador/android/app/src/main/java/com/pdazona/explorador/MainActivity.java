@@ -589,8 +589,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void connectPaired(String host) {
             if (controlRemote != null) controlRemote.connectPaired(host);
         }
-        @JavascriptInterface public void sendKey(int keyCode) {
-            if (controlRemote != null) controlRemote.sendKey(keyCode);
+        @JavascriptInterface public boolean isReady() {
+            return controlRemote != null && controlRemote.isReady();
+        }
+        @JavascriptInterface public boolean sendKey(int keyCode) {
+            return controlRemote != null && controlRemote.sendKey(keyCode);
         }
         @JavascriptInterface public void cancel() {
             runOnUiThread(() -> { if (controlDiscovery != null) controlDiscovery.cancel(); });
