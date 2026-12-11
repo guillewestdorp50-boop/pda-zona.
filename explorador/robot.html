@@ -822,7 +822,7 @@ function isNexoTvControlReady(){
 }
 function executeNexoTvAction(command){
  if(!command||!isNexoTvControlReady())return false;
- const log=(label,ok)=>{const item=document.createElement('div');item.className='msg bot';item.textContent='CONTROL · '+label+' · '+(ok?'SOLICITUD ENVIADA':'NO SE PUDO ENVIAR');messagesEl.appendChild(item);messagesEl.scrollTop=messagesEl.scrollHeight;};
+ const log=(label,ok,status)=>{const item=document.createElement('div');item.className='msg bot';item.textContent='CONTROL · '+label+' · '+(status||(ok?'SOLICITUD ENVIADA':'NO SE PUDO ENVIAR'));messagesEl.appendChild(item);messagesEl.scrollTop=messagesEl.scrollHeight;};
  try{
   if(command.action==="launch_app"){
    const app=String(command.app||"").toLowerCase();
@@ -846,13 +846,29 @@ function executeNexoTvAction(command){
   const keyCodes={volume_up:24,volume_down:25,mute:164,unmute:24,power:26,home:3,back:4,menu:82,settings:176,channel_up:166,channel_down:167,input:178,play_pause:85,up:19,down:20,left:21,right:22,select:23,guide:172,info:165};
   const key=command.action==="digit"?(Number.isInteger(command.digit)&&command.digit>=0&&command.digit<=9?7+command.digit:null):keyCodes[command.action];
   if(!Number.isInteger(key))return false;
-  const repeatable=["volume_up","volume_down","channel_up","channel_down"].includes(command.action);
-  const count=repeatable?Math.max(1,Math.min(5,Number(command.steps)||1)):1;
+  if(command.action==="volume_up"||command.action==="volume_down"){
+   const count=Math.max(1,Math.min(50,Number(command.steps)||1));
+   const ok=typeof window.AndroidControl.sendKeyBurst==="function"
+    ?!!window.AndroidControl.sendKeyBurst(key,count,110)
+    :false;
+   log((command.action==="volume_up"?"Subir":"Bajar")+" volumen · "+count+" pulsaciones graduales",ok,ok?"TANDA INICIADA":"NO SE PUDO INICIAR");
+   return ok;
+  }
+  const repeatable=["channel_up","channel_down","left","right","up","down"].includes(command.action);
+  const count=repeatable?Math.max(1,Math.min(10,Number(command.steps)||1)):1;
   for(let i=0;i<count;i++){if(!window.AndroidControl.sendKey(key)){log(command.action,false);return false;}}
-  log(command.action,true);return true;
+  log(command.action+(count>1?" · "+count+" pasos":"") ,true);return true;
  }catch(e){log(command.action,false);return false;}
 }
 async function sendToNexo(text){
+ const stopText=String(text||"").toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[¿?¡!,.;:]/g,"").replace(/\s+/g," ").trim();
+ const stopRequested=/^(ahi esta|asi esta bien|asi esta perfecto|para|detene|detenelo|listo|ya esta|hasta ahi|dejalo ahi|deja ahi|para ahi)$/.test(stopText);
+ try{
+  if(stopRequested&&window.AndroidControl&&typeof window.AndroidControl.hasActiveVolumeBurst==="function"&&window.AndroidControl.hasActiveVolumeBurst()&&window.AndroidControl.stopVolumeBurst()){
+   const reply="Listo, detuve el ajuste de volumen ahí.";
+   history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");queueNexoVoiceReply(reply);return;
+  }
+ }catch(e){}
  if(busy)return;
  const chispaAction=detectChispaRequest(text);
  const command=String(text||"").trim().toLocaleLowerCase("es-AR");
