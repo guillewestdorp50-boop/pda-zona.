@@ -133,7 +133,7 @@ final class ControlRemote {
             int tvFeatures = (int) number(find(fields(configure.bytes), 1, 0));
             int active = FEATURES & tvFeatures;
             byte[] deviceInfo = message(stringField(1, "NEXO"), stringField(2, "OpenAI"), varintField(3, 1),
-                    stringField(4, android.os.Build.VERSION.RELEASE), stringField(5, "NEXO"), stringField(6, "1.0.204"));
+                    stringField(4, android.os.Build.VERSION.RELEASE), stringField(5, "NEXO"), stringField(6, "1.0.205"));
             byte[] config = message(varintField(1, active), bytesField(2, deviceInfo));
             sendFrame(c.out, outer(1, config));
             boolean ready = false;
@@ -182,10 +182,24 @@ final class ControlRemote {
         }
     }
 
-    void sendKey(int keyCode) {
+    boolean isReady() {
         RemoteSession s = remote;
-        if (s == null || !s.ready) return;
-        try { synchronized (s.conn.out) { sendFrame(s.conn.out, outer(10, message(varintField(1, keyCode), varintField(2, 3)))); } } catch (Exception e) { closeRemote(); emit("disconnected", "Se perdió la conexión con el televisor.", s.host); }
+        return s != null && s.ready && !s.conn.socket.isClosed();
+    }
+
+    boolean sendKey(int keyCode) {
+        RemoteSession s = remote;
+        if (s == null || !s.ready || s.conn.socket.isClosed()) return false;
+        try {
+            synchronized (s.conn.out) {
+                sendFrame(s.conn.out, outer(10, message(varintField(1, keyCode), varintField(2, 3))));
+            }
+            return true;
+        } catch (Exception e) {
+            closeRemote();
+            emit("disconnected", "Se perdió la conexión con el televisor.", s.host);
+            return false;
+        }
     }
 
     void cancel() { closePairing(); closeRemote(); }

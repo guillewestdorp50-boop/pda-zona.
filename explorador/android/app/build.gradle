@@ -1,5 +1,5 @@
 // NEXO 1.0.164: controles silenciosos de Chispa y escala mediana.
-// NEXO 1.0.204: recompilación con límite de tiempo por intento en GitHub Actions.
+// NEXO 1.0.205: lenguaje natural conectado al mando Android TV.
 plugins { id 'com.android.application' }
 
 android {
@@ -10,8 +10,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 204
-        versionName '1.0.204'
+        versionCode 205
+        versionName '1.0.205'
     }
 
     signingConfigs {

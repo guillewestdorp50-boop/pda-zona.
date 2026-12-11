@@ -102,6 +102,43 @@ function detectVoicePetAction(transcript) {
   return null;
 }
 
+
+const TV_ACTIONS = new Set(["volume_up","volume_down","mute","unmute","power","home","back","menu","settings","channel_up","channel_down","input","play_pause","up","down","left","right","select","guide","info","digit"]);
+function normalizeControlText(value) {
+  return String(value || "").toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+}
+function mayBeTvControlRequest(messages) {
+  const recent=(Array.isArray(messages)?messages:[]).slice(-8);
+  const joined=normalizeControlText(recent.map(item=>item?.content||"").join(" "));
+  const latest=normalizeControlText(recent[recent.length-1]?.content||"");
+  const target=/\b(tele|televisor|television|noblex|tv|pantalla|control remoto|volumen|sonido|canal|hdmi|entrada|parlantes?)\b/.test(joined);
+  const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|disminui|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|pausa|reanuda|reproduce|abri|mostra|guia|informacion|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|esta fuerte|esta alto|esta bajo|muy fuerte|muy alto|muy bajo|no se escucha|no escucho|se escucha fuerte)\b/.test(latest);
+  return target && actionLanguage;
+}
+async function detectTvControlAction(env,messages) {
+  if(!mayBeTvControlRequest(messages))return null;
+  try {
+    const context=(Array.isArray(messages)?messages:[]).slice(-8).map(item=>({role:item.role==="assistant"?"assistant":"user",content:String(item.content||"").slice(0,900)}));
+    const result=await env.AI.run(MODEL,{messages:[
+      {role:"system",content:"Sos un intérprete de órdenes para el control remoto de un Android TV. Leé la conversación y decidí si el último mensaje del usuario pide ejecutar una acción sobre el televisor. Entendé español rioplatense coloquial, sin exigir la palabra NEXO ni frases exactas. Usá el contexto para referencias como 'un poquito más', 'así está bien' o 'bajale otro toque'. Si el usuario solo comenta, pregunta, habla de otro dispositivo o no pide una acción inequívoca, devolvé action null. Nunca inventes ni ejecutes acciones por una pregunta informativa. Respondé SOLO JSON válido con action y steps; acciones permitidas: volume_up, volume_down, mute, unmute, power, home, back, menu, settings, channel_up, channel_down, input, play_pause, up, down, left, right, select, guide, info, digit. Para digit agregá digit entre 0 y 9. steps solo se usa para volumen/canales, entre 1 y 5. Un 'poquito' es 1; una subida/bajada normal 2; 'mucho' o 'al máximo/mínimo' hasta 5. No devuelvas texto adicional."},
+      {role:"user",content:JSON.stringify(context)}
+    ],max_tokens:100,temperature:0.1});
+    const answer=extractAnswer(result), match=answer.match(/\{[\s\S]*\}/);
+    if(!match)return null;
+    const parsed=JSON.parse(match[0]);
+    if(!parsed||!TV_ACTIONS.has(parsed.action))return null;
+    if(parsed.action==="digit"){const digit=Number(parsed.digit);if(!Number.isInteger(digit)||digit<0||digit>9)return null;return {action:"digit",digit,steps:1};}
+    const repeatable=["volume_up","volume_down","channel_up","channel_down"].includes(parsed.action);
+    const steps=repeatable?Math.max(1,Math.min(5,Number.isInteger(parsed.steps)?parsed.steps:1)):1;
+    return {action:parsed.action,steps};
+  } catch(error){console.error("NEXO TV intent error:",String(error?.message||error).slice(0,240));return null;}
+}
+function getTvControlContext(action,available) {
+  if(!action)return "";
+  if(!available)return "\n\nCONTROL DE TELEVISOR: El usuario dio una orden clara para la TV, pero el mando local no está conectado. No afirmes haber ejecutado nada. Explicá brevemente que primero hay que abrir CONTROL y conectar el televisor.";
+  return "\n\nCONTROL DE TELEVISOR: El usuario dio una orden clara para la TV. El sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
+}
+
 export default {
   async fetch(request, env) {
     const requestStartedAt = Date.now();
@@ -239,12 +276,15 @@ export default {
         const memorySummary = sanitizeNexoReply(String(form.get("memorySummary") || "")).slice(0, 5000);
         const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
         const petActionRequest = detectVoicePetAction(transcript);
+        const controlAvailable = form.get("controlAvailable") === "true";
+        const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }]);
+        const tvControlContext = getTvControlContext(tvControlAction, controlAvailable);
         let pet = {};
         try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
         const inferenceStartedAt = Date.now();
         const replyResult = await env.AI.run(MODEL, {
           messages: [
-            { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getPetContext(pet) + (petActionRequest === "mute" ? "\\n\\nORDEN LOCAL DE CHISPA: El operador te pidió que le indiques a Chispa que haga silencio. Respondé únicamente con la frase exacta: Silencio, Chispa." : petActionRequest === "unmute" ? "\\n\\nORDEN LOCAL DE CHISPA: El operador te pidió que habilites nuevamente los ladridos de Chispa. Respondé únicamente con la frase exacta: Gracias, Chispa." : "") + getSimulationPrompt(simulationMode) },
+            { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getPetContext(pet) + (petActionRequest === "mute" ? "\\n\\nORDEN LOCAL DE CHISPA: El operador te pidió que le indiques a Chispa que haga silencio. Respondé únicamente con la frase exacta: Silencio, Chispa." : petActionRequest === "unmute" ? "\\n\\nORDEN LOCAL DE CHISPA: El operador te pidió que habilites nuevamente los ladridos de Chispa. Respondé únicamente con la frase exacta: Gracias, Chispa." : "") + getSimulationPrompt(simulationMode) + tvControlContext },
             ...priorMessages,
             { role: "user", content: transcript }
           ],
@@ -254,7 +294,7 @@ export default {
         const inferenceMs = Date.now() - inferenceStartedAt;
         const reply = sanitizeNexoReply(extractAnswer(replyResult));
         if (!reply) return json({ error: "NEXO no pudo preparar una respuesta. Podés volver a enviar el mensaje." }, 502);
-        return json({ ok: true, audioId: crypto.randomUUID(), transcript, reply, mimeType: audio.type, size: audio.size, timing: { transcriptionMs, inferenceMs, workerMs: Date.now() - requestStartedAt } });
+        return json({ ok: true, audioId: crypto.randomUUID(), transcript, reply, mimeType: audio.type, size: audio.size, controlAction: controlAvailable ? tvControlAction : null, timing: { transcriptionMs, inferenceMs, workerMs: Date.now() - requestStartedAt } });
       } catch (error) {
         console.error("NEXO voice error:", String(error?.message || error).slice(0, 400));
         if (/quota|daily|limit|neurons|billing|capacity|busy/i.test(String(error?.message || error))) {
@@ -282,6 +322,9 @@ export default {
       const simulationMode = body.simulationMode === true && SIMULACRO_INSTALL_IDS.has(installId);
       const pet = body.pet && typeof body.pet === "object" ? body.pet : {};
       const petActionRequest = body.petActionRequest === "mute" || body.petActionRequest === "unmute" ? body.petActionRequest : null;
+      const controlAvailable = body.controlAvailable === true;
+      const tvControlAction = await detectTvControlAction(env, conversation);
+      const tvControlContext = getTvControlContext(tvControlAction, controlAvailable);
 
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
         return json({ error: "No llegó un mensaje válido." }, 400);
@@ -289,7 +332,7 @@ export default {
       const inferenceStartedAt = Date.now();
       const result = await env.AI.run(MODEL, {
         messages: [
-          { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getPetContext(pet) + getSimulationPrompt(simulationMode) },
+          { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getPetContext(pet) + getSimulationPrompt(simulationMode) + tvControlContext },
           ...conversation
         ],
         max_tokens: 650,
@@ -298,7 +341,7 @@ export default {
       const inferenceMs = Date.now() - inferenceStartedAt;
       const reply = sanitizeNexoReply(extractAnswer(result));
       if (!reply) return json({ error: "NEXO no recibió una respuesta de texto. Intentá nuevamente." }, 502);
-      return json({ ok: true, reply, timing: { inferenceMs, workerMs: Date.now() - requestStartedAt } });
+      return json({ ok: true, reply, controlAction: controlAvailable ? tvControlAction : null, timing: { inferenceMs, workerMs: Date.now() - requestStartedAt } });
     } catch (error) {
       const detail = String(error?.message || error || "");
       console.error("NEXO inference error:", detail.slice(0, 500));
