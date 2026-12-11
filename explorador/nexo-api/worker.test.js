@@ -61,6 +61,13 @@ test("app opening and YouTube search are distinguished", () => {
   assert.deepEqual(detectDirectTvAction([user("Abrime YouTube")]), { action: "launch_app", app: "youtube" });
   assert.deepEqual(detectDirectTvAction([user("Quiero ver Netflix")]), { action: "launch_app", app: "netflix" });
   assert.deepEqual(detectDirectTvAction([user("Buscame Carlos Gardel en YouTube")]), { action: "search_youtube", query: "carlos gardel" });
+  assert.deepEqual(detectDirectTvAction([user("Buscá una comedia")], "netflix"), { action: "search_netflix", query: "una comedia" });
+  assert.deepEqual(detectDirectTvAction([user("Buscá algo relacionado a ciencia")], "pluto_tv"), { action: "search_pluto", query: "ciencia" });
+  assert.deepEqual(detectDirectTvAction([user("Buscá documentales en Pluto TV")]), { action: "search_pluto", query: "documentales" });
+  assert.deepEqual(detectDirectTvAction([user("Buscar en Pluto TV documentales")]), { action: "search_pluto", query: "documentales" });
+  assert.deepEqual(detectDirectTvAction([user("Buscá películas en Netflix")]), { action: "search_netflix", query: "peliculas" });
+  assert.deepEqual(detectDirectTvAction([user("Buscá Carlos Gardel")]), { action: "search_needs_target", query: "carlos gardel" });
+  assert.notEqual(detectDirectTvAction([user("Buscá Carlos Gardel")])?.action, "search_youtube");
 });
 
 test("a conversational comment does not trigger a remote action", () => {
