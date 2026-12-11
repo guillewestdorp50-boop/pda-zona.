@@ -176,6 +176,12 @@ function detectDirectTvAction(messages) {
   }
   const searchPrefix=latest.match(/\b(?:busca|buscame|buscar)\s+en youtube\s+(.+)$/);
   if(searchPrefix&&searchPrefix[1].trim().length>=2)return {action:"search_youtube",query:searchPrefix[1].trim().slice(0,160)};
+  const appMatch=latest.match(/\b(?:abri|abre|abrime|anda a|anda al|quiero ir a|quiero ver|entra a|entra en|entrar a|pone|poneme|inicia|inicia la app)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube music|youtube|netflix|disney\s*\+?|disney plus|pluto tv|pluto|prime video|amazon prime video|mlb(?: tv)?|spotify|twitch|youtube music|google play store|play store|google play juegos|google play games|mercado play|cien radios)\b/);
+  if(appMatch){
+    const name=appMatch[1].replace(/\s+/g," ").trim();
+    const aliases={"disney":"disney_plus","disney+":"disney_plus","disney plus":"disney_plus","pluto":"pluto_tv","prime video":"prime_video","amazon prime video":"prime_video","mlb tv":"mlb","youtube music":"youtube_music","google play store":"google_play_store","play store":"google_play_store","google play juegos":"google_play_games","google play games":"google_play_games","mercado play":"mercado_play","cien radios":"cien_radios"};
+    return {action:"launch_app",app:aliases[name]||name.replace(/\s+/g,"_")};
+  }
   if(videoContext){
     const contextualSearch=latest.match(/\b(?:quiero escuchar|quiero ver|poneme|pone|reproducime|buscame|busca)\s+(.+)$/);
     if(contextualSearch && !/^(youtube|netflix)$/.test(contextualSearch[1].trim()) && !/\b(app|aplicacion|inicio|menu|configuracion)\b/.test(contextualSearch[1])){
@@ -183,8 +189,7 @@ function detectDirectTvAction(messages) {
       if(query.length>=2&&query.length<=120)return {action:"search_youtube",query};
     }
   }
-  const appMatch=latest.match(/\b(?:abri|abre|abrime|anda a|anda al|quiero ir a|quiero ver|entra a|entra en|entrar a|pone|poneme|inicia|inicia la app)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube|netflix)\b/);
-  if(appMatch)return {action:"launch_app",app:appMatch[1]};
+
   const textMatch=latest.match(/\b(?:escribi|escribe|pone en el buscador|tipea|teclea)\s+(.+)$/);
   if(textMatch&&textMatch[1].trim().length<=160)return {action:"type_text",text:textMatch[1].trim()};
 
@@ -234,7 +239,7 @@ async function detectTvControlAction(env,messages,controlAvailable=false,reporte
   try {
     const context=(Array.isArray(messages)?messages:[]).slice(-8).map(item=>({role:item.role==="assistant"?"assistant":"user",content:String(item.content||"").slice(0,900)}));
     const result=await env.AI.run(MODEL,{messages:[
-      {role:"system",content:"Sos un intérprete de órdenes para el control remoto de un Android TV. Leé la conversación y decidí si el último mensaje del usuario pide ejecutar una acción sobre el televisor. Entendé español rioplatense coloquial, sin exigir palabras exactas: sinónimos, modismos, errores menores de transcripción y frases incompletas. Usá el contexto para referencias como 'un poquito más', 'ahí está', 'dale para atrás' o 'bajale otro toque'. Diferenciá retroceder dentro de un video de volver a la pantalla anterior usando el contexto. Si el usuario solo comenta, pregunta o no pide una acción inequívoca, devolvé action null. Nunca inventes acciones. Respondé SOLO JSON válido. Acciones permitidas: volume_up, volume_down, set_volume, mute, unmute, power, home, back, menu, settings, channel_up, channel_down, input, play_pause, up, down, left, right, select, guide, info, digit, launch_app, search_youtube, type_text. Para digit agregá digit (0 a 9); para launch_app agregá app (youtube o netflix); para search_youtube agregá query; para type_text agregá text; para set_volume agregá percent (0 a 100) solo si la capacidad está en el catálogo. Nunca inventes una app ni un texto que el usuario no pidió. No ejecutes una búsqueda si falta el término. Para volumen, steps significa puntos porcentuales relativos de 1 a 50 cuando set_volume esté en el catálogo; si no está disponible, significa cantidad de pulsaciones de teclas. Nunca inventes una escala absoluta. Si pide un porcentaje absoluto como 'ponelo al 30%', devolvé set_volume con percent solo cuando set_volume figure en las capacidades; si no figura, devolvé action null porque no podemos establecer ese nivel. steps para canales o flechas, entre 1 y 10. No devuelvas texto adicional."},
+      {role:"system",content:"Sos un intérprete de órdenes para el control remoto de un Android TV. Leé la conversación y decidí si el último mensaje del usuario pide ejecutar una acción sobre el televisor. Entendé español rioplatense coloquial, sin exigir palabras exactas: sinónimos, modismos, errores menores de transcripción y frases incompletas. Usá el contexto para referencias como 'un poquito más', 'ahí está', 'dale para atrás' o 'bajale otro toque'. Diferenciá retroceder dentro de un video de volver a la pantalla anterior usando el contexto. Si el usuario solo comenta, pregunta o no pide una acción inequívoca, devolvé action null. Nunca inventes acciones. Respondé SOLO JSON válido. Acciones permitidas: volume_up, volume_down, set_volume, mute, unmute, power, home, back, menu, settings, channel_up, channel_down, input, play_pause, up, down, left, right, select, guide, info, digit, launch_app, search_youtube, type_text. Para digit agregá digit (0 a 9); para launch_app agregá app con una de estas claves: youtube, netflix, disney_plus, pluto_tv, prime_video, mlb, spotify, twitch, youtube_music, google_play_store, google_play_games, mercado_play o cien_radios; para search_youtube agregá query; para type_text agregá text; para set_volume agregá percent (0 a 100) solo si la capacidad está en el catálogo. Nunca inventes una app ni un texto que el usuario no pidió. No ejecutes una búsqueda si falta el término. Para volumen, steps significa puntos porcentuales relativos de 1 a 50 cuando set_volume esté en el catálogo; si no está disponible, significa cantidad de pulsaciones de teclas. Nunca inventes una escala absoluta. Si pide un porcentaje absoluto como 'ponelo al 30%', devolvé set_volume con percent solo cuando set_volume figure en las capacidades; si no figura, devolvé action null porque no podemos establecer ese nivel. steps para canales o flechas, entre 1 y 10. No devuelvas texto adicional."},
       {role:"user",content:JSON.stringify(context)}
     ],max_tokens:120,temperature:0.1});
     const answer=extractAnswer(result), match=answer.match(/\{[\s\S]*\}/);
@@ -244,7 +249,7 @@ async function detectTvControlAction(env,messages,controlAvailable=false,reporte
     if(!allowed.has(parsed.action))return null;
     if(parsed.action==="set_volume"){const percent=Number(parsed.percent);return Number.isInteger(percent)&&percent>=0&&percent<=100?{action:"set_volume",percent}:null;}
     if(parsed.action==="digit"){const digit=Number(parsed.digit);if(!Number.isInteger(digit)||digit<0||digit>9)return null;return {action:"digit",digit,steps:1};}
-    if(parsed.action==="launch_app"){const app=String(parsed.app||"").toLowerCase();return ["youtube","netflix"].includes(app)?{action:"launch_app",app}:null;}
+    if(parsed.action==="launch_app"){const app=String(parsed.app||"").toLowerCase();return ["youtube","netflix","disney_plus","pluto_tv","prime_video","mlb","spotify","twitch","youtube_music","google_play_store","google_play_games","mercado_play","cien_radios"].includes(app)?{action:"launch_app",app}:null;}
     if(parsed.action==="search_youtube"){const query=String(parsed.query||"").trim();return query.length>=2&&query.length<=160?{action:"search_youtube",query}:null;}
     if(parsed.action==="type_text"){const text=String(parsed.text||"").trim();return text.length>0&&text.length<=160?{action:"type_text",text}:null;}
     const max=parsed.action==="volume_up"||parsed.action==="volume_down"?50:["channel_up","channel_down","left","right","up","down"].includes(parsed.action)?10:1;
@@ -257,7 +262,7 @@ const TV_CAPABILITY_DESCRIPTIONS = {
   power:"encender o apagar",channel_up:"canal siguiente",channel_down:"canal anterior",digit:"seleccionar canal por número",
   home:"Inicio",back:"volver",menu:"menú",settings:"ajustes",up:"mover arriba",down:"mover abajo",
   left:"mover izquierda",right:"mover derecha",select:"aceptar o seleccionar",input:"cambiar entrada",
-  play_pause:"reproducir o pausar",guide:"guía de programación",info:"información",launch_app:"abrir YouTube o Netflix mediante enlace de aplicación",search_youtube:"abrir resultados de búsqueda en YouTube",type_text:"escribir texto en el campo de entrada activo del televisor"
+  play_pause:"reproducir o pausar",guide:"guía de programación",info:"información",launch_app:"abrir aplicaciones mediante URL o enlace de aplicación",search_youtube:"abrir resultados de búsqueda en YouTube",type_text:"escribir texto en el campo de entrada activo del televisor"
 };
 function getTvControlContext(action,available,reportedCapabilities=[],messages=[],volumeInfo=null) {
   const reported = Array.isArray(reportedCapabilities)

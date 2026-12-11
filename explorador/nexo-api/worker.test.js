@@ -105,3 +105,15 @@ test("the prompt does not advertise unreported capabilities or fake absolute vol
   assert.match(relative, /4 pulsaciones de teclas/);
   assert.match(relative, /no equivalen necesariamente a puntos porcentuales/i);
 });
+
+test("app opening supports the expanded TV URL catalogue", () => {
+  const cases = [
+    ["Abrime Pluto TV", "pluto_tv"], ["Abrí Disney Plus", "disney_plus"],
+    ["Quiero ver Prime Video", "prime_video"], ["Abrime MLB", "mlb"],
+    ["Abrí Spotify", "spotify"], ["Abrime Twitch", "twitch"],
+    ["Abrí YouTube Music", "youtube_music"], ["Abrí Google Play Store", "google_play_store"],
+    ["Abrí Google Play Juegos", "google_play_games"], ["Abrí Mercado Play", "mercado_play"],
+    ["Abrí Cien Radios", "cien_radios"]
+  ];
+  for (const [phrase, app] of cases) assert.deepEqual(detectDirectTvAction([user(phrase)]), { action: "launch_app", app }, phrase);
+});
