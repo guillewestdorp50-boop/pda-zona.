@@ -852,14 +852,25 @@ function executeNexoTvAction(command){
    const ok=!!window.AndroidControl.sendText(text);
    log("Escribir en el campo activo: "+text,ok);return ok;
   }
+  if(command.action==="set_volume"){
+   const percent=Math.max(0,Math.min(100,Number(command.percent)));
+   if(!Number.isInteger(percent)||typeof window.AndroidControl.setVolumePercent!=="function")return false;
+   const ok=!!window.AndroidControl.setVolumePercent(percent);
+   log("Establecer volumen real en "+percent+"%",ok,ok?"SOLICITUD ENVIADA":"NO SE PUDO ENVIAR");
+   return ok;
+  }
   const keyCodes={volume_up:24,volume_down:25,mute:164,unmute:24,power:26,home:3,back:4,menu:82,settings:176,channel_up:166,channel_down:167,input:178,play_pause:85,up:19,down:20,left:21,right:22,select:23,guide:172,info:165};
   const key=command.action==="digit"?(Number.isInteger(command.digit)&&command.digit>=0&&command.digit<=9?7+command.digit:null):keyCodes[command.action];
   if(!Number.isInteger(key))return false;
   if(command.action==="volume_up"||command.action==="volume_down"){
    const count=Math.max(1,Math.min(50,Number(command.steps)||1));
-   const ok=typeof window.AndroidControl.sendKeyBurst==="function"
-    ?!!window.AndroidControl.sendKeyBurst(key,count,110)
-    :false;
+   const delta=command.action==="volume_up"?count:-count;
+   if(typeof window.AndroidControl.supportsAbsoluteVolume==="function"&&window.AndroidControl.supportsAbsoluteVolume()&&typeof window.AndroidControl.adjustVolumePercent==="function"){
+    const ok=!!window.AndroidControl.adjustVolumePercent(delta);
+    log((delta>0?"Subir":"Bajar")+" volumen real · "+count+" puntos",ok,ok?"NIVEL OBJETIVO ENVIADO":"NO SE PUDO ENVIAR");
+    return ok;
+   }
+   const ok=typeof window.AndroidControl.sendKeyBurst==="function" ? !!window.AndroidControl.sendKeyBurst(key,count,110) : false;
    log((command.action==="volume_up"?"Subir":"Bajar")+" volumen · "+count+" pulsaciones graduales",ok,ok?"TANDA INICIADA":"NO SE PUDO INICIAR");
    return ok;
   }
