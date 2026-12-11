@@ -1,0 +1,43 @@
+name: NEXO JARVIS branch build
+on:
+  push:
+    branches:
+      - nexo-jarvis-tv-remote-v1
+    paths:
+      - 'explorador/android/**'
+      - 'explorador/**'
+      - '.github/workflows/nexo-jarvis-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assemble-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK platform
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          if [ -z "$SDKMANAGER" ]; then echo "sdkmanager not found"; exit 1; fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build NEXO debug APK
+        working-directory: explorador/android
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexo-jarvis-debug
+          path: explorador/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

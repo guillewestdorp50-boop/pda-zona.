@@ -1,16 +1,30 @@
-// NEXO 1.0.164: controles silenciosos de Chispa y escala mediana.
-plugins { id 'com.android.application' }
+// NEXO 1.0.197: integración JARVIS para publicación.
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
 
 android {
+    packaging {
+        resources {
+            excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']
+        }
+    }
+
     namespace 'com.pdazona.explorador'
     compileSdk 35
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
 
     defaultConfig {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 196
-        versionName '1.0.196'
+        versionCode 197
+        versionName '1.0.197'
     }
 
     signingConfigs {
@@ -45,8 +59,10 @@ tasks.register('copyExplorerAssets', Copy) {
 }
 preBuild.dependsOn(copyExplorerAssets)
 
-
 dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.78.1'
 }
