@@ -804,7 +804,10 @@ const NEXO_CONTROL_CAPABILITIES=[
  {action:"input",description:"Cambiar entrada"},
  {action:"play_pause",description:"Reproducir o pausar"},
  {action:"guide",description:"Abrir guía de programación"},
- {action:"info",description:"Mostrar información"}
+ {action:"info",description:"Mostrar información"},
+ {action:"launch_app",description:"Abrir YouTube o Netflix"},
+ {action:"search_youtube",description:"Buscar contenido en YouTube"},
+ {action:"type_text",description:"Escribir texto en el campo activo del televisor"}
 ];
 function getNexoControlCapabilities(){
  return isNexoTvControlReady()?NEXO_CONTROL_CAPABILITIES:[];
@@ -814,12 +817,35 @@ function isNexoTvControlReady(){
 }
 function executeNexoTvAction(command){
  if(!command||!isNexoTvControlReady())return false;
- const keyCodes={volume_up:24,volume_down:25,mute:164,unmute:24,power:26,home:3,back:4,menu:82,settings:176,channel_up:166,channel_down:167,input:178,play_pause:85,up:19,down:20,left:21,right:22,select:23,guide:172,info:165};
- const key=command.action==="digit"?(Number.isInteger(command.digit)&&command.digit>=0&&command.digit<=9?7+command.digit:null):keyCodes[command.action];
- if(!Number.isInteger(key))return false;
- const repeatable=["volume_up","volume_down","channel_up","channel_down"].includes(command.action);
- const count=repeatable?Math.max(1,Math.min(5,Number(command.steps)||1)):1;
- try{for(let i=0;i<count;i++){if(!window.AndroidControl.sendKey(key))return false;}return true;}catch(e){return false;}
+ const log=(label,ok)=>{const item=document.createElement('div');item.className='msg bot';item.textContent='CONTROL · '+label+' · '+(ok?'SOLICITUD ENVIADA':'NO SE PUDO ENVIAR');messagesEl.appendChild(item);messagesEl.scrollTop=messagesEl.scrollHeight;};
+ try{
+  if(command.action==="launch_app"){
+   const app=String(command.app||"").toLowerCase();
+   const links={youtube:"https://www.youtube.com/",netflix:"https://www.netflix.com/"};
+   const ok=!!links[app]&&!!window.AndroidControl.launchApp(links[app]);
+   log("Abrir "+(app==="youtube"?"YouTube":app==="netflix"?"Netflix":"aplicación"),ok);return ok;
+  }
+  if(command.action==="search_youtube"){
+   const query=String(command.query||"").trim().slice(0,160);
+   if(!query)return false;
+   const link="https://www.youtube.com/tv?launch=voice&vq="+encodeURIComponent("search for "+query);
+   const ok=!!window.AndroidControl.launchApp(link);
+   log("Buscar en YouTube: "+query,ok);return ok;
+  }
+  if(command.action==="type_text"){
+   const text=String(command.text||"").trim().slice(0,160);
+   if(!text||typeof window.AndroidControl.sendText!=="function")return false;
+   const ok=!!window.AndroidControl.sendText(text);
+   log("Escribir en el campo activo: "+text,ok);return ok;
+  }
+  const keyCodes={volume_up:24,volume_down:25,mute:164,unmute:24,power:26,home:3,back:4,menu:82,settings:176,channel_up:166,channel_down:167,input:178,play_pause:85,up:19,down:20,left:21,right:22,select:23,guide:172,info:165};
+  const key=command.action==="digit"?(Number.isInteger(command.digit)&&command.digit>=0&&command.digit<=9?7+command.digit:null):keyCodes[command.action];
+  if(!Number.isInteger(key))return false;
+  const repeatable=["volume_up","volume_down","channel_up","channel_down"].includes(command.action);
+  const count=repeatable?Math.max(1,Math.min(5,Number(command.steps)||1)):1;
+  for(let i=0;i<count;i++){if(!window.AndroidControl.sendKey(key)){log(command.action,false);return false;}}
+  log(command.action,true);return true;
+ }catch(e){log(command.action,false);return false;}
 }
 async function sendToNexo(text){
  if(busy)return;
