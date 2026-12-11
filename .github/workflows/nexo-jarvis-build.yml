@@ -1,0 +1,38 @@
+name: NEXO JARVIS branch build
+on:
+  push:
+    branches:
+      - nexo-jarvis-tv-remote-v1
+    paths:
+      - 'explorador/android/**'
+      - 'explorador/**'
+      - '.github/workflows/nexo-jarvis-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assemble-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Build NEXO debug APK
+        working-directory: explorador/android
+        run: |
+          if [ -f ./gradlew ]; then chmod +x ./gradlew && ./gradlew --no-daemon :app:assembleDebug
+          else gradle --no-daemon :app:assembleDebug
+          fi
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexo-jarvis-debug
+          path: explorador/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
