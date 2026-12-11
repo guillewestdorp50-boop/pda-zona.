@@ -162,12 +162,12 @@ function detectDirectTvAction(messages) {
   if(searchPrefix&&searchPrefix[1].trim().length>=2)return {action:"search_youtube",query:searchPrefix[1].trim().slice(0,160)};
   if(videoContext){
     const contextualSearch=latest.match(/\b(?:quiero escuchar|quiero ver|poneme|pone|reproducime|buscame|busca)\s+(.+)$/);
-    if(contextualSearch && !/\b(app|aplicacion|inicio|menu|configuracion)\b/.test(contextualSearch[1])){
+    if(contextualSearch && !/^(youtube|netflix)$/.test(contextualSearch[1].trim()) && !/\b(app|aplicacion|inicio|menu|configuracion)\b/.test(contextualSearch[1])){
       const query=contextualSearch[1].replace(/\b(?:por favor|en la tele|en el televisor)\b/g,"").trim();
       if(query.length>=2&&query.length<=120)return {action:"search_youtube",query};
     }
   }
-  const appMatch=latest.match(/\b(?:abri|abre|abrime|anda a|anda al|quiero ir a|entra a|entra en|entrar a|pone|poneme|inicia|inicia la app)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube|netflix)\b/);
+  const appMatch=latest.match(/\b(?:abri|abre|abrime|anda a|anda al|quiero ir a|quiero ver|entra a|entra en|entrar a|pone|poneme|inicia|inicia la app)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube|netflix)\b/);
   if(appMatch)return {action:"launch_app",app:appMatch[1]};
   const textMatch=latest.match(/\b(?:escribi|escribe|pone en el buscador|tipea|teclea)\s+(.+)$/);
   if(textMatch&&textMatch[1].trim().length<=160)return {action:"type_text",text:textMatch[1].trim()};
@@ -175,7 +175,7 @@ function detectDirectTvAction(messages) {
   const volumeContext=/\b(volumen|sonido|audio|parlantes?|tele|televisor|television|tv)\b/.test(joined);
   const volumeUp=/\b(subi|subile|subilo|subime|sube|aumenta|aumentale|eleva|dale mas volumen|mas fuerte|mas alto|subi el sonido|subi el audio|no se escucha|no escucho|esta muy bajo|esta bajito|se escucha bajito)\b/.test(latest);
   const volumeDown=/\b(baja|bajale|bajalo|bajame|disminui|reduce|reducile|afloja|aflojale|sacale|menos volumen|menos fuerte|mas bajo|mas despacio|esta muy fuerte|esta fuerte|se escucha fuerte|suena fuerte|muy alto|demasiado alto|bastante alto)\b/.test(latest);
-  const hasExplicitSteps=/\b(?:\d{1,2}|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|cincuenta)\s*(?:puntos?|veces?|niveles?|toques?|rayitas?)\b/.test(latest);
+  const hasExplicitSteps=/\b(?:\d{1,2}|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|cincuenta)\s*(?:puntos?|veces?|niveles?|toques?|rayitas?)\b/.test(latest) || /\b(?:subi|subile|subilo|subime|sube|aumenta|aumentale|baja|bajale|bajalo|bajame|disminui|reduce|reducile)\s+(?:el volumen\s+)?\d{1,2}\b/.test(latest);
   const shortVolumeFollowup=/^(un poquito mas|un poco mas|un toque mas|otro poquito|otro poco|un cachito mas|un pelin mas|un poco|un poquito|un toque|mas|menos|otro toque|un cachito)$/.test(latest);
   if(volumeUp && (volumeContext||hasExplicitSteps||direction==="volume_up"||/\b(no se escucha|no escucho|esta muy bajo|esta bajito)\b/.test(latest)))
     return {action:"volume_up",steps:requestedCount(latest, /\b(mucho|al maximo|a fondo|todo)\b/.test(latest)?10:1)};
@@ -188,14 +188,14 @@ function detectDirectTvAction(messages) {
   if(/\b(apaga|apagale|apagalo|apagala|apagar) (la )?(tele|television|televisor|tv)\b|\b(apaga la pantalla)\b/.test(latest))return {action:"power",steps:1};
   if(/\b(prende|prendela|prendelo|enciende|encende) (la )?(tele|television|televisor|tv)\b/.test(latest))return {action:"power",steps:1};
 
-  if(videoContext && /\b(adelanta|adelantame|avanza|avanzame|salta adelante|pasa adelante|anda para adelante|un poco para adelante|mas adelante|adelanta el video|avanza el video)\b/.test(latest))
+  if(videoContext && /\b(adelanta|adelantame|avanza|avanzame|salta adelante|pasa adelante|dale para adelante|anda para adelante|un poco para adelante|mas adelante|adelanta el video|avanza el video)\b/.test(latest))
     return {action:"right",steps:requestedCount(latest,1,10)};
-  if(videoContext && /\b(rebobina|retrocede|retrocedeme|volvete atras|volve para atras|anda para atras|un poco para atras|mas atras|atrasalo|retrocede el video)\b/.test(latest))
+  if(videoContext && /\b(rebobina|retrocede|retrocedeme|volvete atras|volve para atras|dale para atras|anda para atras|un poco para atras|mas atras|atrasalo|retrocede el video)\b/.test(latest))
     return {action:"left",steps:requestedCount(latest,1,10)};
   if(/\b(play|dale play|pone play|ponelo a reproducir|reproduc[ií]|reanuda|reanudar|segui|continua|continuar|pone en marcha)\b/.test(latest))return {action:"play_pause",steps:1};
   if(/\b(pausa|pausalo|pausala|pone pausa|frena el video|detene el video|para el video)\b/.test(latest))return {action:"play_pause",steps:1};
   if(/\b(volve|volvete|anda para atras|sali de ahi|salir de ahi|pantalla anterior|retrocede un menu)\b/.test(latest) && !videoContext)return {action:"back",steps:1};
-  if(/\b(volve a la pantalla anterior|volver atras|sali de youtube|sali de netflix|salir de la app)\b/.test(latest))return {action:"back",steps:1};
+  if(/\b(volve a la pantalla anterior|volver a la pantalla anterior|volver atras|sali de ahi|sali de youtube|sali de netflix|salir de la app)\b/.test(latest))return {action:"back",steps:1};
   if(/\b(canal siguiente|pasa al siguiente canal|cambia de canal|otro canal|subi un canal)\b/.test(latest))return {action:"channel_up",steps:1};
   if(/\b(canal anterior|canal de antes|baja un canal|canal para atras)\b/.test(latest))return {action:"channel_down",steps:1};
   return null;
