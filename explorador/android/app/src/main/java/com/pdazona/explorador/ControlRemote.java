@@ -147,7 +147,7 @@ final class ControlRemote {
                     ready = true;
                 } else {
                     Field ping = find(response, 8, 2);
-                    if (ping != null) sendFrame(c.out, outer(9, message(varintField(1, (int) number(find(fields(ping.bytes), 1, 0))))));
+                    if (ping != null) synchronized (c.out) { sendFrame(c.out, outer(9, message(varintField(1, (int) number(find(fields(ping.bytes), 1, 0)))))); }
                 }
             }
             s.ready = true;
@@ -165,7 +165,7 @@ final class ControlRemote {
                 List<Field> message = fields(readFrame(s.conn.in));
                 Field ping = find(message, 8, 2);
                 if (ping != null) {
-                    sendFrame(s.conn.out, outer(9, message(varintField(1, (int) number(find(fields(ping.bytes), 1, 0))))));
+                    synchronized (s.conn.out) { sendFrame(s.conn.out, outer(9, message(varintField(1, (int) number(find(fields(ping.bytes), 1, 0)))))); }
                 }
                 Field error = find(message, 3, 2);
                 if (error != null) throw new IllegalStateException("El televisor cerró la sesión de mando.");
@@ -181,14 +181,7 @@ final class ControlRemote {
     void sendKey(int keyCode) {
         RemoteSession s = remote;
         if (s == null || !s.ready) return;
-        io.execute(() -> {
-            try {
-                sendFrame(s.conn.out, outer(10, message(varintField(1, keyCode), varintField(2, 3))));
-            } catch (Exception e) {
-                closeRemote();
-                emit("disconnected", "Se perdió la conexión con el televisor.", s.host);
-            }
-        });
+        try { synchronized (s.conn.out) { sendFrame(s.conn.out, outer(10, message(varintField(1, keyCode), varintField(2, 3)))); } } catch (Exception e) { closeRemote(); emit("disconnected", "Se perdió la conexión con el televisor.", s.host); }
     }
 
     void cancel() { closePairing(); closeRemote(); }
