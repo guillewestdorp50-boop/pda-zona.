@@ -279,6 +279,7 @@ final class ControlRemote {
         @Override public PrivateKey getPrivateKey(String alias) { try { return clientPrivateKey(); } catch (Exception e) { return null; } }
         @Override public String[] getServerAliases(String type, Principal[] issuers) { return null; }
         @Override public String chooseServerAlias(String type, Principal[] issuers, Socket socket) { return null; }
+        @Override public String chooseEngineServerAlias(String type, Principal[] issuers, SSLEngine engine) { return null; }
     }
     private static final class TrustAll implements X509TrustManager {
         @Override public void checkClientTrusted(X509Certificate[] chain, String authType) {}
