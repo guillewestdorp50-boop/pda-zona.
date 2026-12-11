@@ -128,10 +128,17 @@ function requestedCount(text, fallback=1, maximum=50) {
 function isAbsoluteVolumeTarget(text) {
   const t=normalizeControlText(text);
   return /\b(?:al|a|en)\s*\d{1,3}\s*(?:por ciento|porciento)?\b/.test(t) ||
-    /\b(?:volumen|sonido)\s+(?:en|al)\s*\d{1,3}\b/.test(t);
+    /\b(?:volumen|sonido)\s+(?:en|al)\s*\d{1,3}\b/.test(t) ||
+    /\b(al maximo|al minimo|a la mitad|al medio|a un cuarto|a la cuarta parte)\b/.test(t);
 }
 function parseAbsoluteVolumePercent(text) {
   const t=normalizeControlText(text);
+  const hasVolumeIntent=/\b(ponelo|ponela|pone|dejalo|dejala|ajusta|ajustame|fija|establece|setea|baja|bajalo|subi|subilo|volumen|sonido)\b/.test(t);
+  if(!hasVolumeIntent)return null;
+  if(/\b(al maximo)\b/.test(t))return 100;
+  if(/\b(al minimo)\b/.test(t))return 0;
+  if(/\b(a la mitad|al medio)\b/.test(t))return 50;
+  if(/\b(a un cuarto|a la cuarta parte)\b/.test(t))return 25;
   const match=t.match(/\b(?:ponelo|ponela|pone|dejalo|dejala|ajusta|ajustame|fija|establece|setea|baja|bajalo|subi|subilo)\b.*\b(?:al|a|en)\s*(\d{1,3})\b/) || t.match(/\b(?:volumen|sonido)\s+(?:al|a|en)\s*(\d{1,3})\b/);
   if(!match)return null;
   const percent=Number(match[1]);
