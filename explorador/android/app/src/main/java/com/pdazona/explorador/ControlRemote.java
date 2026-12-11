@@ -48,6 +48,7 @@ final class ControlRemote {
     private volatile PairingSession pairing;
     private volatile RemoteSession remote;
     private volatile boolean closed;
+    private volatile boolean connecting;
 
     ControlRemote(Context context, Listener listener) {
         this.context = context.getApplicationContext();
@@ -94,7 +95,9 @@ final class ControlRemote {
                 prefs().edit().putString("paired_host", s.host).putString("server_fingerprint", fingerprint).putString("identity_type", "software").apply();
                 closePairing();
                 emit("paired", "Emparejamiento confirmado por el televisor. Iniciando el mando seguro…", s.host);
-                connectRemoteInternal(s.host, fingerprint, true);
+                connecting = true;
+                try { connectRemoteInternal(s.host, fingerprint, true); }
+                finally { connecting = false; }
             } catch (IllegalArgumentException e) {
                 emit("code_error", e.getMessage(), s.host);
             } catch (Exception e) {
@@ -104,15 +107,31 @@ final class ControlRemote {
         });
     }
 
+    boolean hasSavedPairing() {
+        return !prefs().getString("paired_host", "").trim().isEmpty()
+                && !prefs().getString("server_fingerprint", "").trim().isEmpty();
+    }
+
+    void reconnectSavedPairing() {
+        String host = prefs().getString("paired_host", "").trim();
+        if (!host.isEmpty()) connectPaired(host);
+    }
+
     void connectPaired(String host) {
+        if (host == null || host.trim().isEmpty() || isReady() || connecting) return;
+        connecting = true;
         io.execute(() -> {
-            String savedHost = prefs().getString("paired_host", "");
-            String fingerprint = prefs().getString("server_fingerprint", "");
-            if (!host.equals(savedHost) || fingerprint.isEmpty()) {
-                emit("pairing_required", "Este televisor todavía no está emparejado en NEXO.", host);
-                return;
+            try {
+                String savedHost = prefs().getString("paired_host", "");
+                String fingerprint = prefs().getString("server_fingerprint", "");
+                if (!host.equals(savedHost) || fingerprint.isEmpty()) {
+                    emit("pairing_required", "Este televisor todavía no está emparejado en NEXO.", host);
+                    return;
+                }
+                connectRemoteInternal(host, fingerprint, "software".equals(prefs().getString("identity_type", "legacy")));
+            } finally {
+                connecting = false;
             }
-            connectRemoteInternal(host, fingerprint, "software".equals(prefs().getString("identity_type", "legacy")));
         });
     }
 
