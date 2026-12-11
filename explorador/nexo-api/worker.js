@@ -156,10 +156,13 @@ function mayBeTvControlRequest(messages, controlAvailable=false) {
   const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|disminui|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|pausa|reanuda|reproduce|abri|abrime|mostra|guia|informacion|busca|buscame|buscar|escribi|escribe|youtube|netflix|entra|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|esta fuerte|esta alto|esta bajo|no se escucha|no escucho|se escucha fuerte)\b/.test(latest);
   return (controlAvailable && target) || (actionLanguage && (target || controlAvailable));
 }
-async function detectTvControlAction(env,messages,controlAvailable=false) {
+async function detectTvControlAction(env,messages,controlAvailable=false,reportedCapabilities=[]) {
+  const allowed = Array.isArray(reportedCapabilities) && reportedCapabilities.length
+    ? new Set(reportedCapabilities.map(item=>String(item?.action||"")))
+    : null;
   if(controlAvailable) {
     const direct=detectDirectTvAction(messages);
-    if(direct)return direct;
+    if(direct)return !allowed || allowed.has(direct.action) ? direct : null;
   }
   if(!mayBeTvControlRequest(messages,controlAvailable))return null;
   try {
@@ -172,6 +175,7 @@ async function detectTvControlAction(env,messages,controlAvailable=false) {
     if(!match)return null;
     const parsed=JSON.parse(match[0]);
     if(!parsed||!TV_ACTIONS.has(parsed.action))return null;
+    if(allowed && !allowed.has(parsed.action))return null;
     if(parsed.action==="digit"){const digit=Number(parsed.digit);if(!Number.isInteger(digit)||digit<0||digit>9)return null;return {action:"digit",digit,steps:1};}
     if(parsed.action==="launch_app"){const app=String(parsed.app||"").toLowerCase();return ["youtube","netflix"].includes(app)?{action:"launch_app",app}:null;}
     if(parsed.action==="search_youtube"){const query=String(parsed.query||"").trim();return query.length>=2&&query.length<=160?{action:"search_youtube",query}:null;}
@@ -345,7 +349,7 @@ export default {
         const controlAvailable = form.get("controlAvailable") === "true";
         let controlCapabilities = [];
         try { controlCapabilities = JSON.parse(String(form.get("controlCapabilities") || "[]")); } catch {}
-        const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }], controlAvailable);
+        const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }], controlAvailable, controlCapabilities);
         const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities);
         let pet = {};
         try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
@@ -392,7 +396,7 @@ export default {
       const petActionRequest = body.petActionRequest === "mute" || body.petActionRequest === "unmute" ? body.petActionRequest : null;
       const controlAvailable = body.controlAvailable === true;
       const controlCapabilities = Array.isArray(body.controlCapabilities) ? body.controlCapabilities : [];
-      const tvControlAction = await detectTvControlAction(env, conversation, controlAvailable);
+      const tvControlAction = await detectTvControlAction(env, conversation, controlAvailable, controlCapabilities);
       const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities);
 
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
