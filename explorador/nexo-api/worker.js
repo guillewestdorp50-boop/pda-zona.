@@ -289,7 +289,14 @@ function getTvControlContext(action,available,reportedCapabilities=[],messages=[
   if(action.action==="launch_app"||action.action==="search_youtube")return tools+"\nORDEN DETECTADA: el sistema enviará una solicitud de enlace al televisor. Informá que estás enviando la solicitud; NO afirmes que la aplicación abrió ni que la búsqueda terminó, porque este protocolo no confirma visualmente el resultado.";
   if(action.action==="type_text")return tools+"\nORDEN DETECTADA: el sistema intentará escribir en el campo de texto que esté enfocado en la TV. No afirmes que se escribió si el envío falla.";
   if(action.action==="set_volume")return tools+"\nORDEN DETECTADA: el sistema intentará establecer el volumen en "+String(action.percent)+"% de la escala real informada por el televisor. Confirmá solo que se envió la solicitud, no que el televisor confirmó el cambio.";
-  if(action.action==="volume_up"||action.action==="volume_down")return tools+volumeStatus+"\nORDEN DETECTADA: el sistema ajustará el volumen "+String(action.steps||1)+" puntos. Si el televisor admite nivel absoluto, calculará y enviará el nivel objetivo; si no, enviará pulsaciones graduales. El operador puede detener la tanda diciendo 'ahí está', 'así está bien' o 'pará'.";
+  if(action.action==="volume_up"||action.action==="volume_down") {
+    const amount=String(action.steps||1);
+    const unit=absoluteVolumeSupported?"puntos porcentuales":"pulsaciones de teclas";
+    const method=absoluteVolumeSupported
+      ?"El televisor admite nivel absoluto y se enviará el objetivo calculado."
+      :"El televisor no anunció ajuste absoluto; las pulsaciones son graduales y no equivalen necesariamente a puntos porcentuales.";
+    return tools+volumeStatus+"\nORDEN DETECTADA: "+amount+" "+unit+". "+method+" El operador puede detener la tanda diciendo 'ahí está', 'así está bien' o 'pará'.";
+  }
   return tools+"\nORDEN DETECTADA: el sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
 }
 export { normalizeControlText, detectDirectTvAction, mayBeTvControlRequest, detectTvControlAction, getTvControlContext, isAbsoluteVolumeTarget };
