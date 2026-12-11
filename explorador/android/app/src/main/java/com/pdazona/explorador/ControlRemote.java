@@ -171,6 +171,8 @@ final class ControlRemote {
                     sendFrame(c.out, outer(2, message(varintField(1, active))));
                     ready = true;
                 } else {
+                    Field volume = find(response, 50, 2);
+                    if (volume != null) applyVolumeInfo(s, volume);
                     Field ping = find(response, 8, 2);
                     if (ping != null) synchronized (c.out) { sendFrame(c.out, outer(9, message(varintField(1, (int) number(find(fields(ping.bytes), 1, 0)))))); }
                 }
@@ -189,6 +191,21 @@ final class ControlRemote {
         }
     }
 
+    private void applyVolumeInfo(RemoteSession s, Field volume) {
+        List<Field> info = fields(volume.bytes);
+        s.volumeDeviceId = (int) number(find(info, 1, 0));
+        s.volumeDeviceType = (int) number(find(info, 2, 0));
+        Field deviceName = find(info, 3, 2);
+        s.volumeDeviceName = deviceName == null ? "" : new String(deviceName.bytes, StandardCharsets.UTF_8);
+        s.volumeControl = (int) number(find(info, 4, 0));
+        s.volumeMin = (int) number(find(info, 5, 0));
+        s.volumeMax = (int) number(find(info, 6, 0));
+        s.volumeLevel = (int) number(find(info, 7, 0));
+        s.volumeMuted = number(find(info, 8, 0)) != 0;
+        s.volumeStateKnown = s.volumeMax > s.volumeMin && s.volumeLevel >= s.volumeMin && s.volumeLevel <= s.volumeMax;
+        emit("volume", "El televisor informó su nivel de volumen.", s.host);
+    }
+
     private void remoteReadLoop(RemoteSession s) {
         try {
             while (!closed && remote == s && !s.conn.socket.isClosed()) {
@@ -198,20 +215,7 @@ final class ControlRemote {
                     synchronized (s.conn.out) { sendFrame(s.conn.out, outer(9, message(varintField(1, (int) number(find(fields(ping.bytes), 1, 0)))))); }
                 }
                 Field volume = find(message, 50, 2);
-                if (volume != null) {
-                    List<Field> info = fields(volume.bytes);
-                    s.volumeDeviceId = (int) number(find(info, 1, 0));
-                    s.volumeDeviceType = (int) number(find(info, 2, 0));
-                    Field deviceName = find(info, 3, 2);
-                    s.volumeDeviceName = deviceName == null ? "" : new String(deviceName.bytes, StandardCharsets.UTF_8);
-                    s.volumeControl = (int) number(find(info, 4, 0));
-                    s.volumeMin = (int) number(find(info, 5, 0));
-                    s.volumeMax = (int) number(find(info, 6, 0));
-                    s.volumeLevel = (int) number(find(info, 7, 0));
-                    s.volumeMuted = number(find(info, 8, 0)) != 0;
-                    s.volumeStateKnown = s.volumeMax > s.volumeMin && s.volumeLevel >= s.volumeMin && s.volumeLevel <= s.volumeMax;
-                    emit("volume", "El televisor informó su nivel de volumen.", s.host);
-                }
+                if (volume != null) applyVolumeInfo(s, volume);
                 Field imeStatus = find(message, 20, 2);
                 if (imeStatus != null) {
                     List<Field> ime = fields(imeStatus.bytes);
