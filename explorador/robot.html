@@ -810,7 +810,12 @@ const NEXO_CONTROL_CAPABILITIES=[
  {action:"type_text",description:"Escribir texto en el campo activo del televisor"}
 ];
 function getNexoControlCapabilities(){
- return isNexoTvControlReady()?NEXO_CONTROL_CAPABILITIES:[];
+ if(!isNexoTvControlReady())return [];
+ return NEXO_CONTROL_CAPABILITIES.filter(item=>{
+  if(item.action==="launch_app"||item.action==="search_youtube")return !!(window.AndroidControl&&typeof window.AndroidControl.supportsAppLinks==="function"&&window.AndroidControl.supportsAppLinks());
+  if(item.action==="type_text")return !!(window.AndroidControl&&typeof window.AndroidControl.supportsTextInput==="function"&&window.AndroidControl.supportsTextInput());
+  return true;
+ });
 }
 function isNexoTvControlReady(){
  try{return !!(window.AndroidControl&&typeof window.AndroidControl.isReady==="function"&&window.AndroidControl.isReady());}catch(e){return false;}
