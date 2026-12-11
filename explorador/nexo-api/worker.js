@@ -103,7 +103,7 @@ function detectVoicePetAction(transcript) {
 }
 
 
-const TV_ACTIONS = new Set(["volume_up","volume_down","mute","unmute","power","home","back","menu","settings","channel_up","channel_down","input","play_pause","up","down","left","right","select","guide","info","digit","launch_app","search_youtube","type_text"]);
+const TV_ACTIONS = new Set(["volume_up","volume_down","set_volume","mute","unmute","power","home","back","menu","settings","channel_up","channel_down","input","play_pause","up","down","left","right","select","guide","info","digit","launch_app","search_youtube","type_text"]);
 function normalizeControlText(value) {
   return String(value || "").toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 }
@@ -130,6 +130,13 @@ function isAbsoluteVolumeTarget(text) {
   return /\b(?:al|a|en)\s*\d{1,3}\s*(?:por ciento|porciento)?\b/.test(t) ||
     /\b(?:volumen|sonido)\s+(?:en|al)\s*\d{1,3}\b/.test(t);
 }
+function parseAbsoluteVolumePercent(text) {
+  const t=normalizeControlText(text);
+  const match=t.match(/\b(?:ponelo|ponela|pone|dejalo|dejala|ajusta|ajustame|fija|establece|setea|baja|bajalo|subi|subilo)\b.*\b(?:al|a|en)\s*(\d{1,3})\b/) || t.match(/\b(?:volumen|sonido)\s+(?:al|a|en)\s*(\d{1,3})\b/);
+  if(!match)return null;
+  const percent=Number(match[1]);
+  return Number.isInteger(percent)&&percent>=0&&percent<=100?percent:null;
+}
 function hasVideoContext(messages) {
   return (Array.isArray(messages)?messages:[]).slice(-8).some(item =>
     /\b(youtube|netflix|video|videos|pelicula|serie|reproduciendo|reproduccion|reproductor|musica|cancion)\b/.test(normalizeControlText(item?.content||""))
@@ -151,6 +158,8 @@ function detectDirectTvAction(messages) {
   if(!latest)return null;
   const videoContext=hasVideoContext(recent);
   const direction=previousVolumeDirection(recent);
+  const absolutePercent=parseAbsoluteVolumePercent(latest);
+  if(absolutePercent!==null)return {action:"set_volume",percent:absolutePercent};
   if(isAbsoluteVolumeTarget(latest))return null;
 
   const searchMatch=latest.match(/\b(?:busca|buscame|buscar|mostrame|mostra|pone|poneme|quiero ver|quiero escuchar|reproducime|pasame)\b(.+?)\b(?:en youtube|en yt)\b/);
@@ -218,7 +227,7 @@ async function detectTvControlAction(env,messages,controlAvailable=false,reporte
   try {
     const context=(Array.isArray(messages)?messages:[]).slice(-8).map(item=>({role:item.role==="assistant"?"assistant":"user",content:String(item.content||"").slice(0,900)}));
     const result=await env.AI.run(MODEL,{messages:[
-      {role:"system",content:"Sos un intérprete de órdenes para el control remoto de un Android TV. Leé la conversación y decidí si el último mensaje del usuario pide ejecutar una acción sobre el televisor. Entendé español rioplatense coloquial, sin exigir palabras exactas: sinónimos, modismos, errores menores de transcripción y frases incompletas. Usá el contexto para referencias como 'un poquito más', 'ahí está', 'dale para atrás' o 'bajale otro toque'. Diferenciá retroceder dentro de un video de volver a la pantalla anterior usando el contexto. Si el usuario solo comenta, pregunta o no pide una acción inequívoca, devolvé action null. Nunca inventes acciones. Respondé SOLO JSON válido. Acciones permitidas: volume_up, volume_down, mute, unmute, power, home, back, menu, settings, channel_up, channel_down, input, play_pause, up, down, left, right, select, guide, info, digit, launch_app, search_youtube, type_text. Para digit agregá digit (0 a 9); para launch_app agregá app (youtube o netflix); para search_youtube agregá query; para type_text agregá text. Nunca inventes una app ni un texto que el usuario no pidió. No ejecutes una búsqueda si falta el término. Para volumen, steps significa cantidad de pulsaciones relativas, no porcentaje real; admití de 1 a 50 cuando el usuario lo indique claramente. Si pide un porcentaje absoluto como 'ponelo al 30%', devolvé action null: no podemos leer ni fijar el nivel absoluto real del televisor. steps para canales o flechas, entre 1 y 10. No devuelvas texto adicional."},
+      {role:"system",content:"Sos un intérprete de órdenes para el control remoto de un Android TV. Leé la conversación y decidí si el último mensaje del usuario pide ejecutar una acción sobre el televisor. Entendé español rioplatense coloquial, sin exigir palabras exactas: sinónimos, modismos, errores menores de transcripción y frases incompletas. Usá el contexto para referencias como 'un poquito más', 'ahí está', 'dale para atrás' o 'bajale otro toque'. Diferenciá retroceder dentro de un video de volver a la pantalla anterior usando el contexto. Si el usuario solo comenta, pregunta o no pide una acción inequívoca, devolvé action null. Nunca inventes acciones. Respondé SOLO JSON válido. Acciones permitidas: volume_up, volume_down, set_volume, mute, unmute, power, home, back, menu, settings, channel_up, channel_down, input, play_pause, up, down, left, right, select, guide, info, digit, launch_app, search_youtube, type_text. Para digit agregá digit (0 a 9); para launch_app agregá app (youtube o netflix); para search_youtube agregá query; para type_text agregá text; para set_volume agregá percent (0 a 100) solo si la capacidad está en el catálogo. Nunca inventes una app ni un texto que el usuario no pidió. No ejecutes una búsqueda si falta el término. Para volumen, steps significa cantidad de pulsaciones relativas, no porcentaje real; admití de 1 a 50 cuando el usuario lo indique claramente. Si pide un porcentaje absoluto como 'ponelo al 30%', devolvé set_volume con percent solo cuando set_volume figure en las capacidades; si no figura, devolvé action null porque no podemos establecer ese nivel. steps para canales o flechas, entre 1 y 10. No devuelvas texto adicional."},
       {role:"user",content:JSON.stringify(context)}
     ],max_tokens:120,temperature:0.1});
     const answer=extractAnswer(result), match=answer.match(/\{[\s\S]*\}/);
@@ -226,6 +235,7 @@ async function detectTvControlAction(env,messages,controlAvailable=false,reporte
     const parsed=JSON.parse(match[0]);
     if(!parsed||!TV_ACTIONS.has(parsed.action))return null;
     if(!allowed.has(parsed.action))return null;
+    if(parsed.action==="set_volume"){const percent=Number(parsed.percent);return Number.isInteger(percent)&&percent>=0&&percent<=100?{action:"set_volume",percent}:null;}
     if(parsed.action==="digit"){const digit=Number(parsed.digit);if(!Number.isInteger(digit)||digit<0||digit>9)return null;return {action:"digit",digit,steps:1};}
     if(parsed.action==="launch_app"){const app=String(parsed.app||"").toLowerCase();return ["youtube","netflix"].includes(app)?{action:"launch_app",app}:null;}
     if(parsed.action==="search_youtube"){const query=String(parsed.query||"").trim();return query.length>=2&&query.length<=160?{action:"search_youtube",query}:null;}
@@ -236,20 +246,26 @@ async function detectTvControlAction(env,messages,controlAvailable=false,reporte
   } catch(error){console.error("NEXO TV intent error:",String(error?.message||error).slice(0,240));return null;}
 }
 const TV_CAPABILITY_DESCRIPTIONS = {
-  volume_up:"subir volumen",volume_down:"bajar volumen",mute:"silenciar",unmute:"restaurar sonido",
+  volume_up:"subir volumen",volume_down:"bajar volumen",set_volume:"establecer un porcentaje absoluto de volumen",mute:"silenciar",unmute:"restaurar sonido",
   power:"encender o apagar",channel_up:"canal siguiente",channel_down:"canal anterior",digit:"seleccionar canal por número",
   home:"Inicio",back:"volver",menu:"menú",settings:"ajustes",up:"mover arriba",down:"mover abajo",
   left:"mover izquierda",right:"mover derecha",select:"aceptar o seleccionar",input:"cambiar entrada",
   play_pause:"reproducir o pausar",guide:"guía de programación",info:"información",launch_app:"abrir YouTube o Netflix mediante enlace de aplicación",search_youtube:"abrir resultados de búsqueda en YouTube",type_text:"escribir texto en el campo de entrada activo del televisor"
 };
-function getTvControlContext(action,available,reportedCapabilities=[],messages=[]) {
+function getTvControlContext(action,available,reportedCapabilities=[],messages=[],volumeInfo=null) {
   const reported = Array.isArray(reportedCapabilities)
     ? reportedCapabilities.map(item=>String(item?.action||"")).filter(name=>TV_ACTIONS.has(name))
     : [];
   const catalogue = reported.filter(name=>TV_CAPABILITY_DESCRIPTIONS[name])
     .map(name=>"- "+name+": "+TV_CAPABILITY_DESCRIPTIONS[name]).join("\n");
+  const absoluteVolumeSupported = reported.includes("set_volume");
   const absoluteVolumeRequested = (Array.isArray(messages)?messages:[]).slice(-2)
     .some(item=>item?.role==="user" && isAbsoluteVolumeTarget(item.content||""));
+  let volumeStatus = "";
+  if(volumeInfo && volumeInfo.available===true && Number.isFinite(Number(volumeInfo.level)) && Number.isFinite(Number(volumeInfo.min)) && Number.isFinite(Number(volumeInfo.max)) && Number(volumeInfo.max)>Number(volumeInfo.min)) {
+    const percent=Math.max(0,Math.min(100,Math.round((Number(volumeInfo.level)-Number(volumeInfo.min))*100/(Number(volumeInfo.max)-Number(volumeInfo.min)))));
+    volumeStatus = "\nVOLUMEN REAL INFORMADO POR EL TELEVISOR: "+percent+"% (nivel "+Number(volumeInfo.level)+" de "+Number(volumeInfo.max)+", mínimo "+Number(volumeInfo.min)+"). "+(volumeInfo.muted===true?"El sonido está silenciado.":"El sonido no está silenciado.")+" Este dato proviene del estado recibido por el protocolo local; no lo estimes ni lo contradigas.";
+  }
   if(!available) {
     if(!action)return "\n\nESTADO DE CONTROL: el mando del televisor no está conectado en este momento. No afirmes que podés ejecutar acciones ni inventes acceso. Si el operador pide controlar la TV, explicá que NEXO está intentando recuperar la conexión o que debe abrir CONTROL si no se restablece.";
     return "\n\nCONTROL DE TELEVISOR: el operador pidió una acción para la TV, pero el mando no está conectado. No afirmes haberla ejecutado. Informá brevemente que CONTROL no está conectado.";
@@ -257,13 +273,14 @@ function getTvControlContext(action,available,reportedCapabilities=[],messages=[
   const tools = catalogue
     ? "\n\nHERRAMIENTAS LOCALES AUTORIZADAS DE CONTROL (conexión autenticada activa):\n"+catalogue+"\nEl sistema Android ejecuta la acción estructurada devuelta por el intérprete. No inventes acciones fuera de este catálogo. Si el mensaje no contiene una orden inequívoca, conversá normalmente y no ejecutes nada."
     : "\n\nCONTROL ESTÁ CONECTADO, PERO NO INFORMÓ CAPACIDADES DISPONIBLES. No ejecutes ni prometas ninguna función hasta recibir capacidades reales.";
-  const volumeLimit = absoluteVolumeRequested
-    ? "\nLIMITACIÓN DE VOLUMEN: no hay lectura del nivel interno ni ajuste absoluto confirmado por este televisor. No inventes un porcentaje ni digas que quedó en un nivel exacto. Explicá que sí podés hacer ajustes relativos por cantidad de pulsaciones."
-    : "";
-  if(!action)return tools+volumeLimit;
+  const volumeLimit = absoluteVolumeRequested && !absoluteVolumeSupported
+    ? "\nLIMITACIÓN DE VOLUMEN: este televisor todavía no informó soporte para establecer un nivel absoluto. No inventes un porcentaje ni digas que quedó en un nivel exacto. Explicá que sí podés hacer ajustes relativos por cantidad de pulsaciones."
+    : absoluteVolumeRequested ? "\nEl televisor informó soporte para nivel absoluto. Usá set_volume para establecer el porcentaje pedido, sin afirmar éxito hasta que el envío local sea aceptado." : "";
+  if(!action)return tools+volumeStatus+volumeLimit;
   if(action.action==="launch_app"||action.action==="search_youtube")return tools+"\nORDEN DETECTADA: el sistema enviará una solicitud de enlace al televisor. Informá que estás enviando la solicitud; NO afirmes que la aplicación abrió ni que la búsqueda terminó, porque este protocolo no confirma visualmente el resultado.";
   if(action.action==="type_text")return tools+"\nORDEN DETECTADA: el sistema intentará escribir en el campo de texto que esté enfocado en la TV. No afirmes que se escribió si el envío falla.";
-  if(action.action==="volume_up"||action.action==="volume_down")return tools+"\nORDEN DETECTADA: el sistema enviará una tanda de "+String(action.steps||1)+" pulsaciones graduales de volumen. Es un ajuste relativo, NO una lectura del porcentaje real. El operador puede detener la tanda diciendo 'ahí está', 'así está bien' o 'pará'.";
+  if(action.action==="set_volume")return tools+"\nORDEN DETECTADA: el sistema intentará establecer el volumen en "+String(action.percent)+"% de la escala real informada por el televisor. Confirmá solo que se envió la solicitud, no que el televisor confirmó el cambio.";
+  if(action.action==="volume_up"||action.action==="volume_down")return tools+volumeStatus+"\nORDEN DETECTADA: el sistema ajustará el volumen "+String(action.steps||1)+" puntos. Si el televisor admite nivel absoluto, calculará y enviará el nivel objetivo; si no, enviará pulsaciones graduales. El operador puede detener la tanda diciendo 'ahí está', 'así está bien' o 'pará'.";
   return tools+"\nORDEN DETECTADA: el sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
 }
 export { normalizeControlText, detectDirectTvAction, mayBeTvControlRequest, detectTvControlAction, getTvControlContext, isAbsoluteVolumeTarget };
@@ -408,8 +425,10 @@ export default {
         const controlAvailable = form.get("controlAvailable") === "true";
         let controlCapabilities = [];
         try { controlCapabilities = JSON.parse(String(form.get("controlCapabilities") || "[]")); } catch {}
+        let controlVolume = null;
+        try { controlVolume = JSON.parse(String(form.get("controlVolume") || "null")); } catch {}
         const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }], controlAvailable, controlCapabilities);
-        const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities, [...priorMessages, { role: "user", content: transcript }]);
+        const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities, [...priorMessages, { role: "user", content: transcript }], controlVolume);
         let pet = {};
         try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
         const inferenceStartedAt = Date.now();
@@ -455,8 +474,9 @@ export default {
       const petActionRequest = body.petActionRequest === "mute" || body.petActionRequest === "unmute" ? body.petActionRequest : null;
       const controlAvailable = body.controlAvailable === true;
       const controlCapabilities = Array.isArray(body.controlCapabilities) ? body.controlCapabilities : [];
+      const controlVolume = body.controlVolume && typeof body.controlVolume === "object" ? body.controlVolume : null;
       const tvControlAction = await detectTvControlAction(env, conversation, controlAvailable, controlCapabilities);
-      const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities, conversation);
+      const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities, conversation, controlVolume);
 
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
         return json({ error: "No llegó un mensaje válido." }, 400);
