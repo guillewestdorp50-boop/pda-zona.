@@ -102,16 +102,17 @@ function detectVoicePetAction(transcript) {
   return null;
 }
 
+
 const TV_ACTIONS = new Set(["volume_up","volume_down","mute","unmute","power","home","back","menu","settings","channel_up","channel_down","input","play_pause","up","down","left","right","select","guide","info","digit"]);
 function normalizeControlText(value) {
-  return String(value || "").toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\\s+/g," ").trim();
+  return String(value || "").toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 }
 function mayBeTvControlRequest(messages) {
   const recent=(Array.isArray(messages)?messages:[]).slice(-8);
   const joined=normalizeControlText(recent.map(item=>item?.content||"").join(" "));
   const latest=normalizeControlText(recent[recent.length-1]?.content||"");
-  const target=/\\b(tele|televisor|television|noblex|tv|pantalla|control remoto|volumen|sonido|canal|hdmi|entrada|parlantes?)\\b/.test(joined);
-  const actionLanguage=/\\b(subi|subile|subilo|baja|bajale|bajalo|aumenta|aumentale|disminui|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|pausa|reanuda|reproduce|abri|mostra|guia|informacion|un poco mas|un poquito mas|otro poco|esta fuerte|esta alto|muy fuerte|muy alto|no se escucha|no escucho)\\b/.test(latest);
+  const target=/\b(tele|televisor|television|noblex|tv|pantalla|control remoto|volumen|sonido|canal|hdmi|entrada|parlantes?)\b/.test(joined);
+  const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|disminui|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|pausa|reanuda|reproduce|abri|mostra|guia|informacion|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|esta fuerte|esta alto|esta bajo|muy fuerte|muy alto|muy bajo|no se escucha|no escucho|se escucha fuerte)\b/.test(latest);
   return target && actionLanguage;
 }
 async function detectTvControlAction(env,messages) {
@@ -122,7 +123,7 @@ async function detectTvControlAction(env,messages) {
       {role:"system",content:"Sos un intérprete de órdenes para el control remoto de un Android TV. Leé la conversación y decidí si el último mensaje del usuario pide ejecutar una acción sobre el televisor. Entendé español rioplatense coloquial, sin exigir la palabra NEXO ni frases exactas. Usá el contexto para referencias como 'un poquito más', 'así está bien' o 'bajale otro toque'. Si el usuario solo comenta, pregunta, habla de otro dispositivo o no pide una acción inequívoca, devolvé action null. Nunca inventes ni ejecutes acciones por una pregunta informativa. Respondé SOLO JSON válido con action y steps; acciones permitidas: volume_up, volume_down, mute, unmute, power, home, back, menu, settings, channel_up, channel_down, input, play_pause, up, down, left, right, select, guide, info, digit. Para digit agregá digit entre 0 y 9. steps solo se usa para volumen/canales, entre 1 y 5. Un 'poquito' es 1; una subida/bajada normal 2; 'mucho' o 'al máximo/mínimo' hasta 5. No devuelvas texto adicional."},
       {role:"user",content:JSON.stringify(context)}
     ],max_tokens:100,temperature:0.1});
-    const answer=extractAnswer(result), match=answer.match(/\\{[\\s\\S]*\\}/);
+    const answer=extractAnswer(result), match=answer.match(/\{[\s\S]*\}/);
     if(!match)return null;
     const parsed=JSON.parse(match[0]);
     if(!parsed||!TV_ACTIONS.has(parsed.action))return null;
@@ -134,8 +135,8 @@ async function detectTvControlAction(env,messages) {
 }
 function getTvControlContext(action,available) {
   if(!action)return "";
-  if(!available)return "\\n\\nCONTROL DE TELEVISOR: El usuario dio una orden clara para la TV, pero el mando local no está conectado. No afirmes haber ejecutado nada. Explicá brevemente que primero hay que abrir CONTROL y conectar el televisor.";
-  return "\\n\\nCONTROL DE TELEVISOR: El usuario dio una orden clara para la TV. El sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
+  if(!available)return "\n\nCONTROL DE TELEVISOR: El usuario dio una orden clara para la TV, pero el mando local no está conectado. No afirmes haber ejecutado nada. Explicá brevemente que primero hay que abrir CONTROL y conectar el televisor.";
+  return "\n\nCONTROL DE TELEVISOR: El usuario dio una orden clara para la TV. El sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
 }
 
 export default {
