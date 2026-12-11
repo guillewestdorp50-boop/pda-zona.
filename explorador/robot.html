@@ -889,6 +889,7 @@ async function sendToNexo(text){
    history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");queueNexoVoiceReply(reply);return;
   }
  }catch(e){}
+ try{if(window.AndroidControl&&typeof window.AndroidControl.stopVolumeBurst==="function")window.AndroidControl.stopVolumeBurst();}catch(e){}
  if(busy)return;
  const chispaAction=detectChispaRequest(text);
  const command=String(text||"").trim().toLocaleLowerCase("es-AR");
@@ -1079,6 +1080,7 @@ function stopVoiceRecording(send){
  }
 }
 async function sendVoiceMessage(blob){
+ try{if(window.AndroidControl&&typeof window.AndroidControl.stopVolumeBurst==="function"&&window.AndroidControl.hasActiveVolumeBurst())window.AndroidControl.stopVolumeBurst();}catch(e){}
  const installId=(()=>{try{return window.AndroidApp&&window.AndroidApp.getInstallId?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})();
  if(!installId){voiceState.textContent='DISPOSITIVO NO IDENTIFICADO';return;}
  busy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · ESCUCHANDO AUDIO';
