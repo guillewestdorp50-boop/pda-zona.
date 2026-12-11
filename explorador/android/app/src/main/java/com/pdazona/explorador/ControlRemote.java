@@ -155,7 +155,12 @@ final class ControlRemote {
             remoteReadLoop(s);
         } catch (Exception e) {
             closeRemote();
-            emit("error", safeMessage(e, "No se pudo abrir el mando seguro. Puede ser necesario emparejar nuevamente."), host);
+            if (e instanceof SecurityException || e instanceof javax.net.ssl.SSLException) {
+                prefs().edit().remove("server_fingerprint").apply();
+                emit("pairing_required", "La identidad guardada ya no es aceptada por el televisor. Vamos a emparejarlo otra vez.", host);
+            } else {
+                emit("error", safeMessage(e, "No se pudo abrir el mando seguro. Puede ser necesario emparejar nuevamente."), host);
+            }
         }
     }
 
