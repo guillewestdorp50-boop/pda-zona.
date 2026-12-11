@@ -174,6 +174,12 @@ function detectDirectTvAction(messages, activeApp=null) {
     const aliases={"disney":"disney_plus","disney+":"disney_plus","disney plus":"disney_plus","pluto":"pluto_tv","prime video":"prime_video","amazon prime video":"prime_video","mlb tv":"mlb","youtube music":"youtube_music","google play store":"google_play_store","play store":"google_play_store","google play juegos":"google_play_games","google play games":"google_play_games","mercado play":"mercado_play","cien radios":"cien_radios"};
     return {action:"launch_app",app:aliases[name]||name.replace(/\s+/g,"_")};
   }
+  const explicitAppSearch=latest.match(/^(?:busca|buscame|buscar|mostrame|mostra|encontra|encontrame)\s+(.+)\s+en\s+(youtube|yt|netflix|pluto tv|pluto)$/);
+  if(explicitAppSearch){
+    const target=explicitAppSearch[2]==="yt"?"youtube":explicitAppSearch[2]==="pluto"?"pluto_tv":explicitAppSearch[2];
+    const query=explicitAppSearch[1].replace(/^(?:algo sobre|algo relacionado a|videos? de|un video de|resultados? de)\s*/,"").trim();
+    if(query.length>=2&&query.length<=160)return {action:target==="youtube"?"search_youtube":target==="netflix"?"search_netflix":"search_pluto",query};
+  }
   const searchPrefix=latest.match(/\b(?:busca|buscame|buscar)\s+en\s+(youtube|netflix|pluto tv|pluto)\s+(.+)$/);
   if(searchPrefix){
     const target=searchPrefix[1]==="pluto"?"pluto_tv":searchPrefix[1], query=searchPrefix[2].trim();
