@@ -191,7 +191,7 @@ final class ControlRemote {
         }
     }
 
-    private void applyVolumeInfo(RemoteSession s, Field volume) {
+    private void applyVolumeInfo(RemoteSession s, Field volume) throws Exception {
         List<Field> info = fields(volume.bytes);
         s.volumeDeviceId = (int) number(find(info, 1, 0));
         s.volumeDeviceType = (int) number(find(info, 2, 0));
