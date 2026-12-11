@@ -610,6 +610,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean isReady() {
             return controlRemote != null && controlRemote.isReady();
         }
+        @JavascriptInterface public boolean supportsAppLinks() {
+            return controlRemote != null && controlRemote.supportsAppLinks();
+        }
+        @JavascriptInterface public boolean supportsTextInput() {
+            return controlRemote != null && controlRemote.supportsTextInput();
+        }
         @JavascriptInterface public boolean sendKey(int keyCode) {
             return controlRemote != null && controlRemote.sendKey(keyCode);
         }
