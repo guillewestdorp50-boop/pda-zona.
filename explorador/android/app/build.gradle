@@ -1,4 +1,4 @@
-// NEXO 1.0.196: rama experimental JARVIS, sin tocar la versión estable.
+// NEXO 1.0.197: integración JARVIS para publicación.
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
@@ -23,8 +23,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 196
-        versionName '1.0.196'
+        versionCode 197
+        versionName '1.0.197'
     }
 
     signingConfigs {
