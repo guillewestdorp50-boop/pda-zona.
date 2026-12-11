@@ -176,6 +176,12 @@ function detectDirectTvAction(messages) {
   }
   const searchPrefix=latest.match(/\b(?:busca|buscame|buscar)\s+en youtube\s+(.+)$/);
   if(searchPrefix&&searchPrefix[1].trim().length>=2)return {action:"search_youtube",query:searchPrefix[1].trim().slice(0,160)};
+  const appMatch=latest.match(/\b(?:abri|abre|abrime|anda a|anda al|quiero ir a|quiero ver|entra a|entra en|entrar a|pone|poneme|inicia|inicia la app)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube|netflix|disney\s*\+?|disney plus|pluto tv|pluto|prime video|amazon prime video|mlb(?: tv)?|spotify|twitch|youtube music|google play store|play store|google play juegos|google play games|mercado play|cien radios)\b/);
+  if(appMatch){
+    const name=appMatch[1].replace(/\s+/g," ").trim();
+    const aliases={"disney":"disney_plus","disney+":"disney_plus","disney plus":"disney_plus","pluto":"pluto_tv","prime video":"prime_video","amazon prime video":"prime_video","mlb tv":"mlb","youtube music":"youtube_music","google play store":"google_play_store","play store":"google_play_store","google play juegos":"google_play_games","google play games":"google_play_games","mercado play":"mercado_play","cien radios":"cien_radios"};
+    return {action:"launch_app",app:aliases[name]||name.replace(/\s+/g,"_")};
+  }
   if(videoContext){
     const contextualSearch=latest.match(/\b(?:quiero escuchar|quiero ver|poneme|pone|reproducime|buscame|busca)\s+(.+)$/);
     if(contextualSearch && !/^(youtube|netflix)$/.test(contextualSearch[1].trim()) && !/\b(app|aplicacion|inicio|menu|configuracion)\b/.test(contextualSearch[1])){
@@ -183,12 +189,7 @@ function detectDirectTvAction(messages) {
       if(query.length>=2&&query.length<=120)return {action:"search_youtube",query};
     }
   }
-  const appMatch=latest.match(/\b(?:abri|abre|abrime|anda a|anda al|quiero ir a|quiero ver|entra a|entra en|entrar a|pone|poneme|inicia|inicia la app)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube|netflix|disney\s*\+?|disney plus|pluto tv|pluto|prime video|amazon prime video|mlb(?: tv)?|spotify|twitch|youtube music|google play store|play store|google play juegos|google play games|mercado play|cien radios)\b/);
-  if(appMatch){
-    const name=appMatch[1].replace(/\s+/g," ").trim();
-    const aliases={"disney":"disney_plus","disney+":"disney_plus","disney plus":"disney_plus","pluto":"pluto_tv","prime video":"prime_video","amazon prime video":"prime_video","mlb tv":"mlb","youtube music":"youtube_music","google play store":"google_play_store","play store":"google_play_store","google play juegos":"google_play_games","google play games":"google_play_games","mercado play":"mercado_play","cien radios":"cien_radios"};
-    return {action:"launch_app",app:aliases[name]||name.replace(/\s+/g,"_")};
-  }
+
   const textMatch=latest.match(/\b(?:escribi|escribe|pone en el buscador|tipea|teclea)\s+(.+)$/);
   if(textMatch&&textMatch[1].trim().length<=160)return {action:"type_text",text:textMatch[1].trim()};
 
