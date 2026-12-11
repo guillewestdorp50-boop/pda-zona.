@@ -107,16 +107,50 @@ const TV_ACTIONS = new Set(["volume_up","volume_down","mute","unmute","power","h
 function normalizeControlText(value) {
   return String(value || "").toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 }
-function mayBeTvControlRequest(messages) {
+function previousVolumeDirection(messages) {
+  const recent=(Array.isArray(messages)?messages:[]).slice(-8,-1).filter(item=>item?.role==="user");
+  for(let i=recent.length-1;i>=0;i--){
+    const text=normalizeControlText(recent[i]?.content||"");
+    if(/\b(subi|subile|subilo|sube|subime|aumenta|aumentale|mas alto|mas fuerte|subi el volumen|subi la tele)\b/.test(text))return "volume_up";
+    if(/\b(baja|bajale|bajalo|bajame|disminui|mas bajo|menos volumen|menos fuerte|esta fuerte|muy fuerte|baja el volumen|baja la tele)\b/.test(text))return "volume_down";
+  }
+  return null;
+}
+function detectDirectTvAction(messages) {
+  const recent=(Array.isArray(messages)?messages:[]).slice(-8);
+  const latest=normalizeControlText(recent[recent.length-1]?.content||"");
+  if(!latest)return null;
+  const direction=previousVolumeDirection(recent);
+  const repeat= /\b(un poquito mas|un poco mas|un toque mas|otro poquito|otro poco|un cachito mas|un pelin mas|un poco|un poquito|un toque)\b/.test(latest);
+  if(repeat && direction && /^(un poquito mas|un poco mas|un toque mas|otro poquito|otro poco|un cachito mas|un pelin mas|un poco|un poquito|un toque)$/.test(latest))return {action:direction,steps:1};
+  if(/\b(silencio|pone en silencio|ponela en silencio|ponelo en silencio|mute|mutea|saca el sonido|quita el sonido)\b/.test(latest))return {action:"mute",steps:1};
+  if(/\b(volve a dar sonido|volvé a dar sonido|activa el sonido|activa sonido|saca el mute|desmutea)\b/.test(latest))return {action:"unmute",steps:1};
+  if(/\b(apaga|apagale|apagalo|apagala|apagar) (la )?(tele|television|televisor|tv)\b/.test(latest) || /\b(apaga la pantalla)\b/.test(latest))return {action:"power",steps:1};
+  if(/\b(prende|prend(e|ela|elo)|enciende|encende) (la )?(tele|television|televisor|tv)\b/.test(latest))return {action:"power",steps:1};
+  if(/\b(subi|subile|subilo|subime|sube|aumenta|aumentale)\b/.test(latest) &&
+     (/\b(tele|television|televisor|tv|volumen|sonido|audio|parlantes?)\b/.test(latest)||/\b(un poquito|un poco|un toque|mas|al maximo)\b/.test(latest)||direction==="volume_up"&&repeat))return {action:"volume_up",steps:/\b(mucho|al maximo|a fondo|todo)\b/.test(latest)?4:1};
+  if(/\b(baja|bajale|bajalo|bajame|disminui|sacale)\b/.test(latest) &&
+     (/\b(tele|television|televisor|tv|volumen|sonido|audio|parlantes?)\b/.test(latest)||/\b(un poquito|un poco|un toque|mas|al minimo)\b/.test(latest)||direction==="volume_down"&&repeat))return {action:"volume_down",steps:/\b(mucho|al minimo|a fondo|todo)\b/.test(latest)?4:1};
+  if(/\b(esta muy fuerte|esta fuerte|se escucha fuerte|suena fuerte|muy alto|demasiado alto|bastante alto|esta muy alto)\b/.test(latest))return {action:"volume_down",steps:1};
+  if(/\b(esta muy bajo|esta bajo|no se escucha|se escucha bajito|muy despacio|demasiado bajo)\b/.test(latest))return {action:"volume_up",steps:1};
+  if(/\b(canal siguiente|pasa al siguiente canal|cambia de canal|otro canal|subi un canal)\b/.test(latest))return {action:"channel_up",steps:1};
+  if(/\b(canal anterior|canal de antes|baja un canal|canal para atras)\b/.test(latest))return {action:"channel_down",steps:1};
+  return null;
+}
+function mayBeTvControlRequest(messages, controlAvailable=false) {
   const recent=(Array.isArray(messages)?messages:[]).slice(-8);
   const joined=normalizeControlText(recent.map(item=>item?.content||"").join(" "));
   const latest=normalizeControlText(recent[recent.length-1]?.content||"");
   const target=/\b(tele|televisor|television|noblex|tv|pantalla|control remoto|volumen|sonido|canal|hdmi|entrada|parlantes?)\b/.test(joined);
-  const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|disminui|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|pausa|reanuda|reproduce|abri|mostra|guia|informacion|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|esta fuerte|esta alto|esta bajo|muy fuerte|muy alto|muy bajo|no se escucha|no escucho|se escucha fuerte)\b/.test(latest);
-  return target && actionLanguage;
+  const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|disminui|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|pausa|reanuda|reproduce|abri|mostra|guia|informacion|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|esta fuerte|esta alto|esta bajo|no se escucha|no escucho|se escucha fuerte)\b/.test(latest);
+  return actionLanguage && (target || controlAvailable);
 }
-async function detectTvControlAction(env,messages) {
-  if(!mayBeTvControlRequest(messages))return null;
+async function detectTvControlAction(env,messages,controlAvailable=false) {
+  if(controlAvailable) {
+    const direct=detectDirectTvAction(messages);
+    if(direct)return direct;
+  }
+  if(!mayBeTvControlRequest(messages,controlAvailable))return null;
   try {
     const context=(Array.isArray(messages)?messages:[]).slice(-8).map(item=>({role:item.role==="assistant"?"assistant":"user",content:String(item.content||"").slice(0,900)}));
     const result=await env.AI.run(MODEL,{messages:[
@@ -277,7 +311,7 @@ export default {
         const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
         const petActionRequest = detectVoicePetAction(transcript);
         const controlAvailable = form.get("controlAvailable") === "true";
-        const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }]);
+        const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }], controlAvailable);
         const tvControlContext = getTvControlContext(tvControlAction, controlAvailable);
         let pet = {};
         try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
@@ -323,7 +357,7 @@ export default {
       const pet = body.pet && typeof body.pet === "object" ? body.pet : {};
       const petActionRequest = body.petActionRequest === "mute" || body.petActionRequest === "unmute" ? body.petActionRequest : null;
       const controlAvailable = body.controlAvailable === true;
-      const tvControlAction = await detectTvControlAction(env, conversation);
+      const tvControlAction = await detectTvControlAction(env, conversation, controlAvailable);
       const tvControlContext = getTvControlContext(tvControlAction, controlAvailable);
 
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
