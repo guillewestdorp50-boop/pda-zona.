@@ -552,7 +552,7 @@ public class MainActivity extends Activity {
                     String quoted = JSONObject.quote(payload);
                     runOnUiThread(() -> {
                         if (webView != null) webView.evaluateJavascript(
-                            "if(window.onControlDiscovery){window.onControlDiscovery(JSON.parse(" + quoted + "));}", null);
+                            "(function(){var f=document.getElementById('nexoControlFrame');if(f&&f.contentWindow){f.contentWindow.postMessage({channel:'nexo.control.v1',type:'control:discovery-result',payload:JSON.parse(" + quoted + ")},'*');}})();", null);
                     });
                 });
                 controlDiscovery.discover();
@@ -565,7 +565,7 @@ public class MainActivity extends Activity {
                     String quoted = JSONObject.quote(payload);
                     runOnUiThread(() -> {
                         if (webView != null) webView.evaluateJavascript(
-                            "if(window.onControlDiscovery){window.onControlDiscovery(JSON.parse(" + quoted + "));}", null);
+                            "(function(){var f=document.getElementById('nexoControlFrame');if(f&&f.contentWindow){f.contentWindow.postMessage({channel:'nexo.control.v1',type:'control:discovery-result',payload:JSON.parse(" + quoted + ")},'*');}})();", null);
                     });
                 });
                 controlDiscovery.probe(host);
