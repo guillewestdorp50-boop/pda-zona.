@@ -19,6 +19,8 @@ test("volume commands understand Spanish number words and colloquial intensity",
   assert.deepEqual(detectDirectTvAction([user("Bajalo cuatro puntos")]), { action: "volume_down", steps: 4 });
   assert.deepEqual(detectDirectTvAction([user("Subí bastante el sonido")]), { action: "volume_up", steps: 5 });
   assert.deepEqual(detectDirectTvAction([user("Bajá un toque el volumen")]), { action: "volume_down", steps: 1 });
+  assert.deepEqual(detectDirectTvAction([user("Más fuerte")]), { action: "volume_up", steps: 1 });
+  assert.deepEqual(detectDirectTvAction([user("Bajalo un toque")]), { action: "volume_down", steps: 1 });
 });
 
 test("absolute volume targets are not faked as relative key presses", () => {
