@@ -159,7 +159,7 @@ final class ControlRemote {
             RemoteSession s = new RemoteSession(host, c, active);
             remote = s;
             byte[] deviceInfo = message(stringField(1, "NEXO"), stringField(2, "OpenAI"), varintField(3, 1),
-                    stringField(4, android.os.Build.VERSION.RELEASE), stringField(5, "NEXO"), stringField(6, "1.0.208"));
+                    stringField(4, android.os.Build.VERSION.RELEASE), stringField(5, "NEXO"), stringField(6, "1.0.209"));
             byte[] config = message(varintField(1, active), bytesField(2, deviceInfo));
             sendFrame(c.out, outer(1, config));
             boolean ready = false;
