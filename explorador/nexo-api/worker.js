@@ -179,10 +179,13 @@ function detectDirectTvAction(messages, activeApp=null) {
     const target=searchPrefix[1]==="pluto"?"pluto_tv":searchPrefix[1], query=searchPrefix[2].trim();
     if(query.length>=2&&query.length<=160)return {action:target==="youtube"?"search_youtube":target==="netflix"?"search_netflix":"search_pluto",query};
   }
-  const searchMatch=latest.match(/\b(?:busca|buscame|buscar|mostrame|mostra|encontra|encontrame)\s+(.+?)(?:\s+en\s+(youtube|yt|netflix|pluto tv|pluto))?$/);
-  if(searchMatch){
-    const query=searchMatch[1].replace(/^\s*(?:algo sobre|algo relacionado a|videos? de|un video de|resultados? de)\s*/,"").trim();
-    const named=(searchMatch[2]||"").trim();
+  const searchStart=latest.match(/^(?:busca|buscame|buscar|mostrame|mostra|encontra|encontrame)\s+(.+)$/);
+  if(searchStart){
+    let raw=searchStart[1].trim();
+    const namedMatch=raw.match(/\s+en\s+(youtube|yt|netflix|pluto tv|pluto)$/);
+    const named=namedMatch?namedMatch[1]:"";
+    if(namedMatch)raw=raw.slice(0,namedMatch.index).trim();
+    const query=raw.replace(/^(?:algo sobre|algo relacionado a|videos? de|un video de|resultados? de)\s*/,"").trim();
     const explicit=named==="yt"?"youtube":named==="pluto"?"pluto_tv":named;
     const active=String(activeApp||"").toLowerCase();
     const target=explicit||(["youtube","netflix","pluto_tv"].includes(active)?active:null);
