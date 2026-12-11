@@ -143,14 +143,14 @@ final class ControlRemote {
                 c.close();
                 throw new SecurityException("El certificado del televisor cambió. Por seguridad, hay que emparejarlo nuevamente.");
             }
-            RemoteSession s = new RemoteSession(host, c, active);
-            remote = s;
             byte[] first = readFrame(c.in);
             List<Field> outer = fields(first);
             Field configure = find(outer, 1, 2);
             if (configure == null) throw new IllegalStateException("El televisor no inició la sesión de mando.");
             int tvFeatures = (int) number(find(fields(configure.bytes), 1, 0));
             int active = FEATURES & tvFeatures;
+            RemoteSession s = new RemoteSession(host, c, active);
+            remote = s;
             byte[] deviceInfo = message(stringField(1, "NEXO"), stringField(2, "OpenAI"), varintField(3, 1),
                     stringField(4, android.os.Build.VERSION.RELEASE), stringField(5, "NEXO"), stringField(6, "1.0.208"));
             byte[] config = message(varintField(1, active), bytesField(2, deviceInfo));
