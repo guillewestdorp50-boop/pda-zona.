@@ -56,6 +56,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
+    private ControlDiscovery controlDiscovery;
     private PermissionRequest pendingAudioPermissionRequest;
     private MediaRecorder nativeAudioRecorder;
     private File nativeAudioFile;
@@ -202,6 +203,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new AudioBridge(), "AndroidAudio");
         webView.addJavascriptInterface(new AppBridge(), "AndroidApp");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
+        webView.addJavascriptInterface(new ControlBridge(), "AndroidControl");
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
@@ -540,6 +542,40 @@ public class MainActivity extends Activity {
             return info.versionName == null ? "1.0.0" : info.versionName;
         } catch (Exception e) { return "1.0.0"; }
     }
+
+    /** Bridge exclusivo del módulo CONTROL: descubrimiento y prueba de puertos LAN. */
+    private final class ControlBridge {
+        @JavascriptInterface public void discover() {
+            runOnUiThread(() -> {
+                if (controlDiscovery != null) controlDiscovery.close();
+                controlDiscovery = new ControlDiscovery(MainActivity.this, payload -> {
+                    String quoted = JSONObject.quote(payload);
+                    runOnUiThread(() -> {
+                        if (webView != null) webView.evaluateJavascript(
+                            "if(window.onControlDiscovery){window.onControlDiscovery(JSON.parse(" + quoted + "));}", null);
+                    });
+                });
+                controlDiscovery.discover();
+            });
+        }
+        @JavascriptInterface public void probe(String host) {
+            runOnUiThread(() -> {
+                if (controlDiscovery != null) controlDiscovery.close();
+                controlDiscovery = new ControlDiscovery(MainActivity.this, payload -> {
+                    String quoted = JSONObject.quote(payload);
+                    runOnUiThread(() -> {
+                        if (webView != null) webView.evaluateJavascript(
+                            "if(window.onControlDiscovery){window.onControlDiscovery(JSON.parse(" + quoted + "));}", null);
+                    });
+                });
+                controlDiscovery.probe(host);
+            });
+        }
+        @JavascriptInterface public void cancel() {
+            runOnUiThread(() -> { if (controlDiscovery != null) controlDiscovery.cancel(); });
+        }
+    }
+
     private final class AppBridge {
         @JavascriptInterface public void exit() { runOnUiThread(() -> finish()); }
         @JavascriptInterface public String getInstallId() {
@@ -1027,6 +1063,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         stopVoiceSession(false);
+        if (controlDiscovery != null) { controlDiscovery.close(); controlDiscovery = null; }
         replyHandler.removeCallbacks(replyProgress);
         if (replyPlayer != null) { try { replyPlayer.release(); } catch (Exception ignored) {} replyPlayer = null; }
         releaseNativeAudioRecorder();
@@ -1038,6 +1075,7 @@ public class MainActivity extends Activity {
             webView.removeJavascriptInterface("AndroidSpeech");
             webView.removeJavascriptInterface("AndroidAudio");
             webView.removeJavascriptInterface("AndroidUpdater");
+            webView.removeJavascriptInterface("AndroidControl");
             webView.destroy();
             webView = null;
         }
