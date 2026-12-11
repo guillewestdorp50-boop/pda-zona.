@@ -25,6 +25,9 @@ test("absolute volume targets are not faked as relative key presses", () => {
   assert.equal(isAbsoluteVolumeTarget("Ponelo al 30%"), true);
   assert.deepEqual(detectDirectTvAction([user("Ponelo al 30%")]), { action: "set_volume", percent: 30 });
   assert.deepEqual(detectDirectTvAction([user("Bajá el volumen a 30")]), { action: "set_volume", percent: 30 });
+  assert.deepEqual(detectDirectTvAction([user("Dejalo a la mitad")]), { action: "set_volume", percent: 50 });
+  assert.deepEqual(detectDirectTvAction([user("Subilo al máximo")]), { action: "set_volume", percent: 100 });
+  assert.deepEqual(detectDirectTvAction([user("Bajalo al mínimo")]), { action: "set_volume", percent: 0 });
 });
 
 test("short follow-up volume phrases inherit the previous direction", () => {
