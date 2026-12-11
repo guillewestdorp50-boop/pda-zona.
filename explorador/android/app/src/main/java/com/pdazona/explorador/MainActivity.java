@@ -45,7 +45,6 @@ import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import androidx.webkit.WebViewAssetLoader;
-import com.pdazona.explorador.tvremote.TvRemoteController;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
 import java.io.File;
@@ -57,7 +56,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
-    private TvRemoteController tvRemoteController;
     private PermissionRequest pendingAudioPermissionRequest;
     private MediaRecorder nativeAudioRecorder;
     private File nativeAudioFile;
@@ -204,11 +202,6 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new AudioBridge(), "AndroidAudio");
         webView.addJavascriptInterface(new AppBridge(), "AndroidApp");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
-        tvRemoteController = new TvRemoteController(this, (event, message) -> {
-            if (webView != null) webView.evaluateJavascript("if(window.onNexoTvEvent)window.onNexoTvEvent(" + JSONObject.quote(event) + "," + JSONObject.quote(message) + ")", null);
-            return kotlin.Unit.INSTANCE;
-        });
-        webView.addJavascriptInterface(new TvBridge(), "AndroidTV");
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
@@ -575,15 +568,6 @@ public class MainActivity extends Activity {
                 return target.isFile() && target.length() > 0;
             } catch (Exception error) { return false; }
         }
-    }
-    private final class TvBridge {
-        @JavascriptInterface public String getSavedHost() { return tvRemoteController == null ? "" : tvRemoteController.savedHost(); }
-        @JavascriptInterface public void pair(String host) { if (tvRemoteController != null) tvRemoteController.pair(host); }
-        @JavascriptInterface public void submitCode(String code) { if (tvRemoteController != null) tvRemoteController.submitCode(code); }
-        @JavascriptInterface public void connect() { if (tvRemoteController != null) tvRemoteController.connect(); }
-        @JavascriptInterface public void key(String name) { if (tvRemoteController != null) tvRemoteController.key(name); }
-        @JavascriptInterface public void launchApp(String name) { if (tvRemoteController != null) tvRemoteController.launchApp(name); }
-        @JavascriptInterface public void disconnect() { if (tvRemoteController != null) tvRemoteController.disconnect(); }
     }
     private void notifyNexoSpeech(String callback) {
         runOnUiThread(() -> {
@@ -1050,9 +1034,7 @@ public class MainActivity extends Activity {
         if (downloadReceiver != null) {
             try { unregisterReceiver(downloadReceiver); } catch (Exception ignored) {}
         }
-        if (tvRemoteController != null) { tvRemoteController.close(); tvRemoteController = null; }
         if (webView != null) {
-            webView.removeJavascriptInterface("AndroidTV");
             webView.removeJavascriptInterface("AndroidSpeech");
             webView.removeJavascriptInterface("AndroidAudio");
             webView.removeJavascriptInterface("AndroidUpdater");
