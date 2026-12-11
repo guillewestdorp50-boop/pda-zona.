@@ -41,7 +41,7 @@ final class ControlRemote {
     interface Listener { void onEvent(String json); }
     private static final String KEY_ALIAS = "nexo_control_remote_identity";
     private static final String PREFS = "nexo_control_remote";
-    private static final int FEATURES = 1 | 2 | 4 | 32 | 64;
+    private static final int FEATURES = 1 | 2 | 4 | 32 | 64 | 512;
     private final Context context;
     private final Listener listener;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -143,16 +143,16 @@ final class ControlRemote {
                 c.close();
                 throw new SecurityException("El certificado del televisor cambió. Por seguridad, hay que emparejarlo nuevamente.");
             }
-            RemoteSession s = new RemoteSession(host, c);
-            remote = s;
             byte[] first = readFrame(c.in);
             List<Field> outer = fields(first);
             Field configure = find(outer, 1, 2);
             if (configure == null) throw new IllegalStateException("El televisor no inició la sesión de mando.");
             int tvFeatures = (int) number(find(fields(configure.bytes), 1, 0));
             int active = FEATURES & tvFeatures;
+            RemoteSession s = new RemoteSession(host, c, active);
+            remote = s;
             byte[] deviceInfo = message(stringField(1, "NEXO"), stringField(2, "OpenAI"), varintField(3, 1),
-                    stringField(4, android.os.Build.VERSION.RELEASE), stringField(5, "NEXO"), stringField(6, "1.0.205"));
+                    stringField(4, android.os.Build.VERSION.RELEASE), stringField(5, "NEXO"), stringField(6, "1.0.208"));
             byte[] config = message(varintField(1, active), bytesField(2, deviceInfo));
             sendFrame(c.out, outer(1, config));
             boolean ready = false;
@@ -190,6 +190,17 @@ final class ControlRemote {
                 if (ping != null) {
                     synchronized (s.conn.out) { sendFrame(s.conn.out, outer(9, message(varintField(1, (int) number(find(fields(ping.bytes), 1, 0)))))); }
                 }
+                Field imeStatus = find(message, 20, 2);
+                if (imeStatus != null) {
+                    List<Field> ime = fields(imeStatus.bytes);
+                    s.imeFieldFocused = find(ime, 2, 2) != null;
+                }
+                Field imeBatch = find(message, 21, 2);
+                if (imeBatch != null) {
+                    List<Field> ime = fields(imeBatch.bytes);
+                    s.imeCounter = (int) number(find(ime, 1, 0));
+                    s.imeFieldCounter = (int) number(find(ime, 2, 0));
+                }
                 Field error = find(message, 3, 2);
                 if (error != null) throw new IllegalStateException("El televisor cerró la sesión de mando.");
             }
@@ -205,6 +216,14 @@ final class ControlRemote {
         RemoteSession s = remote;
         return s != null && s.ready && !s.conn.socket.isClosed();
     }
+    boolean supportsAppLinks() {
+        RemoteSession s = remote;
+        return s != null && s.ready && (s.activeFeatures & 512) != 0;
+    }
+    boolean supportsTextInput() {
+        RemoteSession s = remote;
+        return s != null && s.ready && (s.activeFeatures & 4) != 0 && s.imeFieldFocused;
+    }
 
     boolean sendKey(int keyCode) {
         RemoteSession s = remote;
@@ -213,6 +232,42 @@ final class ControlRemote {
             synchronized (s.conn.out) {
                 sendFrame(s.conn.out, outer(10, message(varintField(1, keyCode), varintField(2, 3))));
             }
+            return true;
+        } catch (Exception e) {
+            closeRemote();
+            emit("disconnected", "Se perdió la conexión con el televisor.", s.host);
+            return false;
+        }
+    }
+
+    boolean launchApp(String appLink) {
+        RemoteSession s = remote;
+        if (s == null || !s.ready || s.conn.socket.isClosed() || (s.activeFeatures & 512) == 0) return false;
+        if (appLink == null || appLink.trim().isEmpty() || appLink.length() > 2048) return false;
+        try {
+            synchronized (s.conn.out) {
+                sendFrame(s.conn.out, outer(90, message(stringField(1, appLink.trim()))));
+            }
+            return true;
+        } catch (Exception e) {
+            closeRemote();
+            emit("disconnected", "Se perdió la conexión con el televisor.", s.host);
+            return false;
+        }
+    }
+
+    boolean sendText(String text) {
+        RemoteSession s = remote;
+        if (s == null || !s.ready || s.conn.socket.isClosed() || (s.activeFeatures & 4) == 0 || !s.imeFieldFocused) return false;
+        if (text == null || text.trim().isEmpty() || text.length() > 240) return false;
+        String clean = text.replaceAll("[\\p{Cntrl}]", "").trim();
+        if (clean.isEmpty()) return false;
+        try {
+            int cursor = clean.length() - 1;
+            byte[] textObject = message(varintField(1, cursor), varintField(2, cursor), stringField(3, clean));
+            byte[] editInfo = message(varintField(1, 1), bytesField(2, textObject));
+            byte[] batch = message(varintField(1, s.imeCounter), varintField(2, s.imeFieldCounter), bytesField(3, editInfo));
+            synchronized (s.conn.out) { sendFrame(s.conn.out, outer(21, batch)); }
             return true;
         } catch (Exception e) {
             closeRemote();
@@ -251,8 +306,11 @@ final class ControlRemote {
         PairingSession(String host, TlsConnection conn) { this.host = host; this.conn = conn; }
     }
     private static final class RemoteSession {
-        final String host; final TlsConnection conn; volatile boolean ready;
-        RemoteSession(String host, TlsConnection conn) { this.host = host; this.conn = conn; }
+        final String host; final TlsConnection conn; final int activeFeatures;
+        volatile boolean ready; volatile boolean imeFieldFocused; volatile int imeCounter; volatile int imeFieldCounter;
+        RemoteSession(String host, TlsConnection conn, int activeFeatures) {
+            this.host = host; this.conn = conn; this.activeFeatures = activeFeatures;
+        }
     }
     private static final class TlsConnection {
         final SSLSocket socket; final InputStream in; final OutputStream out; final X509Certificate serverCertificate; final X509Certificate clientCertificate;

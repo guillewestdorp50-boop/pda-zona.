@@ -1,6 +1,7 @@
 // NEXO 1.0.164: controles silenciosos de Chispa y escala mediana.
 // NEXO 1.0.206: interpretación directa de órdenes cotidianas para CONTROL.
 // NEXO 1.0.207: reconexión automática de CONTROL al reanudar la aplicación.
+// NEXO 1.0.208: lanzamiento de apps, búsqueda YouTube e ingreso IME mediante Android TV Remote v2.
 plugins { id 'com.android.application' }
 
 android {
@@ -11,8 +12,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 207
-        versionName '1.0.207'
+        versionCode 208
+        versionName '1.0.208'
     }
 
     signingConfigs {
