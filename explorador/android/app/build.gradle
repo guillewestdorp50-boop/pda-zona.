@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 199
-        versionName '1.0.199'
+        versionCode 200
+        versionName '1.0.200'
     }
 
     signingConfigs {
@@ -40,6 +40,8 @@ tasks.register('copyExplorerAssets', Copy) {
     from("$rootDir/../nexo-motion.js")
     from("$rootDir/../nexo-pets.js")
     from("$rootDir/../three.min.js")
+    // CONTROL se empaqueta dentro de assets/control para que WebViewAssetLoader lo sirva localmente.
+    from("$rootDir/../control") { into "control" }
     from("$rootDir/../models") { into "models" }
     into("$projectDir/src/main/assets")
 }
