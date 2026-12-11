@@ -128,7 +128,7 @@ function detectDirectTvAction(messages) {
   }
   const searchPrefix=latest.match(/\b(?:busca|buscame|buscar)\s+en youtube\s+(.+)$/);
   if(searchPrefix&&searchPrefix[1].trim().length>=2)return {action:"search_youtube",query:searchPrefix[1].trim().slice(0,160)};
-  const appMatch=latest.match(/\b(?:abri|abrime|anda a|anda al|entra a|entra en|pone|poneme|inicia)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube|netflix)\b/);
+  const appMatch=latest.match(/\b(?:abri|abre|abrime|anda a|anda al|quiero ir a|entra a|entra en|pone|poneme|inicia)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube|netflix)\b/);
   if(appMatch)return {action:"launch_app",app:appMatch[1]};
   const textMatch=latest.match(/\b(?:escribi|escribe|pone en el buscador)\s+(.+)$/);
   if(textMatch&&textMatch[1].trim().length<=160)return {action:"type_text",text:textMatch[1].trim()};
