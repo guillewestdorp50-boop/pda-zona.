@@ -190,6 +190,11 @@ final class ControlRemote {
                 if (ping != null) {
                     synchronized (s.conn.out) { sendFrame(s.conn.out, outer(9, message(varintField(1, (int) number(find(fields(ping.bytes), 1, 0)))))); }
                 }
+                Field imeStatus = find(message, 20, 2);
+                if (imeStatus != null) {
+                    List<Field> ime = fields(imeStatus.bytes);
+                    s.imeFieldFocused = find(ime, 2, 2) != null;
+                }
                 Field imeBatch = find(message, 21, 2);
                 if (imeBatch != null) {
                     List<Field> ime = fields(imeBatch.bytes);
@@ -210,6 +215,14 @@ final class ControlRemote {
     boolean isReady() {
         RemoteSession s = remote;
         return s != null && s.ready && !s.conn.socket.isClosed();
+    }
+    boolean supportsAppLinks() {
+        RemoteSession s = remote;
+        return s != null && s.ready && (s.activeFeatures & 512) != 0;
+    }
+    boolean supportsTextInput() {
+        RemoteSession s = remote;
+        return s != null && s.ready && (s.activeFeatures & 4) != 0;
     }
 
     boolean sendKey(int keyCode) {
@@ -245,7 +258,7 @@ final class ControlRemote {
 
     boolean sendText(String text) {
         RemoteSession s = remote;
-        if (s == null || !s.ready || s.conn.socket.isClosed() || (s.activeFeatures & 4) == 0) return false;
+        if (s == null || !s.ready || s.conn.socket.isClosed() || (s.activeFeatures & 4) == 0 || !s.imeFieldFocused) return false;
         if (text == null || text.trim().isEmpty() || text.length() > 240) return false;
         String clean = text.replaceAll("[\\p{Cntrl}]", "").trim();
         if (clean.isEmpty()) return false;
@@ -294,7 +307,7 @@ final class ControlRemote {
     }
     private static final class RemoteSession {
         final String host; final TlsConnection conn; final int activeFeatures;
-        volatile boolean ready; volatile int imeCounter; volatile int imeFieldCounter;
+        volatile boolean ready; volatile boolean imeFieldFocused; volatile int imeCounter; volatile int imeFieldCounter;
         RemoteSession(String host, TlsConnection conn, int activeFeatures) {
             this.host = host; this.conn = conn; this.activeFeatures = activeFeatures;
         }
