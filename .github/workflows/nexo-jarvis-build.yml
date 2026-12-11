@@ -21,14 +21,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
       - name: Build NEXO debug APK
         working-directory: explorador/android
-        run: |
-          if [ -f ./gradlew ]; then chmod +x ./gradlew && ./gradlew --no-daemon :app:assembleDebug
-          else gradle --no-daemon :app:assembleDebug
-          fi
+        run: gradle --no-daemon :app:assembleDebug
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
