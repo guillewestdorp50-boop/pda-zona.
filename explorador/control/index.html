@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030711">
+<title>NEXO · CONTROL</title>
+<style>
+:root{color-scheme:dark;--cyan:#54edff;--muted:#7fa8bf}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 0,#10324a 0,#071321 48%,#030711 100%);color:#d8f7ff;font-family:Inter,system-ui,Arial,sans-serif}
+main{min-height:100dvh;display:grid;place-items:center;padding:22px}
+.module{width:min(100%,620px);border:1px solid #36d9ff55;border-radius:18px;background:linear-gradient(145deg,#0a2033e8,#040d19f2);padding:clamp(20px,5vw,34px);box-shadow:inset 0 0 32px #00aaff0c,0 12px 36px #0008;text-align:center}
+.mark{width:64px;height:64px;margin:0 auto 18px;border:1px solid var(--cyan);border-radius:18px;display:grid;place-items:center;color:var(--cyan);font-size:30px;box-shadow:0 0 22px #12bfff44,inset 0 0 16px #12bfff22}
+.kicker{font:700 10px ui-monospace,monospace;letter-spacing:3px;color:#65dff3}
+h1{margin:10px 0 8px;font:800 clamp(23px,6vw,32px) ui-monospace,monospace;letter-spacing:3px;color:#c7faff}
+p{color:#9ab9ca;font-size:14px;line-height:1.6}
+.state{display:inline-flex;align-items:center;gap:8px;margin:16px 0 4px;padding:8px 12px;border:1px solid #6d849455;border-radius:99px;background:#081725;color:#a6c0cf;font:700 10px ui-monospace,monospace;letter-spacing:1px}
+.state:before{content:"";width:7px;height:7px;border-radius:50%;background:#e6b85f;box-shadow:0 0 8px #e6b85f}
+.note{margin-top:20px;padding:12px;border-left:2px solid #36c8e888;background:#071a29;text-align:left;font-size:12px;color:#8eafc1}
+</style>
+</head>
+<body>
+<main>
+<section class="module" aria-labelledby="title">
+ <div class="mark" aria-hidden="true">◈</div>
+ <div class="kicker">NEXO · SUBSISTEMA SEPARADO</div>
+ <h1 id="title">CONTROL</h1>
+ <p>Este espacio pertenece a su propio módulo. Su interfaz está separada del chat, la voz y el avatar de NEXO.</p>
+ <div class="state" role="status">MÓDULO AISLADO · SIN CONEXIÓN ACTIVA</div>
+ <div class="note">La interfaz de comunicación está definida para una futura integración con NEXO. Todavía no recibe instrucciones ni ejecuta acciones. Este módulo no modifica la memoria ni el historial conversacional.</div>
+</section>
+</main>
+<script>
+/* Contrato futuro CONTROL ↔ NEXO. El contenedor principal todavía no procesa estas solicitudes. */
+(()=>{
+ const CHANNEL='nexo.control.v1';
+ const responseListeners=new Set();
+ window.addEventListener('message',event=>{
+  const message=event.data;
+  if(!message||message.channel!==CHANNEL||message.type!=='nexo:response')return;
+  responseListeners.forEach(listener=>{try{listener(message)}catch(error){console.warn('CONTROL listener:',error)}});
+ });
+ window.ControlBridge=Object.freeze({
+  request(action,payload={}){
+   if(typeof action!=='string'||!action.trim())return false;
+   window.parent.postMessage({channel:CHANNEL,type:'control:request',action:action.trim(),payload},'*');
+   return true;
+  },
+  onResponse(listener){
+   if(typeof listener!=='function')return ()=>{};
+   responseListeners.add(listener);
+   return ()=>responseListeners.delete(listener);
+  }
+ });
+})();
+</script>
+</body>
+</html>

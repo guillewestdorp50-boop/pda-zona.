@@ -357,6 +357,16 @@ html,body,body *{-webkit-user-select:none!important;user-select:none!important;-
 .ency-empty{padding:15px;border:1px dashed #315d73;border-radius:10px;color:#8db3c5;font-size:11px;text-align:center}
 @media(max-width:520px){.ency-trigger{padding:7px 8px;font-size:10px}.ency-title{font-size:16px}.ency-head{padding:12px}.ency-content{padding:10px}.ency-grid{gap:7px}.ency-card{padding:10px}.ency-days{font-size:27px}}
 
+
+/* CONTROL: ventana aislada; sus estilos no modifican el chat ni el avatar NEXO. */
+#nexoControlOverlay{position:fixed;z-index:120;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#020711f2}
+#nexoControlOverlay[hidden]{display:none!important}
+.nexo-control-window{width:min(100%,760px);height:min(94dvh,900px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #39dfff88;border-radius:16px;background:#030b17;box-shadow:0 0 36px #00bfff35}
+.nexo-control-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid #247c9b66;background:#071a2a}
+.nexo-control-head strong{font:700 11px ui-monospace,monospace;letter-spacing:2px;color:#9af5ff}
+.nexo-control-head button{border:1px solid #2b9ec5;border-radius:9px;background:#102b45;color:#8ff4ff;padding:7px 10px;font:700 10px ui-monospace,monospace}
+#nexoControlFrame{display:block;flex:1;width:100%;min-height:0;border:0;background:#030711}
+
 </style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 <!-- NEXO 1.0.175 · ventana realista integrada al laboratorio -->
@@ -390,8 +400,17 @@ html,body,body *{-webkit-user-select:none!important;user-select:none!important;-
   </div>
  </div>
 </div>
-<div class="foot"><button id="encyclopediaBtn" class="ency-trigger" type="button" aria-haspopup="dialog" aria-controls="nexoEncyclopedia">📚 ARCHIVO</button><div style="display:flex;gap:6px;align-items:center"><button id="backupBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESPALDAR JSON</button><button id="restoreBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESTAURAR</button><input id="restoreFile" type="file" accept="application/json,.json" hidden><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div></div>
+<div class="foot"><div style="display:flex;gap:6px;align-items:center"><button id="encyclopediaBtn" class="ency-trigger" type="button" aria-haspopup="dialog" aria-controls="nexoEncyclopedia">📚 ARCHIVO</button><button id="controlOpenBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">◈ CONTROL</button></div><div style="display:flex;gap:6px;align-items:center"><button id="backupBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESPALDAR JSON</button><button id="restoreBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESTAURAR</button><input id="restoreFile" type="file" accept="application/json,.json" hidden><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div></div>
 </div>
+<div id="nexoControlOverlay" hidden role="dialog" aria-modal="true" aria-label="Módulo CONTROL">
+ <div class="nexo-control-window">
+  <div class="nexo-control-head"><strong>◈ NEXO · MÓDULO CONTROL</strong><button id="controlCloseBtn" type="button">CERRAR ✕</button></div>
+  <iframe id="nexoControlFrame" title="Módulo independiente CONTROL" src="./control/index.html" sandbox="allow-scripts"></iframe>
+ </div>
+</div>
+<script>
+(()=>{const overlay=document.getElementById('nexoControlOverlay'),open=document.getElementById('controlOpenBtn'),close=document.getElementById('controlCloseBtn');if(!overlay||!open||!close)return;open.addEventListener('click',()=>{overlay.hidden=false;});close.addEventListener('click',()=>{overlay.hidden=true;});overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.hidden=true;});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!overlay.hidden)overlay.hidden=true;});})();
+</script>
 <script>
 const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
 const messagesEl=document.getElementById('messages');
