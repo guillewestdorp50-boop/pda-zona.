@@ -613,6 +613,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean sendKey(int keyCode) {
             return controlRemote != null && controlRemote.sendKey(keyCode);
         }
+        @JavascriptInterface public boolean launchApp(String appLink) {
+            return controlRemote != null && controlRemote.launchApp(appLink);
+        }
+        @JavascriptInterface public boolean sendText(String text) {
+            return controlRemote != null && controlRemote.sendText(text);
+        }
         @JavascriptInterface public void cancel() {
             runOnUiThread(() -> { if (controlDiscovery != null) controlDiscovery.cancel(); });
             if (controlRemote != null) controlRemote.cancel();
