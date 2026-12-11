@@ -826,7 +826,7 @@ function executeNexoTvAction(command){
  try{
   if(command.action==="launch_app"){
    const app=String(command.app||"").toLowerCase();
-   const links={youtube:"https://www.youtube.com/",netflix:"https://www.netflix.com/"};
+   const links={youtube:"vnd.youtube://",netflix:"netflix://"};
    const ok=!!links[app]&&!!window.AndroidControl.launchApp(links[app]);
    log("Abrir "+(app==="youtube"?"YouTube":app==="netflix"?"Netflix":"aplicación"),ok);return ok;
   }
@@ -835,7 +835,7 @@ function executeNexoTvAction(command){
    if(!query)return false;
    const link="https://www.youtube.com/tv?launch=voice&vq="+encodeURIComponent("search for "+query);
    const ok=!!window.AndroidControl.launchApp(link);
-   log("Buscar en YouTube: "+query,ok);return ok;
+   log("Buscar en YouTube (consulta enviada): "+query,ok);return ok;
   }
   if(command.action==="type_text"){
    const text=String(command.text||"").trim().slice(0,160);
@@ -926,7 +926,7 @@ async function sendToNexo(text){
   const data=await response.json().catch(()=>({}));
   pending.remove();
   if(!response.ok||!data.reply)throw new Error(data.error||'No se pudo conectar con el núcleo de NEXO.');
-  if(data.controlAction&&!executeNexoTvAction(data.controlAction))data.reply="El enlace con la tele se perdió antes de ejecutar la orden. Conectá CONTROL otra vez y lo intento.";
+  if(data.controlAction&&!executeNexoTvAction(data.controlAction))data.reply="No pude enviar la orden a CONTROL. Puede que la Noblex no admita esa función o que se haya perdido el enlace; no la doy por ejecutada.";
   data.reply=sanitizeNexoText(data.reply); history.push({role:'assistant',content:data.reply});
   saveConversationFile(text,data.reply);
   if(!profile.name&&!profile.onboardingDone){profile.onboardingDone=true;profile.awaitingName=false;}
