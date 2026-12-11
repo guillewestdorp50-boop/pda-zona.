@@ -60,7 +60,7 @@ final class ControlRemote {
             closeRemote();
             try {
                 ensureIdentity();
-                TlsConnection c = connectTls(host, 6467, 120000);
+                TlsConnection c = connectTls(host, 6467, 120000, true);
                 PairingSession s = new PairingSession(host, c);
                 pairing = s;
                 sendFrame(c.out, outer(10, message(stringField(1, "atvremote"), stringField(2, "NEXO"))));
@@ -87,15 +87,15 @@ final class ControlRemote {
             try {
                 String code = rawCode == null ? "" : rawCode.replace(" ", "").toUpperCase(java.util.Locale.ROOT);
                 if (!code.matches("[0-9A-F]{6}")) throw new IllegalArgumentException("El PIN debe tener 6 caracteres hexadecimales (0–9 y A–F).");
-                byte[] secret = pairingSecret((RSAPublicKey) clientCertificate().getPublicKey(),
+                byte[] secret = pairingSecret((RSAPublicKey) s.conn.clientCertificate.getPublicKey(),
                         (RSAPublicKey) s.conn.serverCertificate.getPublicKey(), code);
                 sendFrame(s.conn.out, outer(40, message(bytesField(1, secret))));
                 expect(s.conn.in, 41, "confirmación del PIN");
                 String fingerprint = fingerprint(s.conn.serverCertificate);
-                prefs().edit().putString("paired_host", s.host).putString("server_fingerprint", fingerprint).apply();
+                prefs().edit().putString("paired_host", s.host).putString("server_fingerprint", fingerprint).putString("identity_type", "software").apply();
                 closePairing();
                 emit("paired", "Emparejamiento confirmado por el televisor. Iniciando el mando seguro…", s.host);
-                connectRemoteInternal(s.host, fingerprint);
+                connectRemoteInternal(s.host, fingerprint, true);
             } catch (IllegalArgumentException e) {
                 emit("code_error", e.getMessage(), s.host);
             } catch (Exception e) {
@@ -113,14 +113,14 @@ final class ControlRemote {
                 emit("pairing_required", "Este televisor todavía no está emparejado en NEXO.", host);
                 return;
             }
-            connectRemoteInternal(host, fingerprint);
+            connectRemoteInternal(host, fingerprint, "software".equals(prefs().getString("identity_type", "legacy")));
         });
     }
 
-    private void connectRemoteInternal(String host, String expectedFingerprint) {
+    private void connectRemoteInternal(String host, String expectedFingerprint, boolean useSoftwareIdentity) {
         closeRemote();
         try {
-            TlsConnection c = connectTls(host, 6466, 16000);
+            TlsConnection c = connectTls(host, 6466, 16000, useSoftwareIdentity);
             if (!expectedFingerprint.equals(fingerprint(c.serverCertificate))) {
                 c.close();
                 throw new SecurityException("El certificado del televisor cambió. Por seguridad, hay que emparejarlo nuevamente.");
@@ -134,7 +134,7 @@ final class ControlRemote {
             int tvFeatures = (int) number(find(fields(configure.bytes), 1, 0));
             int active = FEATURES & tvFeatures;
             byte[] deviceInfo = message(stringField(1, "NEXO"), stringField(2, "OpenAI"), varintField(3, 1),
-                    stringField(4, android.os.Build.VERSION.RELEASE), stringField(5, "NEXO"), stringField(6, "1.0.203"));
+                    stringField(4, android.os.Build.VERSION.RELEASE), stringField(5, "NEXO"), stringField(6, "1.0.204"));
             byte[] config = message(varintField(1, active), bytesField(2, deviceInfo));
             sendFrame(c.out, outer(1, config));
             boolean ready = false;
@@ -223,9 +223,9 @@ final class ControlRemote {
         RemoteSession(String host, TlsConnection conn) { this.host = host; this.conn = conn; }
     }
     private static final class TlsConnection {
-        final SSLSocket socket; final InputStream in; final OutputStream out; final X509Certificate serverCertificate;
-        TlsConnection(SSLSocket socket, X509Certificate cert) throws Exception {
-            this.socket = socket; this.in = socket.getInputStream(); this.out = socket.getOutputStream(); this.serverCertificate = cert;
+        final SSLSocket socket; final InputStream in; final OutputStream out; final X509Certificate serverCertificate; final X509Certificate clientCertificate;
+        TlsConnection(SSLSocket socket, X509Certificate cert, X509Certificate clientCert) throws Exception {
+            this.socket = socket; this.in = socket.getInputStream(); this.out = socket.getOutputStream(); this.serverCertificate = cert; this.clientCertificate = clientCert;
         }
         void close() { try { socket.close(); } catch (Exception ignored) {} }
     }
@@ -256,18 +256,33 @@ final class ControlRemote {
         return (PrivateKey) ks.getKey(KEY_ALIAS, null);
     }
 
-    private TlsConnection connectTls(String host, int port, int timeout) throws Exception {
-        ensureIdentity();
+    private TlsConnection connectTls(String host, int port, int timeout, boolean useSoftwareIdentity) throws Exception {
+        javax.net.ssl.KeyManager[] keyManagers;
+        X509Certificate clientCert;
+        if (useSoftwareIdentity) {
+            ControlSoftwareIdentity.Identity identity = ControlSoftwareIdentity.load(context);
+            javax.net.ssl.KeyManagerFactory factory = javax.net.ssl.KeyManagerFactory.getInstance(
+                    javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm());
+            factory.init(identity.keyStore, ControlSoftwareIdentity.password());
+            keyManagers = factory.getKeyManagers();
+            clientCert = identity.certificate;
+        } else {
+            ensureIdentity();
+            keyManagers = new javax.net.ssl.KeyManager[]{new ClientKeyManager()};
+            clientCert = clientCertificate();
+        }
         SSLContext context = SSLContext.getInstance("TLS");
-        context.init(new javax.net.ssl.KeyManager[]{new ClientKeyManager()}, new javax.net.ssl.TrustManager[]{new TrustAll()}, null);
+        context.init(keyManagers, new javax.net.ssl.TrustManager[]{new TrustAll()}, null);
         Socket raw = new Socket();
         try {
             raw.connect(new InetSocketAddress(host, port), 6000); raw.setTcpNoDelay(true); raw.setSoTimeout(timeout);
             SSLSocket ssl = (SSLSocket) context.getSocketFactory().createSocket(raw, host, port, true);
-            ssl.setEnabledProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
+            // Android TV Remote v2 accepts TLS 1.2; pinning this version avoids
+            // Conscrypt RSA/PSS failures observed on some Android Keystore providers.
+            ssl.setEnabledProtocols(new String[]{"TLSv1.2"});
             ssl.startHandshake();
             X509Certificate server = (X509Certificate) ssl.getSession().getPeerCertificates()[0];
-            return new TlsConnection(ssl, server);
+            return new TlsConnection(ssl, server, clientCert);
         } catch (Exception e) { try { raw.close(); } catch (Exception ignored) {} throw e; }
     }
 
