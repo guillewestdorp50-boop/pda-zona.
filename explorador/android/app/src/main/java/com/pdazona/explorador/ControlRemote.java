@@ -59,7 +59,6 @@ final class ControlRemote {
             closePairing();
             closeRemote();
             try {
-                ensureIdentity();
                 TlsConnection c = connectTls(host, 6467, 120000, true);
                 PairingSession s = new PairingSession(host, c);
                 pairing = s;
