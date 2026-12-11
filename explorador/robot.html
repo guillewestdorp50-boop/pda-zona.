@@ -830,11 +830,11 @@ function detectChispaRequest(text){
  return null;
 }
 function routeNexoTvCommand(raw){
- const t=String(raw||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[.,!?¡¿;:]/g,' ').replace(/\\s+/g,' ').trim();
- if(!/(\\b(tele|television|tv|noblex|pantalla)\\b)/.test(t))return null;
- if(/(abre|abrir|pone|poneme|inicia|iniciar|lanza|lanzar).*(youtube)/.test(t))return {app:'YouTube',reply:'Abriendo YouTube en la TV.'};
- if(/(abre|abrir|pone|poneme|inicia|iniciar|lanza|lanzar).*(netflix)/.test(t))return {app:'Netflix',reply:'Abriendo Netflix en la TV.'};
- if(/(abre|abrir|pone|poneme|inicia|iniciar|lanza|lanzar).*(prime video|amazon prime)/.test(t))return {app:'Prime Video',reply:'Abriendo Prime Video en la TV.'};
+ const t=String(raw||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.,!?¡¿;:]/g,' ').replace(/\s+/g,' ').trim();
+ if(!/(\b(tele|television|tv|noblex|pantalla)\b)/.test(t))return null;
+ if(/(abre|abri|abrir|pone|poneme|inicia|iniciar|lanza|lanzar).*(youtube)/.test(t))return {app:'YouTube',reply:'Abriendo YouTube en la TV.'};
+ if(/(abre|abri|abrir|pone|poneme|inicia|iniciar|lanza|lanzar).*(netflix)/.test(t))return {app:'Netflix',reply:'Abriendo Netflix en la TV.'};
+ if(/(abre|abri|abrir|pone|poneme|inicia|iniciar|lanza|lanzar).*(prime video|amazon prime)/.test(t))return {app:'Prime Video',reply:'Abriendo Prime Video en la TV.'};
  if(/(subi|subir|aumenta|mas volumen)/.test(t))return {key:'VOLUP',reply:'Subiendo el volumen de la TV.'};
  if(/(baja|bajar|disminui|menos volumen)/.test(t))return {key:'VOLDOWN',reply:'Bajando el volumen de la TV.'};
  if(/(pausa|pausar|pone en pausa)/.test(t))return {key:'PAUSE',reply:'Pausando la reproducción.'};
