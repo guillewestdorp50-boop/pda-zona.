@@ -57,6 +57,7 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
     private ControlDiscovery controlDiscovery;
+    private ControlRemote controlRemote;
     private PermissionRequest pendingAudioPermissionRequest;
     private MediaRecorder nativeAudioRecorder;
     private File nativeAudioFile;
@@ -191,6 +192,14 @@ public class MainActivity extends Activity {
         if (activeDownloadId > 0) updateDownloadHandler.post(updateDownloadPoll);
         webView = new WebView(this);
         setContentView(webView);
+        controlRemote = new ControlRemote(this, payload -> {
+            String quoted = JSONObject.quote(payload);
+            runOnUiThread(() -> {
+                WebView target = webView;
+                if (target != null) target.evaluateJavascript(
+                    "(function(){var f=document.getElementById('nexoControlFrame');if(f&&f.contentWindow){f.contentWindow.postMessage({channel:'nexo.control.v1',type:'control:pairing-event',payload:JSON.parse(" + quoted + ")},'*');}})();", null);
+            });
+        });
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -571,8 +580,21 @@ public class MainActivity extends Activity {
                 controlDiscovery.probe(host);
             });
         }
+        @JavascriptInterface public void startPairing(String host) {
+            if (controlRemote != null) controlRemote.startPairing(host);
+        }
+        @JavascriptInterface public void submitPairingCode(String code) {
+            if (controlRemote != null) controlRemote.finishPairing(code);
+        }
+        @JavascriptInterface public void connectPaired(String host) {
+            if (controlRemote != null) controlRemote.connectPaired(host);
+        }
+        @JavascriptInterface public void sendKey(int keyCode) {
+            if (controlRemote != null) controlRemote.sendKey(keyCode);
+        }
         @JavascriptInterface public void cancel() {
             runOnUiThread(() -> { if (controlDiscovery != null) controlDiscovery.cancel(); });
+            if (controlRemote != null) controlRemote.cancel();
         }
     }
 
@@ -1064,6 +1086,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         stopVoiceSession(false);
         if (controlDiscovery != null) { controlDiscovery.close(); controlDiscovery = null; }
+        if (controlRemote != null) { controlRemote.close(); controlRemote = null; }
         replyHandler.removeCallbacks(replyProgress);
         if (replyPlayer != null) { try { replyPlayer.release(); } catch (Exception ignored) {} replyPlayer = null; }
         releaseNativeAudioRecorder();
