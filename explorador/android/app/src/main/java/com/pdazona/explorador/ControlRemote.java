@@ -222,7 +222,7 @@ final class ControlRemote {
     }
     boolean supportsTextInput() {
         RemoteSession s = remote;
-        return s != null && s.ready && (s.activeFeatures & 4) != 0;
+        return s != null && s.ready && (s.activeFeatures & 4) != 0 && s.imeFieldFocused;
     }
 
     boolean sendKey(int keyCode) {
