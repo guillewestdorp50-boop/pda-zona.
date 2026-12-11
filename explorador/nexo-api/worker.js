@@ -452,7 +452,8 @@ export default {
         try { controlCapabilities = JSON.parse(String(form.get("controlCapabilities") || "[]")); } catch {}
         let controlVolume = null;
         try { controlVolume = JSON.parse(String(form.get("controlVolume") || "null")); } catch {}
-        const activeTvApp = String(form.get("activeTvApp") || "").trim().toLowerCase();\n        const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }], controlAvailable, controlCapabilities, activeTvApp);
+        const activeTvApp = String(form.get("activeTvApp") || "").trim().toLowerCase();
+        const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }], controlAvailable, controlCapabilities, activeTvApp);
         const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities, [...priorMessages, { role: "user", content: transcript }], controlVolume);
         let pet = {};
         try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
@@ -500,7 +501,8 @@ export default {
       const controlAvailable = body.controlAvailable === true;
       const controlCapabilities = Array.isArray(body.controlCapabilities) ? body.controlCapabilities : [];
       const controlVolume = body.controlVolume && typeof body.controlVolume === "object" ? body.controlVolume : null;
-      const activeTvApp = typeof body.activeTvApp === "string" ? body.activeTvApp.trim().toLowerCase() : "";\n       const tvControlAction = await detectTvControlAction(env, conversation, controlAvailable, controlCapabilities, activeTvApp);
+      const activeTvApp = typeof body.activeTvApp === "string" ? body.activeTvApp.trim().toLowerCase() : "";
+       const tvControlAction = await detectTvControlAction(env, conversation, controlAvailable, controlCapabilities, activeTvApp);
       const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities, conversation, controlVolume);
 
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
