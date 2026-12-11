@@ -18,14 +18,14 @@ permissions:
   contents: write
 
 concurrency:
-  # Una sola compilación por rama: evita que varios commits saturen Maven Central.
+  # Una compilación activa por rama.
   group: exploradores-robot-apk-v3-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Detectar versión de la aplicación
@@ -63,26 +63,12 @@ jobs:
           echo "EXPLORER_KEYSTORE_PASSWORD=$KSP" >> "$GITHUB_ENV"
           echo "EXPLORER_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
           echo "EXPLORER_KEY_PASSWORD=$KP" >> "$GITHUB_ENV"
-      - name: Compilar APK con reintentos ante límites temporales de Maven
+      - name: Compilar APK de producción
         working-directory: explorador/android
         shell: bash
         run: |
-          set +e
-          for attempt in 1 2 3 4 5; do
-            echo "Compilación NEXO: intento $attempt de 5"
-            timeout --signal=TERM --kill-after=30s 10m gradle --no-daemon --build-cache :app:assembleRelease
-            result=$?
-            if [ "$result" -eq 0 ]; then
-              exit 0
-            fi
-            if [ "$attempt" -eq 5 ]; then
-              echo "::error::La compilación falló después de cinco intentos."
-              exit "$result"
-            fi
-            delay=$((attempt * 30))
-            echo "Fallo temporal de descarga/dependencias. Reintentando en $delay segundos..."
-            sleep "$delay"
-          done
+          set -euo pipefail
+          gradle --no-daemon --build-cache --console=plain --stacktrace :app:assembleRelease
       - name: Verificar APK firmado
         working-directory: explorador/android
         run: |
