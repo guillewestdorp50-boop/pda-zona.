@@ -1,4 +1,5 @@
 // NEXO 1.0.164: controles silenciosos de Chispa y escala mediana.
+// NEXO 1.0.204: recompilación con límite de tiempo por intento en GitHub Actions.
 plugins { id 'com.android.application' }
 
 android {
