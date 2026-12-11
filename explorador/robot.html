@@ -597,7 +597,73 @@ function formatVoiceTime(ms){
  function appendNexoFormattedText(container, source){
   const raw=String(source==null?'':source);
   // Interpreta solo formato básico de mensajes; nunca copia atributos ni ejecuta contenido activo.
-  const parsed=new DOMParser().parseFromString('<body>'+raw+'</body>','text/html');
+  const parsed=new DOMParser().parseFromString('<body>'+raw+'
+<!-- Panel nativo de control de TV para NEXO JARVIS -->
+<style>
+#nexoTvLauncher{position:fixed;right:14px;top:78px;z-index:1200;border:1px solid #48dfff99;border-radius:10px;background:#09253b;color:#9af5ff;padding:9px 12px;font:700 10px ui-monospace,monospace;letter-spacing:1px;box-shadow:0 0 18px #00bfff33}
+#nexoTvPanel{position:fixed;inset:0;z-index:1300;background:#020914ee;display:none;align-items:center;justify-content:center;padding:18px}
+#nexoTvPanel.open{display:flex}
+.nexo-tv-card{width:min(440px,100%);max-height:90dvh;overflow:auto;border:1px solid #39dfff88;border-radius:18px;background:linear-gradient(145deg,#0b2942,#04101f);padding:17px;box-shadow:0 0 35px #00bfff33}
+.nexo-tv-title{display:flex;justify-content:space-between;align-items:center;color:#9af5ff;font:700 13px ui-monospace,monospace;letter-spacing:2px;margin-bottom:14px}
+.nexo-tv-card input{width:100%;background:#03111f;border:1px solid #287da0;border-radius:9px;color:#e5fbff;padding:11px;margin:5px 0;font-size:15px}
+.nexo-tv-actions,.nexo-tv-pad,.nexo-tv-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.nexo-tv-card button{border:1px solid #36c9ee88;border-radius:9px;background:#0a3550;color:#c7faff;padding:11px 8px;font-weight:700}
+.nexo-tv-card button:active{background:#12668a}
+#nexoTvStatus{min-height:38px;color:#82dff0;font:11px ui-monospace,monospace;margin:12px 0;white-space:pre-wrap}
+.nexo-tv-wide{grid-column:span 3}
+</style>
+<button id="nexoTvLauncher" type="button">TV · JARVIS</button>
+<div id="nexoTvPanel" role="dialog" aria-modal="true" aria-label="Control de televisión">
+ <div class="nexo-tv-card">
+  <div class="nexo-tv-title"><span>NEXO · CONTROL TV</span><button id="nexoTvClose" type="button">✕</button></div>
+  <label for="nexoTvHost">IP de tu Noblex (misma Wi-Fi)</label>
+  <input id="nexoTvHost" inputmode="decimal" placeholder="Ej.: 192.168.1.10" autocomplete="off">
+  <div class="nexo-tv-actions">
+   <button id="nexoTvPair" type="button" class="nexo-tv-wide">VINCULAR TV</button>
+   <button id="nexoTvConnect" type="button" class="nexo-tv-wide">CONECTAR</button>
+  </div>
+  <input id="nexoTvCode" maxlength="6" placeholder="Código de 6 caracteres que muestra la TV" autocomplete="one-time-code">
+  <button id="nexoTvSubmit" type="button" class="nexo-tv-wide">CONFIRMAR CÓDIGO</button>
+  <div id="nexoTvStatus" aria-live="polite">Control local. El primer vínculo requiere confirmar el código que aparece en la TV.</div>
+  <div class="nexo-tv-pad">
+   <span></span><button data-tvkey="UP">▲</button><span></span>
+   <button data-tvkey="LEFT">◀</button><button data-tvkey="OK">OK</button><button data-tvkey="RIGHT">▶</button>
+   <span></span><button data-tvkey="DOWN">▼</button><span></span>
+  </div>
+  <div class="nexo-tv-actions">
+   <button data-tvkey="BACK">ATRÁS</button><button data-tvkey="HOME">INICIO</button><button data-tvkey="POWER">ENCENDIDO</button>
+   <button data-tvkey="VOLDOWN">VOL −</button><button data-tvkey="MUTE">SILENCIO</button><button data-tvkey="VOLUP">VOL +</button>
+   <button data-tvkey="PLAY">▶</button><button data-tvkey="PAUSE">Ⅱ</button><button data-tvkey="MENU">MENÚ</button>
+  </div>
+  <div class="nexo-tv-apps">
+   <button data-tvapp="YouTube">YOUTUBE</button><button data-tvapp="Netflix">NETFLIX</button><button data-tvapp="Prime Video">PRIME</button>
+  </div>
+ </div>
+</div>
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const panel=$('nexoTvPanel'),status=$('nexoTvStatus'),host=$('nexoTvHost');
+ try{if(window.AndroidTV&&window.AndroidTV.getSavedHost())host.value=window.AndroidTV.getSavedHost();}catch(e){}
+ $('nexoTvLauncher').addEventListener('click',()=>panel.classList.add('open'));
+ $('nexoTvClose').addEventListener('click',()=>panel.classList.remove('open'));
+ panel.addEventListener('click',e=>{if(e.target===panel)panel.classList.remove('open')});
+ $('nexoTvPair').addEventListener('click',()=>{if(!host.value.trim()){status.textContent='Ingresá la IP de la TV.';return;}if(!window.AndroidTV){status.textContent='El control nativo requiere la aplicación Android de NEXO.';return;}window.AndroidTV.pair(host.value.trim());});
+ $('nexoTvConnect').addEventListener('click',()=>{if(window.AndroidTV)window.AndroidTV.connect();else status.textContent='Control nativo no disponible.';});
+ $('nexoTvSubmit').addEventListener('click',()=>{const code=$('nexoTvCode').value.trim();if(code.length!==6){status.textContent='El código debe tener seis caracteres.';return;}if(window.AndroidTV)window.AndroidTV.submitCode(code);});
+ $('nexoTvCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('nexoTvSubmit').click();});
+ panel.querySelectorAll('[data-tvkey]').forEach(b=>b.addEventListener('click',()=>{if(window.AndroidTV)window.AndroidTV.key(b.dataset.tvkey);}));
+ panel.querySelectorAll('[data-tvapp]').forEach(b=>b.addEventListener('click',()=>{if(window.AndroidTV)window.AndroidTV.launchApp(b.dataset.tvapp);}));
+ window.onNexoTvEvent=function(event,message){
+  status.textContent=String(message||event);
+  if(event==='pairing_code')$('nexoTvCode').focus();
+  if(event==='connected')status.textContent='CONECTADO · '+message;
+  if(event==='error')status.textContent='ERROR · '+message;
+ };
+})();
+</script>
+
+</body>','text/html');
   const allowed=new Set(['P','BR','STRONG','B','EM','I','U','S','UL','OL','LI','BLOCKQUOTE','CODE','PRE','H1','H2','H3','H4','H5','H6']);
   function copySafe(node,parent){
     if(node.nodeType===Node.TEXT_NODE){parent.appendChild(document.createTextNode(node.nodeValue||''));return;}
@@ -763,8 +829,32 @@ function detectChispaRequest(text){
  if(/(volv(a|e) a ladrar|pueda ladrar|puede ladrar|ladr(a|e) libremente|haga ruido|ladrar de nuevo|que ladre)/.test(t))return 'unmute';
  return null;
 }
+function routeNexoTvCommand(raw){
+ const t=String(raw||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[.,!?¡¿;:]/g,' ').replace(/\\s+/g,' ').trim();
+ if(!/(\\b(tele|television|tv|noblex|pantalla)\\b)/.test(t))return null;
+ if(/(abre|abrir|pone|poneme|inicia|iniciar|lanza|lanzar).*(youtube)/.test(t))return {app:'YouTube',reply:'Abriendo YouTube en la TV.'};
+ if(/(abre|abrir|pone|poneme|inicia|iniciar|lanza|lanzar).*(netflix)/.test(t))return {app:'Netflix',reply:'Abriendo Netflix en la TV.'};
+ if(/(abre|abrir|pone|poneme|inicia|iniciar|lanza|lanzar).*(prime video|amazon prime)/.test(t))return {app:'Prime Video',reply:'Abriendo Prime Video en la TV.'};
+ if(/(subi|subir|aumenta|mas volumen)/.test(t))return {key:'VOLUP',reply:'Subiendo el volumen de la TV.'};
+ if(/(baja|bajar|disminui|menos volumen)/.test(t))return {key:'VOLDOWN',reply:'Bajando el volumen de la TV.'};
+ if(/(pausa|pausar|pone en pausa)/.test(t))return {key:'PAUSE',reply:'Pausando la reproducción.'};
+ if(/(reanuda|reproduc(i|í)|continu(a|ar))/.test(t))return {key:'PLAY',reply:'Reanudando la reproducción.'};
+ if(/(silencio|mutea|quita el sonido)/.test(t))return {key:'MUTE',reply:'Silenciando la TV.'};
+ if(/(apaga|apagar|enciende|encender)/.test(t))return {key:'POWER',reply:'Enviando el comando de encendido a la TV.'};
+ if(/(inicio|pantalla principal|menu principal)/.test(t))return {key:'HOME',reply:'Volviendo al inicio de la TV.'};
+ if(/(atras|volver)/.test(t))return {key:'BACK',reply:'Volviendo atrás en la TV.'};
+ return null;
+}
 async function sendToNexo(text){
  if(busy)return;
+ const tvCommand=routeNexoTvCommand(text);
+ if(tvCommand){
+  if(!window.AndroidTV){addMessage('El control de TV está disponible en la app Android de NEXO.','bot');return;}
+  if(tvCommand.app)window.AndroidTV.launchApp(tvCommand.app);
+  else window.AndroidTV.key(tvCommand.key);
+  addMessage(tvCommand.reply,'bot');
+  return;
+ }
  const chispaAction=detectChispaRequest(text);
  const command=String(text||"").trim().toLocaleLowerCase("es-AR");
  const normalizedCommand=command.replace(/[.,!?¡¿;:]/g,"").replace(/\s+/g," ").trim();
