@@ -1,0 +1,33 @@
+name: NEXO worker tests
+
+on:
+  pull_request:
+    branches:
+      - exploradores-robot-lab
+    paths:
+      - "explorador/nexo-api/**"
+      - ".github/workflows/nexo-worker-tests.yml"
+  push:
+    branches:
+      - exploradores-robot-lab
+    paths:
+      - "explorador/nexo-api/**"
+      - ".github/workflows/nexo-worker-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Probar intérprete de órdenes NEXO
+        working-directory: explorador/nexo-api
+        run: npm test
+      - name: Verificar sintaxis del Worker
+        working-directory: explorador/nexo-api
+        run: node --check worker.js
