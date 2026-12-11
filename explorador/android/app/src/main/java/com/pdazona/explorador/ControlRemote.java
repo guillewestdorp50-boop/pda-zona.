@@ -166,13 +166,13 @@ final class ControlRemote {
             while (!ready) {
                 List<Field> response = fields(readFrame(c.in));
                 if (find(response, 3, 2) != null) throw new IllegalStateException("El televisor rechazó la configuración del mando.");
+                Field volume = find(response, 50, 2);
+                if (volume != null) applyVolumeInfo(s, volume);
                 Field setActive = find(response, 2, 2);
                 if (setActive != null) {
                     sendFrame(c.out, outer(2, message(varintField(1, active))));
                     ready = true;
                 } else {
-                    Field volume = find(response, 50, 2);
-                    if (volume != null) applyVolumeInfo(s, volume);
                     Field ping = find(response, 8, 2);
                     if (ping != null) synchronized (c.out) { sendFrame(c.out, outer(9, message(varintField(1, (int) number(find(fields(ping.bytes), 1, 0)))))); }
                 }
