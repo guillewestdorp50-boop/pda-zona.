@@ -143,7 +143,7 @@ function mayBeTvControlRequest(messages, controlAvailable=false) {
   const latest=normalizeControlText(recent[recent.length-1]?.content||"");
   const target=/\b(tele|televisor|television|noblex|tv|pantalla|control remoto|volumen|sonido|canal|hdmi|entrada|parlantes?)\b/.test(joined);
   const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|disminui|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|pausa|reanuda|reproduce|abri|mostra|guia|informacion|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|esta fuerte|esta alto|esta bajo|no se escucha|no escucho|se escucha fuerte)\b/.test(latest);
-  return actionLanguage && (target || controlAvailable);
+  return (controlAvailable && target) || (actionLanguage && (target || controlAvailable));
 }
 async function detectTvControlAction(env,messages,controlAvailable=false) {
   if(controlAvailable) {
@@ -167,10 +167,26 @@ async function detectTvControlAction(env,messages,controlAvailable=false) {
     return {action:parsed.action,steps};
   } catch(error){console.error("NEXO TV intent error:",String(error?.message||error).slice(0,240));return null;}
 }
-function getTvControlContext(action,available) {
-  if(!action)return "";
-  if(!available)return "\n\nCONTROL DE TELEVISOR: El usuario dio una orden clara para la TV, pero el mando local no está conectado. No afirmes haber ejecutado nada. Explicá brevemente que primero hay que abrir CONTROL y conectar el televisor.";
-  return "\n\nCONTROL DE TELEVISOR: El usuario dio una orden clara para la TV. El sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
+const TV_CAPABILITY_DESCRIPTIONS = {
+  volume_up:"subir volumen",volume_down:"bajar volumen",mute:"silenciar",unmute:"restaurar sonido",
+  power:"encender o apagar",channel_up:"canal siguiente",channel_down:"canal anterior",digit:"seleccionar canal por número",
+  home:"Inicio",back:"volver",menu:"menú",settings:"ajustes",up:"mover arriba",down:"mover abajo",
+  left:"mover izquierda",right:"mover derecha",select:"aceptar o seleccionar",input:"cambiar entrada",
+  play_pause:"reproducir o pausar",guide:"guía de programación",info:"información"
+};
+function getTvControlContext(action,available,reportedCapabilities=[]) {
+  const reported = Array.isArray(reportedCapabilities)
+    ? reportedCapabilities.map(item=>String(item?.action||"")).filter(name=>TV_ACTIONS.has(name))
+    : [];
+  const capabilities = (reported.length?reported:Array.from(TV_ACTIONS)).filter(name=>TV_CAPABILITY_DESCRIPTIONS[name]);
+  const catalogue = capabilities.map(name=>"- "+name+": "+TV_CAPABILITY_DESCRIPTIONS[name]).join("\\n");
+  if(!available) {
+    if(!action)return "\\n\\nESTADO DE CONTROL: el mando del televisor no está conectado en este momento. No afirmes que podés ejecutar acciones ni inventes acceso. Si el operador pide controlar la TV, explicá que NEXO está intentando recuperar la conexión o que debe abrir CONTROL si no se restablece.";
+    return "\\n\\nCONTROL DE TELEVISOR: el operador pidió una acción para la TV, pero el mando no está conectado. No afirmes haberla ejecutado. Informá brevemente que CONTROL no está conectado.";
+  }
+  const tools="\\n\\nHERRAMIENTAS LOCALES AUTORIZADAS DE CONTROL (conexión autenticada activa):\\n"+catalogue+"\\nEl sistema Android ejecuta la acción estructurada devuelta por el intérprete. No digas que no podés controlar el televisor. No inventes acciones fuera de este catálogo. Si el mensaje no contiene una orden inequívoca, conversá normalmente y no ejecutes nada.";
+  if(!action)return tools;
+  return tools+"\\nORDEN DETECTADA: el sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
 }
 
 export default {
@@ -311,8 +327,10 @@ export default {
         const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
         const petActionRequest = detectVoicePetAction(transcript);
         const controlAvailable = form.get("controlAvailable") === "true";
+        let controlCapabilities = [];
+        try { controlCapabilities = JSON.parse(String(form.get("controlCapabilities") || "[]")); } catch {}
         const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }], controlAvailable);
-        const tvControlContext = getTvControlContext(tvControlAction, controlAvailable);
+        const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities);
         let pet = {};
         try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
         const inferenceStartedAt = Date.now();
@@ -357,8 +375,9 @@ export default {
       const pet = body.pet && typeof body.pet === "object" ? body.pet : {};
       const petActionRequest = body.petActionRequest === "mute" || body.petActionRequest === "unmute" ? body.petActionRequest : null;
       const controlAvailable = body.controlAvailable === true;
+      const controlCapabilities = Array.isArray(body.controlCapabilities) ? body.controlCapabilities : [];
       const tvControlAction = await detectTvControlAction(env, conversation, controlAvailable);
-      const tvControlContext = getTvControlContext(tvControlAction, controlAvailable);
+      const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities);
 
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
         return json({ error: "No llegó un mensaje válido." }, 400);
