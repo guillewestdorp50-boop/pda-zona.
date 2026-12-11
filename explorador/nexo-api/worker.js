@@ -103,7 +103,7 @@ function detectVoicePetAction(transcript) {
 }
 
 
-const TV_ACTIONS = new Set(["volume_up","volume_down","mute","unmute","power","home","back","menu","settings","channel_up","channel_down","input","play_pause","up","down","left","right","select","guide","info","digit"]);
+const TV_ACTIONS = new Set(["volume_up","volume_down","mute","unmute","power","home","back","menu","settings","channel_up","channel_down","input","play_pause","up","down","left","right","select","guide","info","digit","launch_app","search_youtube","type_text"]);
 function normalizeControlText(value) {
   return String(value || "").toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 }
@@ -121,6 +121,17 @@ function detectDirectTvAction(messages) {
   const latest=normalizeControlText(recent[recent.length-1]?.content||"");
   if(!latest)return null;
   const direction=previousVolumeDirection(recent);
+  const searchMatch=latest.match(/\b(?:busca|buscame|buscar|mostrame|mostra|pone|poneme|quiero ver)\b(.+?)\b(?:en youtube|en yt)\b/);
+  if(searchMatch){
+    const query=searchMatch[1].replace(/^\s*(?:videos? de|un video de|resultados? de|en el buscador(?: de youtube)?)\s*/,"").trim();
+    if(query.length>=2&&query.length<=160)return {action:"search_youtube",query};
+  }
+  const searchPrefix=latest.match(/\b(?:busca|buscame|buscar)\s+en youtube\s+(.+)$/);
+  if(searchPrefix&&searchPrefix[1].trim().length>=2)return {action:"search_youtube",query:searchPrefix[1].trim().slice(0,160)};
+  const appMatch=latest.match(/\b(?:abri|abrime|anda a|anda al|entra a|entra en|pone|poneme|inicia)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube|netflix)\b/);
+  if(appMatch)return {action:"launch_app",app:appMatch[1]};
+  const textMatch=latest.match(/\b(?:escribi|escribe|pone en el buscador)\s+(.+)$/);
+  if(textMatch&&textMatch[1].trim().length<=160)return {action:"type_text",text:textMatch[1].trim()};
   const repeat= /\b(un poquito mas|un poco mas|un toque mas|otro poquito|otro poco|un cachito mas|un pelin mas|un poco|un poquito|un toque)\b/.test(latest);
   if(repeat && direction && /^(un poquito mas|un poco mas|un toque mas|otro poquito|otro poco|un cachito mas|un pelin mas|un poco|un poquito|un toque)$/.test(latest))return {action:direction,steps:1};
   if(/\b(silencio|pone en silencio|ponela en silencio|ponelo en silencio|mute|mutea|saca el sonido|quita el sonido)\b/.test(latest))return {action:"mute",steps:1};
@@ -142,7 +153,7 @@ function mayBeTvControlRequest(messages, controlAvailable=false) {
   const joined=normalizeControlText(recent.map(item=>item?.content||"").join(" "));
   const latest=normalizeControlText(recent[recent.length-1]?.content||"");
   const target=/\b(tele|televisor|television|noblex|tv|pantalla|control remoto|volumen|sonido|canal|hdmi|entrada|parlantes?)\b/.test(joined);
-  const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|disminui|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|pausa|reanuda|reproduce|abri|mostra|guia|informacion|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|esta fuerte|esta alto|esta bajo|no se escucha|no escucho|se escucha fuerte)\b/.test(latest);
+  const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|disminui|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|pausa|reanuda|reproduce|abri|abrime|mostra|guia|informacion|busca|buscame|buscar|escribi|escribe|youtube|netflix|entra|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|esta fuerte|esta alto|esta bajo|no se escucha|no escucho|se escucha fuerte)\b/.test(latest);
   return (controlAvailable && target) || (actionLanguage && (target || controlAvailable));
 }
 async function detectTvControlAction(env,messages,controlAvailable=false) {
@@ -154,7 +165,7 @@ async function detectTvControlAction(env,messages,controlAvailable=false) {
   try {
     const context=(Array.isArray(messages)?messages:[]).slice(-8).map(item=>({role:item.role==="assistant"?"assistant":"user",content:String(item.content||"").slice(0,900)}));
     const result=await env.AI.run(MODEL,{messages:[
-      {role:"system",content:"Sos un intérprete de órdenes para el control remoto de un Android TV. Leé la conversación y decidí si el último mensaje del usuario pide ejecutar una acción sobre el televisor. Entendé español rioplatense coloquial, sin exigir la palabra NEXO ni frases exactas. Usá el contexto para referencias como 'un poquito más', 'así está bien' o 'bajale otro toque'. Si el usuario solo comenta, pregunta, habla de otro dispositivo o no pide una acción inequívoca, devolvé action null. Nunca inventes ni ejecutes acciones por una pregunta informativa. Respondé SOLO JSON válido con action y steps; acciones permitidas: volume_up, volume_down, mute, unmute, power, home, back, menu, settings, channel_up, channel_down, input, play_pause, up, down, left, right, select, guide, info, digit. Para digit agregá digit entre 0 y 9. steps solo se usa para volumen/canales, entre 1 y 5. Un 'poquito' es 1; una subida/bajada normal 2; 'mucho' o 'al máximo/mínimo' hasta 5. No devuelvas texto adicional."},
+      {role:"system",content:"Sos un intérprete de órdenes para el control remoto de un Android TV. Leé la conversación y decidí si el último mensaje del usuario pide ejecutar una acción sobre el televisor. Entendé español rioplatense coloquial, sin exigir la palabra NEXO ni frases exactas. Usá el contexto para referencias como 'un poquito más', 'así está bien' o 'bajale otro toque'. Si el usuario solo comenta, pregunta, habla de otro dispositivo o no pide una acción inequívoca, devolvé action null. Nunca inventes ni ejecutes acciones por una pregunta informativa. Respondé SOLO JSON válido. Acciones permitidas: volume_up, volume_down, mute, unmute, power, home, back, menu, settings, channel_up, channel_down, input, play_pause, up, down, left, right, select, guide, info, digit, launch_app, search_youtube, type_text. Para digit agregá digit (0 a 9); para launch_app agregá app (youtube o netflix); para search_youtube agregá query; para type_text agregá text. Nunca inventes una app ni un texto que el usuario no pidió. No ejecutes una búsqueda si falta el término. steps solo se usa para volumen/canales, entre 1 y 5. No devuelvas texto adicional."},
       {role:"user",content:JSON.stringify(context)}
     ],max_tokens:100,temperature:0.1});
     const answer=extractAnswer(result), match=answer.match(/\{[\s\S]*\}/);
@@ -162,6 +173,9 @@ async function detectTvControlAction(env,messages,controlAvailable=false) {
     const parsed=JSON.parse(match[0]);
     if(!parsed||!TV_ACTIONS.has(parsed.action))return null;
     if(parsed.action==="digit"){const digit=Number(parsed.digit);if(!Number.isInteger(digit)||digit<0||digit>9)return null;return {action:"digit",digit,steps:1};}
+    if(parsed.action==="launch_app"){const app=String(parsed.app||"").toLowerCase();return ["youtube","netflix"].includes(app)?{action:"launch_app",app}:null;}
+    if(parsed.action==="search_youtube"){const query=String(parsed.query||"").trim();return query.length>=2&&query.length<=160?{action:"search_youtube",query}:null;}
+    if(parsed.action==="type_text"){const text=String(parsed.text||"").trim();return text.length>0&&text.length<=160?{action:"type_text",text}:null;}
     const repeatable=["volume_up","volume_down","channel_up","channel_down"].includes(parsed.action);
     const steps=repeatable?Math.max(1,Math.min(5,Number.isInteger(parsed.steps)?parsed.steps:1)):1;
     return {action:parsed.action,steps};
@@ -172,7 +186,7 @@ const TV_CAPABILITY_DESCRIPTIONS = {
   power:"encender o apagar",channel_up:"canal siguiente",channel_down:"canal anterior",digit:"seleccionar canal por número",
   home:"Inicio",back:"volver",menu:"menú",settings:"ajustes",up:"mover arriba",down:"mover abajo",
   left:"mover izquierda",right:"mover derecha",select:"aceptar o seleccionar",input:"cambiar entrada",
-  play_pause:"reproducir o pausar",guide:"guía de programación",info:"información"
+  play_pause:"reproducir o pausar",guide:"guía de programación",info:"información",launch_app:"abrir YouTube o Netflix mediante enlace de aplicación",search_youtube:"abrir resultados de búsqueda en YouTube",type_text:"escribir texto en el campo de entrada activo del televisor"
 };
 function getTvControlContext(action,available,reportedCapabilities=[]) {
   const reported = Array.isArray(reportedCapabilities)
