@@ -783,6 +783,32 @@ function detectChispaRequest(text){
  return null;
 }
 
+const NEXO_CONTROL_CAPABILITIES=[
+ {action:"volume_up",description:"Subir el volumen"},
+ {action:"volume_down",description:"Bajar el volumen"},
+ {action:"mute",description:"Silenciar el televisor"},
+ {action:"unmute",description:"Restaurar el sonido"},
+ {action:"power",description:"Encender o apagar el televisor"},
+ {action:"channel_up",description:"Cambiar al canal siguiente"},
+ {action:"channel_down",description:"Cambiar al canal anterior"},
+ {action:"digit",description:"Seleccionar un canal por número"},
+ {action:"home",description:"Abrir Inicio"},
+ {action:"back",description:"Volver a la pantalla anterior"},
+ {action:"menu",description:"Abrir el menú"},
+ {action:"settings",description:"Abrir ajustes"},
+ {action:"up",description:"Mover hacia arriba"},
+ {action:"down",description:"Mover hacia abajo"},
+ {action:"left",description:"Mover hacia la izquierda"},
+ {action:"right",description:"Mover hacia la derecha"},
+ {action:"select",description:"Aceptar o seleccionar"},
+ {action:"input",description:"Cambiar entrada"},
+ {action:"play_pause",description:"Reproducir o pausar"},
+ {action:"guide",description:"Abrir guía de programación"},
+ {action:"info",description:"Mostrar información"}
+];
+function getNexoControlCapabilities(){
+ return isNexoTvControlReady()?NEXO_CONTROL_CAPABILITIES:[];
+}
 function isNexoTvControlReady(){
  try{return !!(window.AndroidControl&&typeof window.AndroidControl.isReady==="function"&&window.AndroidControl.isReady());}catch(e){return false;}
 }
@@ -864,7 +890,7 @@ async function sendToNexo(text){
   const requestStartedAt=performance.now();
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,pet:getActivePetContext(),petActionRequest:chispaAction,simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady()})
+   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,pet:getActivePetContext(),petActionRequest:chispaAction,simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities()})
   });
   const data=await response.json().catch(()=>({}));
   pending.remove();
