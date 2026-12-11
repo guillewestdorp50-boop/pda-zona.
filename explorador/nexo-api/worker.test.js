@@ -23,8 +23,8 @@ test("volume commands understand Spanish number words and colloquial intensity",
 
 test("absolute volume targets are not faked as relative key presses", () => {
   assert.equal(isAbsoluteVolumeTarget("Ponelo al 30%"), true);
-  assert.equal(detectDirectTvAction([user("Ponelo al 30%")]), null);
-  assert.equal(detectDirectTvAction([user("Bajá el volumen a 30")]), null);
+  assert.deepEqual(detectDirectTvAction([user("Ponelo al 30%")]), { action: "set_volume", percent: 30 });
+  assert.deepEqual(detectDirectTvAction([user("Bajá el volumen a 30")]), { action: "set_volume", percent: 30 });
 });
 
 test("short follow-up volume phrases inherit the previous direction", () => {
@@ -71,6 +71,23 @@ test("the server refuses actions absent from the live capability catalogue", asy
     []
   );
   assert.equal(result, null);
+});
+
+test("absolute volume requires the live capability and uses the real reported scale", async () => {
+  const noCapability = await detectTvControlAction(
+    { AI: { run: async () => { throw new Error("AI should not be called for a direct command"); } } },
+    [user("Ponelo al 30%")], true, []
+  );
+  assert.equal(noCapability, null);
+  const supported = await detectTvControlAction(
+    { AI: { run: async () => { throw new Error("AI should not be called for a direct command"); } } },
+    [user("Ponelo al 30%")], true, [{ action: "set_volume" }]
+  );
+  assert.deepEqual(supported, { action: "set_volume", percent: 30 });
+  const status = getTvControlContext(null, true, [{ action: "volume_up" }], [user("Qué volumen tiene?")], {
+    available: true, level: 25, min: 0, max: 50, muted: false
+  });
+  assert.match(status, /VOLUMEN REAL INFORMADO POR EL TELEVISOR: 50%/);
 });
 
 test("the prompt does not advertise unreported capabilities or fake absolute volume", () => {
