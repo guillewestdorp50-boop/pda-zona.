@@ -1,4 +1,4 @@
-// NEXO 1.0.164: controles silenciosos de Chispa y escala mediana.
+// NEXO 1.0.198: restauración íntegra de la base estable 1.0.196.
 plugins { id 'com.android.application' }
 
 android {
@@ -9,8 +9,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 196
-        versionName '1.0.196'
+        versionCode 198
+        versionName '1.0.198'
     }
 
     signingConfigs {
