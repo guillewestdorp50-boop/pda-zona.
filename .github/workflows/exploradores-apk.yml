@@ -25,6 +25,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - name: Detectar versión de la aplicación
@@ -69,7 +70,7 @@ jobs:
           set +e
           for attempt in 1 2 3 4 5; do
             echo "Compilación NEXO: intento $attempt de 5"
-            gradle --no-daemon --build-cache :app:assembleRelease
+            timeout --signal=TERM --kill-after=30s 10m gradle --no-daemon --build-cache :app:assembleRelease
             result=$?
             if [ "$result" -eq 0 ]; then
               exit 0
