@@ -265,6 +265,8 @@ function getTvControlContext(action,available,reportedCapabilities=[],messages=[
   if(volumeInfo && volumeInfo.available===true && Number.isFinite(Number(volumeInfo.level)) && Number.isFinite(Number(volumeInfo.min)) && Number.isFinite(Number(volumeInfo.max)) && Number(volumeInfo.max)>Number(volumeInfo.min)) {
     const percent=Math.max(0,Math.min(100,Math.round((Number(volumeInfo.level)-Number(volumeInfo.min))*100/(Number(volumeInfo.max)-Number(volumeInfo.min)))));
     volumeStatus = "\nVOLUMEN REAL INFORMADO POR EL TELEVISOR: "+percent+"% (nivel "+Number(volumeInfo.level)+" de "+Number(volumeInfo.max)+", mínimo "+Number(volumeInfo.min)+"). "+(volumeInfo.muted===true?"El sonido está silenciado.":"El sonido no está silenciado.")+" Este dato proviene del estado recibido por el protocolo local; no lo estimes ni lo contradigas.";
+  } else if((Array.isArray(messages)?messages:[]).slice(-2).some(item=>item?.role==="user" && /\\b(volumen|sonido|audio)\\b/.test(normalizeControlText(item.content||"")))) {
+    volumeStatus = "\\nESTADO DE VOLUMEN: el televisor todavía no informó una lectura actual. No inventes un porcentaje ni afirmes conocer el nivel.";
   }
   if(!available) {
     if(!action)return "\n\nESTADO DE CONTROL: el mando del televisor no está conectado en este momento. No afirmes que podés ejecutar acciones ni inventes acceso. Si el operador pide controlar la TV, explicá que NEXO está intentando recuperar la conexión o que debe abrir CONTROL si no se restablece.";
