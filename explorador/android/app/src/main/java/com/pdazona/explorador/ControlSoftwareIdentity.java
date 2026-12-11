@@ -19,7 +19,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.math.BigInteger;
-import java.nio.file.Files;
+import java.io.FileInputStream;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
@@ -136,7 +136,14 @@ final class ControlSoftwareIdentity {
     }
 
     private static byte[] readEncrypted(Context context, File file) throws Exception {
-        byte[] all = Files.readAllBytes(file.toPath());
+        byte[] all;
+        try (FileInputStream input = new FileInputStream(file);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            all = output.toByteArray();
+        }
         if (all.length <= 12) throw new IllegalStateException("La identidad cifrada de CONTROL está dañada.");
         byte[] iv = java.util.Arrays.copyOfRange(all, 0, 12);
         byte[] encrypted = java.util.Arrays.copyOfRange(all, 12, all.length);
