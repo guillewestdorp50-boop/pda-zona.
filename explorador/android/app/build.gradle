@@ -1,0 +1,69 @@
+// NEXO 1.0.164: controles silenciosos de Chispa y escala mediana.
+// NEXO 1.0.206: interpretación directa de órdenes cotidianas para CONTROL.
+// NEXO 1.0.207: reconexión automática de CONTROL al reanudar la aplicación.
+// NEXO 1.0.208: lanzamiento de apps, búsqueda YouTube e ingreso IME mediante Android TV Remote v2.
+// NEXO 1.0.209: interpretación flexible y tandas de volumen cancelables.
+// NEXO 1.0.210: catálogo ampliado de apertura de aplicaciones para CONTROL.
+// NEXO 1.0.211: búsquedas dirigidas por aplicación, sin YouTube predeterminado.
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.pdazona.explorador'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.pdazona.explorador'
+        minSdk 24
+        targetSdk 35
+        versionCode 211
+        versionName '1.0.211'
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('EXPLORER_KEYSTORE_PATH')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('EXPLORER_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('EXPLORER_KEY_ALIAS')
+                keyPassword System.getenv('EXPLORER_KEY_PASSWORD')
+            }
+        }
+    }
+    packaging {
+        resources {
+            // Bouncy Castle distribuye este descriptor OSGi repetido en tres JAR.
+            excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('EXPLORER_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+tasks.register('copyExplorerAssets', Copy) {
+    from("$rootDir/../index.html") { rename { "index.html" } }
+    from("$rootDir/../robot.html") { rename { "robot.html" } }
+    from("$rootDir/../nexo-motion.js")
+    from("$rootDir/../nexo-pets.js")
+    from("$rootDir/../three.min.js")
+    // CONTROL se empaqueta dentro de assets/control para que WebViewAssetLoader lo sirva localmente.
+    from("$rootDir/../control") { into "control" }
+    from("$rootDir/../models") { into "models" }
+    into("$projectDir/src/main/assets")
+}
+preBuild.dependsOn(copyExplorerAssets)
+
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.78.1'
+}
