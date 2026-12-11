@@ -1,5 +1,8 @@
-// NEXO 1.0.164: controles silenciosos de Chispa y escala mediana.
-plugins { id 'com.android.application' }
+// NEXO 1.0.196: rama experimental JARVIS, sin tocar la versión estable.
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
 
 android {
     namespace 'com.pdazona.explorador'
@@ -45,8 +48,10 @@ tasks.register('copyExplorerAssets', Copy) {
 }
 preBuild.dependsOn(copyExplorerAssets)
 
-
 dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.78.1'
 }
