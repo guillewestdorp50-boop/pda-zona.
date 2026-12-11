@@ -197,6 +197,21 @@ final class ControlRemote {
                 if (ping != null) {
                     synchronized (s.conn.out) { sendFrame(s.conn.out, outer(9, message(varintField(1, (int) number(find(fields(ping.bytes), 1, 0)))))); }
                 }
+                Field volume = find(message, 50, 2);
+                if (volume != null) {
+                    List<Field> info = fields(volume.bytes);
+                    s.volumeDeviceId = (int) number(find(info, 1, 0));
+                    s.volumeDeviceType = (int) number(find(info, 2, 0));
+                    Field deviceName = find(info, 3, 2);
+                    s.volumeDeviceName = deviceName == null ? "" : new String(deviceName.bytes, StandardCharsets.UTF_8);
+                    s.volumeControl = (int) number(find(info, 4, 0));
+                    s.volumeMin = (int) number(find(info, 5, 0));
+                    s.volumeMax = (int) number(find(info, 6, 0));
+                    s.volumeLevel = (int) number(find(info, 7, 0));
+                    s.volumeMuted = number(find(info, 8, 0)) != 0;
+                    s.volumeStateKnown = s.volumeMax > s.volumeMin && s.volumeLevel >= s.volumeMin && s.volumeLevel <= s.volumeMax;
+                    emit("volume", "El televisor informó su nivel de volumen.", s.host);
+                }
                 Field imeStatus = find(message, 20, 2);
                 if (imeStatus != null) {
                     List<Field> ime = fields(imeStatus.bytes);
@@ -230,6 +245,66 @@ final class ControlRemote {
     boolean supportsTextInput() {
         RemoteSession s = remote;
         return s != null && s.ready && (s.activeFeatures & 4) != 0 && s.imeFieldFocused;
+    }
+    boolean supportsAbsoluteVolume() {
+        RemoteSession s = remote;
+        return s != null && s.ready && !s.conn.socket.isClosed() && (s.activeFeatures & 64) != 0
+                && s.volumeStateKnown && s.volumeControl == 2;
+    }
+    String getVolumeInfo() {
+        JSONObject info = new JSONObject();
+        RemoteSession s = remote;
+        try {
+            boolean available = s != null && s.ready && !s.conn.socket.isClosed() && s.volumeStateKnown;
+            info.put("available", available);
+            if (s != null && available) {
+                int percent = Math.max(0, Math.min(100, Math.round((s.volumeLevel - s.volumeMin) * 100.0f / (s.volumeMax - s.volumeMin))));
+                info.put("deviceId", s.volumeDeviceId);
+                info.put("deviceType", s.volumeDeviceType);
+                info.put("deviceName", s.volumeDeviceName);
+                info.put("control", s.volumeControl);
+                info.put("absolute", s.volumeControl == 2);
+                info.put("min", s.volumeMin);
+                info.put("max", s.volumeMax);
+                info.put("level", s.volumeLevel);
+                info.put("percent", percent);
+                info.put("muted", s.volumeMuted);
+            }
+        } catch (Exception ignored) {}
+        return info.toString();
+    }
+    boolean setVolumePercent(int percent) {
+        RemoteSession s = remote;
+        if (percent < 0 || percent > 100 || !supportsAbsoluteVolume() || s == null) return false;
+        int target = s.volumeMin + Math.round((s.volumeMax - s.volumeMin) * (percent / 100.0f));
+        return sendAbsoluteVolumeLevel(s, target);
+    }
+    boolean adjustVolumePercent(int delta) {
+        RemoteSession s = remote;
+        if (delta == 0 || !supportsAbsoluteVolume() || s == null) return false;
+        int currentPercent = Math.max(0, Math.min(100, Math.round((s.volumeLevel - s.volumeMin) * 100.0f / (s.volumeMax - s.volumeMin))));
+        int targetPercent = Math.max(0, Math.min(100, currentPercent + delta));
+        int target = s.volumeMin + Math.round((s.volumeMax - s.volumeMin) * (targetPercent / 100.0f));
+        if (target == s.volumeLevel && targetPercent != currentPercent) target = Math.max(s.volumeMin, Math.min(s.volumeMax, s.volumeLevel + Integer.signum(delta)));
+        return sendAbsoluteVolumeLevel(s, target);
+    }
+    private boolean sendAbsoluteVolumeLevel(RemoteSession s, int level) {
+        if (s == null || remote != s || !s.ready || s.conn.socket.isClosed() || s.volumeControl != 2 || !s.volumeStateKnown) return false;
+        int bounded = Math.max(s.volumeMin, Math.min(s.volumeMax, level));
+        try {
+            synchronized (s.conn.out) {
+                sendFrame(s.conn.out, outer(50, message(
+                        varintField(1, s.volumeDeviceId),
+                        varintField(2, bounded),
+                        varintField(3, s.volumeMuted ? 1 : 0)
+                )));
+            }
+            return true;
+        } catch (Exception e) {
+            closeRemote();
+            emit("disconnected", "Se perdió la conexión con el televisor.", s.host);
+            return false;
+        }
     }
 
     boolean sendKey(int keyCode) {
@@ -363,6 +438,9 @@ final class ControlRemote {
     private static final class RemoteSession {
         final String host; final TlsConnection conn; final int activeFeatures;
         volatile boolean ready; volatile boolean imeFieldFocused; volatile int imeCounter; volatile int imeFieldCounter;
+        volatile boolean volumeStateKnown; volatile int volumeDeviceId; volatile int volumeDeviceType;
+        volatile int volumeControl; volatile int volumeMin; volatile int volumeMax; volatile int volumeLevel;
+        volatile boolean volumeMuted; volatile String volumeDeviceName = "";
         RemoteSession(String host, TlsConnection conn, int activeFeatures) {
             this.host = host; this.conn = conn; this.activeFeatures = activeFeatures;
         }
