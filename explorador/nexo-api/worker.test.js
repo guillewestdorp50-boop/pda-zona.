@@ -94,4 +94,6 @@ test("the prompt does not advertise unreported capabilities or fake absolute vol
   const context = getTvControlContext(null, true, [], [user("Ponelo al 30%")]);
   assert.match(context, /NO INFORMÓ CAPACIDADES DISPONIBLES/);
   assert.match(context, /no informó soporte para establecer un nivel absoluto/i);
+  const unknown = getTvControlContext(null, true, [{ action: "volume_up" }], [user("Qué volumen tiene?")]);
+  assert.match(unknown, /ESTADO DE VOLUMEN: el televisor todavía no informó una lectura actual/i);
 });
