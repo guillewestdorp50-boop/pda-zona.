@@ -93,5 +93,5 @@ test("absolute volume requires the live capability and uses the real reported sc
 test("the prompt does not advertise unreported capabilities or fake absolute volume", () => {
   const context = getTvControlContext(null, true, [], [user("Ponelo al 30%")]);
   assert.match(context, /NO INFORMÓ CAPACIDADES DISPONIBLES/);
-  assert.match(context, /no hay lectura del nivel interno ni ajuste absoluto confirmado/i);
+  assert.match(context, /no informó soporte para establecer un nivel absoluto/i);
 });
