@@ -200,6 +200,8 @@ function getTvControlContext(action,available,reportedCapabilities=[]) {
   }
   const tools="\n\nHERRAMIENTAS LOCALES AUTORIZADAS DE CONTROL (conexión autenticada activa):\n"+catalogue+"\nEl sistema Android ejecuta la acción estructurada devuelta por el intérprete. No digas que no podés controlar el televisor. No inventes acciones fuera de este catálogo. Si el mensaje no contiene una orden inequívoca, conversá normalmente y no ejecutes nada.";
   if(!action)return tools;
+  if(action.action==="launch_app"||action.action==="search_youtube")return tools+"\nORDEN DETECTADA: el sistema enviará una solicitud de enlace al televisor. Informá que estás enviando la solicitud; NO afirmes que la aplicación abrió ni que la búsqueda terminó, porque este protocolo no confirma visualmente el resultado.";
+  if(action.action==="type_text")return tools+"\nORDEN DETECTADA: el sistema intentará escribir en el campo de texto que esté enfocado en la TV. No afirmes que se escribió si el envío falla.";
   return tools+"\nORDEN DETECTADA: el sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
 }
 
