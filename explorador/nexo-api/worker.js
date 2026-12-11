@@ -103,47 +103,115 @@ function detectVoicePetAction(transcript) {
 }
 
 
-const TV_ACTIONS = new Set(["volume_up","volume_down","mute","unmute","power","home","back","menu","settings","channel_up","channel_down","input","play_pause","up","down","left","right","select","guide","info","digit","launch_app","search_youtube","type_text"]);
+const TV_ACTIONS = new Set(["volume_up","volume_down","set_volume","mute","unmute","power","home","back","menu","settings","channel_up","channel_down","input","play_pause","up","down","left","right","select","guide","info","digit","launch_app","search_youtube","type_text"]);
 function normalizeControlText(value) {
   return String(value || "").toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+}
+const SPANISH_COUNTS = {un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,treinta:30,cuarenta:40,cincuenta:50};
+function requestedCount(text, fallback=1, maximum=50) {
+  const source=normalizeControlText(text);
+  const match=source.match(/\b(\d{1,2}|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta)\s*(?:puntos?|veces?|niveles?|toques?|rayitas?|saltos?)\b/);
+  let value=match?( /^\d+$/.test(match[1])?Number(match[1]):SPANISH_COUNTS[match[1]] ):null;
+  if(value==null){
+    const bare=source.match(/\b(?:subi|subile|subilo|subime|sube|aumenta|aumentale|baja|bajale|bajalo|bajame|disminui|reduce|reducile)\s+(?:el volumen\s+)?(\d{1,2})\b/);
+    if(bare)value=Number(bare[1]);
+  }
+  if(value==null){
+    if(/\b(al maximo|al minimo|a fondo|todo el volumen|todo lo que puedas|hasta el tope)\b/.test(source))value=maximum;
+    else if(/\b(muchisimo|mucho|un monton|a pleno)\b/.test(source))value=10;
+    else if(/\b(bastante|considerablemente)\b/.test(source))value=5;
+    else if(/\b(un poquito|un toque|un cachito|apenas|un pelin)\b/.test(source))value=1;
+    else if(/\b(un poco|algo mas|algo menos)\b/.test(source))value=2;
+  }
+  return Math.max(1,Math.min(maximum,Number.isFinite(value)?value:fallback));
+}
+function isAbsoluteVolumeTarget(text) {
+  const t=normalizeControlText(text);
+  return /\b(?:al|a|en)\s*\d{1,3}\s*(?:por ciento|porciento)?\b/.test(t) ||
+    /\b(?:volumen|sonido)\s+(?:en|al)\s*\d{1,3}\b/.test(t) ||
+    /\b(al maximo|al minimo|a la mitad|al medio|a un cuarto|a la cuarta parte)\b/.test(t);
+}
+function parseAbsoluteVolumePercent(text) {
+  const t=normalizeControlText(text);
+  const hasVolumeIntent=/\b(ponelo|ponela|pone|dejalo|dejala|ajusta|ajustame|fija|establece|setea|baja|bajalo|subi|subilo|volumen|sonido)\b/.test(t);
+  if(!hasVolumeIntent)return null;
+  if(/\b(al maximo)\b/.test(t))return 100;
+  if(/\b(al minimo)\b/.test(t))return 0;
+  if(/\b(a la mitad|al medio)\b/.test(t))return 50;
+  if(/\b(a un cuarto|a la cuarta parte)\b/.test(t))return 25;
+  const match=t.match(/\b(?:ponelo|ponela|pone|dejalo|dejala|ajusta|ajustame|fija|establece|setea|baja|bajalo|subi|subilo)\b.*\b(?:al|a|en)\s*(\d{1,3})\b/) || t.match(/\b(?:volumen|sonido)\s+(?:al|a|en)\s*(\d{1,3})\b/);
+  if(!match)return null;
+  const percent=Number(match[1]);
+  return Number.isInteger(percent)&&percent>=0&&percent<=100?percent:null;
+}
+function hasVideoContext(messages) {
+  return (Array.isArray(messages)?messages:[]).slice(-8).some(item =>
+    /\b(youtube|netflix|video|videos|pelicula|serie|reproduciendo|reproduccion|reproductor|musica|cancion)\b/.test(normalizeControlText(item?.content||""))
+  );
 }
 function previousVolumeDirection(messages) {
   const recent=(Array.isArray(messages)?messages:[]).slice(-8,-1).filter(item=>item?.role==="user");
   for(let i=recent.length-1;i>=0;i--){
     const text=normalizeControlText(recent[i]?.content||"");
     if(/\b(subi|subile|subilo|sube|subime|aumenta|aumentale|mas alto|mas fuerte|subi el volumen|subi la tele)\b/.test(text))return "volume_up";
-    if(/\b(baja|bajale|bajalo|bajame|disminui|mas bajo|menos volumen|menos fuerte|esta fuerte|muy fuerte|baja el volumen|baja la tele)\b/.test(text))return "volume_down";
+    if(/\b(baja|bajale|bajalo|bajame|disminui|reduce|reducile|mas bajo|menos volumen|menos fuerte|esta fuerte|muy fuerte|baja el volumen|baja la tele)\b/.test(text))return "volume_down";
   }
   return null;
 }
 function detectDirectTvAction(messages) {
   const recent=(Array.isArray(messages)?messages:[]).slice(-8);
   const latest=normalizeControlText(recent[recent.length-1]?.content||"");
+  const joined=normalizeControlText(recent.map(item=>item?.content||"").join(" "));
   if(!latest)return null;
+  const videoContext=hasVideoContext(recent);
   const direction=previousVolumeDirection(recent);
-  const searchMatch=latest.match(/\b(?:busca|buscame|buscar|mostrame|mostra|pone|poneme|quiero ver)\b(.+?)\b(?:en youtube|en yt)\b/);
+  const absolutePercent=parseAbsoluteVolumePercent(latest);
+  if(absolutePercent!==null)return {action:"set_volume",percent:absolutePercent};
+  if(isAbsoluteVolumeTarget(latest))return null;
+
+  const searchMatch=latest.match(/\b(?:busca|buscame|buscar|mostrame|mostra|pone|poneme|quiero ver|quiero escuchar|reproducime|pasame)\b(.+?)\b(?:en youtube|en yt)\b/);
   if(searchMatch){
     const query=searchMatch[1].replace(/^\s*(?:videos? de|un video de|resultados? de|en el buscador(?: de youtube)?)\s*/,"").trim();
     if(query.length>=2&&query.length<=160)return {action:"search_youtube",query};
   }
   const searchPrefix=latest.match(/\b(?:busca|buscame|buscar)\s+en youtube\s+(.+)$/);
   if(searchPrefix&&searchPrefix[1].trim().length>=2)return {action:"search_youtube",query:searchPrefix[1].trim().slice(0,160)};
-  const appMatch=latest.match(/\b(?:abri|abre|abrime|anda a|anda al|quiero ir a|entra a|entra en|pone|poneme|inicia)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube|netflix)\b/);
+  if(videoContext){
+    const contextualSearch=latest.match(/\b(?:quiero escuchar|quiero ver|poneme|pone|reproducime|buscame|busca)\s+(.+)$/);
+    if(contextualSearch && !/^(youtube|netflix)$/.test(contextualSearch[1].trim()) && !/\b(app|aplicacion|inicio|menu|configuracion)\b/.test(contextualSearch[1])){
+      const query=contextualSearch[1].replace(/\b(?:por favor|en la tele|en el televisor)\b/g,"").trim();
+      if(query.length>=2&&query.length<=120)return {action:"search_youtube",query};
+    }
+  }
+  const appMatch=latest.match(/\b(?:abri|abre|abrime|anda a|anda al|quiero ir a|quiero ver|entra a|entra en|entrar a|pone|poneme|inicia|inicia la app)\s+(?:la app de\s+|la aplicacion de\s+)?(youtube|netflix)\b/);
   if(appMatch)return {action:"launch_app",app:appMatch[1]};
-  const textMatch=latest.match(/\b(?:escribi|escribe|pone en el buscador)\s+(.+)$/);
+  const textMatch=latest.match(/\b(?:escribi|escribe|pone en el buscador|tipea|teclea)\s+(.+)$/);
   if(textMatch&&textMatch[1].trim().length<=160)return {action:"type_text",text:textMatch[1].trim()};
-  const repeat= /\b(un poquito mas|un poco mas|un toque mas|otro poquito|otro poco|un cachito mas|un pelin mas|un poco|un poquito|un toque)\b/.test(latest);
-  if(repeat && direction && /^(un poquito mas|un poco mas|un toque mas|otro poquito|otro poco|un cachito mas|un pelin mas|un poco|un poquito|un toque)$/.test(latest))return {action:direction,steps:1};
-  if(/\b(silencio|pone en silencio|ponela en silencio|ponelo en silencio|mute|mutea|saca el sonido|quita el sonido)\b/.test(latest))return {action:"mute",steps:1};
-  if(/\b(volve a dar sonido|volvé a dar sonido|activa el sonido|activa sonido|saca el mute|desmutea)\b/.test(latest))return {action:"unmute",steps:1};
-  if(/\b(apaga|apagale|apagalo|apagala|apagar) (la )?(tele|television|televisor|tv)\b/.test(latest) || /\b(apaga la pantalla)\b/.test(latest))return {action:"power",steps:1};
-  if(/\b(prende|prend(e|ela|elo)|enciende|encende) (la )?(tele|television|televisor|tv)\b/.test(latest))return {action:"power",steps:1};
-  if(/\b(subi|subile|subilo|subime|sube|aumenta|aumentale)\b/.test(latest) &&
-     (/\b(tele|television|televisor|tv|volumen|sonido|audio|parlantes?)\b/.test(latest)||/\b(un poquito|un poco|un toque|mas|al maximo)\b/.test(latest)||direction==="volume_up"&&repeat))return {action:"volume_up",steps:/\b(mucho|al maximo|a fondo|todo)\b/.test(latest)?4:1};
-  if(/\b(baja|bajale|bajalo|bajame|disminui|sacale)\b/.test(latest) &&
-     (/\b(tele|television|televisor|tv|volumen|sonido|audio|parlantes?)\b/.test(latest)||/\b(un poquito|un poco|un toque|mas|al minimo)\b/.test(latest)||direction==="volume_down"&&repeat))return {action:"volume_down",steps:/\b(mucho|al minimo|a fondo|todo)\b/.test(latest)?4:1};
-  if(/\b(esta muy fuerte|esta fuerte|se escucha fuerte|suena fuerte|muy alto|demasiado alto|bastante alto|esta muy alto)\b/.test(latest))return {action:"volume_down",steps:1};
-  if(/\b(esta muy bajo|esta bajo|no se escucha|se escucha bajito|muy despacio|demasiado bajo)\b/.test(latest))return {action:"volume_up",steps:1};
+
+  const volumeContext=/\b(volumen|sonido|audio|parlantes?|tele|televisor|television|tv)\b/.test(joined);
+  const volumeUp=/\b(subi|subile|subilo|subime|sube|aumenta|aumentale|eleva|dale mas volumen|mas fuerte|mas alto|subi el sonido|subi el audio|no se escucha|no escucho|esta muy bajo|esta bajito|se escucha bajito)\b/.test(latest);
+  const volumeDown=/\b(baja|bajale|bajalo|bajame|disminui|reduce|reducile|afloja|aflojale|sacale|menos volumen|menos fuerte|mas bajo|mas despacio|esta muy fuerte|esta fuerte|se escucha fuerte|suena fuerte|muy alto|demasiado alto|bastante alto)\b/.test(latest);
+  const hasExplicitSteps=/\b(?:\d{1,2}|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|cincuenta)\s*(?:puntos?|veces?|niveles?|toques?|rayitas?)\b/.test(latest) || /\b(?:subi|subile|subilo|subime|sube|aumenta|aumentale|baja|bajale|bajalo|bajame|disminui|reduce|reducile)\s+(?:el volumen\s+)?\d{1,2}\b/.test(latest) || /\b(un poquito|un poco|un toque|un cachito|un monton|bastante|mucho|al maximo|al minimo|mas fuerte|mas alto|mas bajo|mas despacio|menos volumen)\b/.test(latest);
+  const shortVolumeFollowup=/^(un poquito mas|un poco mas|un toque mas|otro poquito|otro poco|un cachito mas|un pelin mas|un poco|un poquito|un toque|mas|menos|otro toque|un cachito)$/.test(latest);
+  if(volumeUp && (volumeContext||hasExplicitSteps||direction==="volume_up"||/\b(no se escucha|no escucho|esta muy bajo|esta bajito)\b/.test(latest)))
+    return {action:"volume_up",steps:requestedCount(latest, /\b(mucho|al maximo|a fondo|todo)\b/.test(latest)?10:1)};
+  if(volumeDown && (volumeContext||hasExplicitSteps||direction==="volume_down"))
+    return {action:"volume_down",steps:requestedCount(latest, /\b(mucho|al minimo|a fondo|todo)\b/.test(latest)?10:1)};
+  if(shortVolumeFollowup&&direction)return {action:direction,steps:requestedCount(latest,1)};
+
+  if(/\b(silencio|pone en silencio|ponela en silencio|ponelo en silencio|mute|mutea|saca el sonido|quita el sonido|calla el televisor)\b/.test(latest))return {action:"mute",steps:1};
+  if(/\b(volve a dar sonido|activa el sonido|activa sonido|saca el mute|desmutea|quita el silencio)\b/.test(latest))return {action:"unmute",steps:1};
+  if(/\b(apaga|apagale|apagalo|apagala|apagar) (la )?(tele|television|televisor|tv)\b|\b(apaga la pantalla)\b/.test(latest))return {action:"power",steps:1};
+  if(/\b(prende|prendela|prendelo|enciende|encende) (la )?(tele|television|televisor|tv)\b/.test(latest))return {action:"power",steps:1};
+
+  if(videoContext && /\b(adelanta|adelantame|avanza|avanzame|salta adelante|pasa adelante|dale para adelante|anda para adelante|un poco para adelante|mas adelante|adelanta el video|avanza el video)\b/.test(latest))
+    return {action:"right",steps:requestedCount(latest,1,10)};
+  if(videoContext && /\b(rebobina|retrocede|retrocedeme|volvete atras|volve para atras|dale para atras|anda para atras|un poco para atras|mas atras|atrasalo|retrocede el video)\b/.test(latest))
+    return {action:"left",steps:requestedCount(latest,1,10)};
+  if(/\b(play|dale play|pone play|ponelo a reproducir|reproduc[ií]|reanuda|reanudar|segui|continua|continuar|pone en marcha)\b/.test(latest))return {action:"play_pause",steps:1};
+  if(/\b(pausa|pausalo|pausala|pone pausa|frena el video|detene el video|para el video)\b/.test(latest))return {action:"play_pause",steps:1};
+  if(/\b(volve|volvete|anda para atras|sali de ahi|salir de ahi|pantalla anterior|retrocede un menu)\b/.test(latest) && !videoContext)return {action:"back",steps:1};
+  if(/\b(volve a la pantalla anterior|volver a la pantalla anterior|volver atras|sali de ahi|sali de youtube|sali de netflix|salir de la app)\b/.test(latest))return {action:"back",steps:1};
   if(/\b(canal siguiente|pasa al siguiente canal|cambia de canal|otro canal|subi un canal)\b/.test(latest))return {action:"channel_up",steps:1};
   if(/\b(canal anterior|canal de antes|baja un canal|canal para atras)\b/.test(latest))return {action:"channel_down",steps:1};
   return null;
@@ -152,62 +220,79 @@ function mayBeTvControlRequest(messages, controlAvailable=false) {
   const recent=(Array.isArray(messages)?messages:[]).slice(-8);
   const joined=normalizeControlText(recent.map(item=>item?.content||"").join(" "));
   const latest=normalizeControlText(recent[recent.length-1]?.content||"");
-  const target=/\b(tele|televisor|television|noblex|tv|pantalla|control remoto|volumen|sonido|canal|hdmi|entrada|parlantes?)\b/.test(joined);
-  const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|disminui|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|pausa|reanuda|reproduce|abri|abrime|mostra|guia|informacion|busca|buscame|buscar|escribi|escribe|youtube|netflix|entra|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|esta fuerte|esta alto|esta bajo|no se escucha|no escucho|se escucha fuerte)\b/.test(latest);
+  const target=/\b(tele|televisor|television|noblex|tv|pantalla|control remoto|volumen|sonido|canal|hdmi|entrada|parlantes?|youtube|netflix|video)\b/.test(joined);
+  const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|eleva|disminui|reduce|afloja|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|volve|pausa|pausalo|reanuda|reproduce|reproduci|reproducime|segui|continua|play|dale play|adelanta|avanza|retrocede|retrocedeme|rebobina|salta adelante|salta para adelante|salta atras|dale para adelante|dale para atras|abri|abrime|mostra|guia|informacion|busca|buscame|buscar|escribi|escribe|tipea|youtube|netflix|entra|entrar|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|mas fuerte|mas alto|mas bajo|mas despacio|esta fuerte|esta alto|esta bajo|no se escucha|no escucho|se escucha fuerte|detene el video|frena el video|silencio)\b/.test(latest);
   return (controlAvailable && target) || (actionLanguage && (target || controlAvailable));
 }
 async function detectTvControlAction(env,messages,controlAvailable=false,reportedCapabilities=[]) {
-  const allowed = Array.isArray(reportedCapabilities) && reportedCapabilities.length
-    ? new Set(reportedCapabilities.map(item=>String(item?.action||"")))
-    : null;
+  const allowed = new Set((Array.isArray(reportedCapabilities)?reportedCapabilities:[]).map(item=>String(item?.action||"")).filter(name=>TV_ACTIONS.has(name)));
   if(controlAvailable) {
     const direct=detectDirectTvAction(messages);
-    if(direct)return !allowed || allowed.has(direct.action) ? direct : null;
+    if(direct)return allowed.has(direct.action) ? direct : null;
   }
   if(!mayBeTvControlRequest(messages,controlAvailable))return null;
   try {
     const context=(Array.isArray(messages)?messages:[]).slice(-8).map(item=>({role:item.role==="assistant"?"assistant":"user",content:String(item.content||"").slice(0,900)}));
     const result=await env.AI.run(MODEL,{messages:[
-      {role:"system",content:"Sos un intérprete de órdenes para el control remoto de un Android TV. Leé la conversación y decidí si el último mensaje del usuario pide ejecutar una acción sobre el televisor. Entendé español rioplatense coloquial, sin exigir la palabra NEXO ni frases exactas. Usá el contexto para referencias como 'un poquito más', 'así está bien' o 'bajale otro toque'. Si el usuario solo comenta, pregunta, habla de otro dispositivo o no pide una acción inequívoca, devolvé action null. Nunca inventes ni ejecutes acciones por una pregunta informativa. Respondé SOLO JSON válido. Acciones permitidas: volume_up, volume_down, mute, unmute, power, home, back, menu, settings, channel_up, channel_down, input, play_pause, up, down, left, right, select, guide, info, digit, launch_app, search_youtube, type_text. Para digit agregá digit (0 a 9); para launch_app agregá app (youtube o netflix); para search_youtube agregá query; para type_text agregá text. Nunca inventes una app ni un texto que el usuario no pidió. No ejecutes una búsqueda si falta el término. steps solo se usa para volumen/canales, entre 1 y 5. No devuelvas texto adicional."},
+      {role:"system",content:"Sos un intérprete de órdenes para el control remoto de un Android TV. Leé la conversación y decidí si el último mensaje del usuario pide ejecutar una acción sobre el televisor. Entendé español rioplatense coloquial, sin exigir palabras exactas: sinónimos, modismos, errores menores de transcripción y frases incompletas. Usá el contexto para referencias como 'un poquito más', 'ahí está', 'dale para atrás' o 'bajale otro toque'. Diferenciá retroceder dentro de un video de volver a la pantalla anterior usando el contexto. Si el usuario solo comenta, pregunta o no pide una acción inequívoca, devolvé action null. Nunca inventes acciones. Respondé SOLO JSON válido. Acciones permitidas: volume_up, volume_down, set_volume, mute, unmute, power, home, back, menu, settings, channel_up, channel_down, input, play_pause, up, down, left, right, select, guide, info, digit, launch_app, search_youtube, type_text. Para digit agregá digit (0 a 9); para launch_app agregá app (youtube o netflix); para search_youtube agregá query; para type_text agregá text; para set_volume agregá percent (0 a 100) solo si la capacidad está en el catálogo. Nunca inventes una app ni un texto que el usuario no pidió. No ejecutes una búsqueda si falta el término. Para volumen, steps significa puntos porcentuales relativos de 1 a 50 cuando set_volume esté en el catálogo; si no está disponible, significa cantidad de pulsaciones de teclas. Nunca inventes una escala absoluta. Si pide un porcentaje absoluto como 'ponelo al 30%', devolvé set_volume con percent solo cuando set_volume figure en las capacidades; si no figura, devolvé action null porque no podemos establecer ese nivel. steps para canales o flechas, entre 1 y 10. No devuelvas texto adicional."},
       {role:"user",content:JSON.stringify(context)}
-    ],max_tokens:100,temperature:0.1});
+    ],max_tokens:120,temperature:0.1});
     const answer=extractAnswer(result), match=answer.match(/\{[\s\S]*\}/);
     if(!match)return null;
     const parsed=JSON.parse(match[0]);
     if(!parsed||!TV_ACTIONS.has(parsed.action))return null;
-    if(allowed && !allowed.has(parsed.action))return null;
+    if(!allowed.has(parsed.action))return null;
+    if(parsed.action==="set_volume"){const percent=Number(parsed.percent);return Number.isInteger(percent)&&percent>=0&&percent<=100?{action:"set_volume",percent}:null;}
     if(parsed.action==="digit"){const digit=Number(parsed.digit);if(!Number.isInteger(digit)||digit<0||digit>9)return null;return {action:"digit",digit,steps:1};}
     if(parsed.action==="launch_app"){const app=String(parsed.app||"").toLowerCase();return ["youtube","netflix"].includes(app)?{action:"launch_app",app}:null;}
     if(parsed.action==="search_youtube"){const query=String(parsed.query||"").trim();return query.length>=2&&query.length<=160?{action:"search_youtube",query}:null;}
     if(parsed.action==="type_text"){const text=String(parsed.text||"").trim();return text.length>0&&text.length<=160?{action:"type_text",text}:null;}
-    const repeatable=["volume_up","volume_down","channel_up","channel_down"].includes(parsed.action);
-    const steps=repeatable?Math.max(1,Math.min(5,Number.isInteger(parsed.steps)?parsed.steps:1)):1;
+    const max=parsed.action==="volume_up"||parsed.action==="volume_down"?50:["channel_up","channel_down","left","right","up","down"].includes(parsed.action)?10:1;
+    const steps=Math.max(1,Math.min(max,Number.isInteger(parsed.steps)?parsed.steps:1));
     return {action:parsed.action,steps};
   } catch(error){console.error("NEXO TV intent error:",String(error?.message||error).slice(0,240));return null;}
 }
 const TV_CAPABILITY_DESCRIPTIONS = {
-  volume_up:"subir volumen",volume_down:"bajar volumen",mute:"silenciar",unmute:"restaurar sonido",
+  volume_up:"subir volumen",volume_down:"bajar volumen",set_volume:"establecer un porcentaje absoluto de volumen",mute:"silenciar",unmute:"restaurar sonido",
   power:"encender o apagar",channel_up:"canal siguiente",channel_down:"canal anterior",digit:"seleccionar canal por número",
   home:"Inicio",back:"volver",menu:"menú",settings:"ajustes",up:"mover arriba",down:"mover abajo",
   left:"mover izquierda",right:"mover derecha",select:"aceptar o seleccionar",input:"cambiar entrada",
   play_pause:"reproducir o pausar",guide:"guía de programación",info:"información",launch_app:"abrir YouTube o Netflix mediante enlace de aplicación",search_youtube:"abrir resultados de búsqueda en YouTube",type_text:"escribir texto en el campo de entrada activo del televisor"
 };
-function getTvControlContext(action,available,reportedCapabilities=[]) {
+function getTvControlContext(action,available,reportedCapabilities=[],messages=[],volumeInfo=null) {
   const reported = Array.isArray(reportedCapabilities)
     ? reportedCapabilities.map(item=>String(item?.action||"")).filter(name=>TV_ACTIONS.has(name))
     : [];
-  const capabilities = (reported.length?reported:Array.from(TV_ACTIONS)).filter(name=>TV_CAPABILITY_DESCRIPTIONS[name]);
-  const catalogue = capabilities.map(name=>"- "+name+": "+TV_CAPABILITY_DESCRIPTIONS[name]).join("\n");
+  const catalogue = reported.filter(name=>TV_CAPABILITY_DESCRIPTIONS[name])
+    .map(name=>"- "+name+": "+TV_CAPABILITY_DESCRIPTIONS[name]).join("\n");
+  const absoluteVolumeSupported = reported.includes("set_volume");
+  const absoluteVolumeRequested = (Array.isArray(messages)?messages:[]).slice(-2)
+    .some(item=>item?.role==="user" && isAbsoluteVolumeTarget(item.content||""));
+  let volumeStatus = "";
+  if(volumeInfo && volumeInfo.available===true && Number.isFinite(Number(volumeInfo.level)) && Number.isFinite(Number(volumeInfo.min)) && Number.isFinite(Number(volumeInfo.max)) && Number(volumeInfo.max)>Number(volumeInfo.min)) {
+    const percent=Math.max(0,Math.min(100,Math.round((Number(volumeInfo.level)-Number(volumeInfo.min))*100/(Number(volumeInfo.max)-Number(volumeInfo.min)))));
+    volumeStatus = "\nVOLUMEN REAL INFORMADO POR EL TELEVISOR: "+percent+"% (nivel "+Number(volumeInfo.level)+" de "+Number(volumeInfo.max)+", mínimo "+Number(volumeInfo.min)+"). "+(volumeInfo.muted===true?"El sonido está silenciado.":"El sonido no está silenciado.")+" Este dato proviene del estado recibido por el protocolo local; no lo estimes ni lo contradigas.";
+  } else if((Array.isArray(messages)?messages:[]).slice(-2).some(item=>item?.role==="user" && /\b(volumen|sonido|audio)\b/.test(normalizeControlText(item.content||"")))) {
+    volumeStatus = "\nESTADO DE VOLUMEN: el televisor todavía no informó una lectura actual. No inventes un porcentaje ni afirmes conocer el nivel.";
+  }
   if(!available) {
     if(!action)return "\n\nESTADO DE CONTROL: el mando del televisor no está conectado en este momento. No afirmes que podés ejecutar acciones ni inventes acceso. Si el operador pide controlar la TV, explicá que NEXO está intentando recuperar la conexión o que debe abrir CONTROL si no se restablece.";
     return "\n\nCONTROL DE TELEVISOR: el operador pidió una acción para la TV, pero el mando no está conectado. No afirmes haberla ejecutado. Informá brevemente que CONTROL no está conectado.";
   }
-  const tools="\n\nHERRAMIENTAS LOCALES AUTORIZADAS DE CONTROL (conexión autenticada activa):\n"+catalogue+"\nEl sistema Android ejecuta la acción estructurada devuelta por el intérprete. No digas que no podés controlar el televisor. No inventes acciones fuera de este catálogo. Si el mensaje no contiene una orden inequívoca, conversá normalmente y no ejecutes nada.";
-  if(!action)return tools;
+  const tools = catalogue
+    ? "\n\nHERRAMIENTAS LOCALES AUTORIZADAS DE CONTROL (conexión autenticada activa):\n"+catalogue+"\nEl sistema Android ejecuta la acción estructurada devuelta por el intérprete. No inventes acciones fuera de este catálogo. Si el mensaje no contiene una orden inequívoca, conversá normalmente y no ejecutes nada."
+    : "\n\nCONTROL ESTÁ CONECTADO, PERO NO INFORMÓ CAPACIDADES DISPONIBLES. No ejecutes ni prometas ninguna función hasta recibir capacidades reales.";
+  const volumeLimit = absoluteVolumeRequested && !absoluteVolumeSupported
+    ? "\nLIMITACIÓN DE VOLUMEN: este televisor todavía no informó soporte para establecer un nivel absoluto. No inventes un porcentaje ni digas que quedó en un nivel exacto. Explicá que sí podés hacer ajustes relativos por cantidad de pulsaciones."
+    : absoluteVolumeRequested ? "\nEl televisor informó soporte para nivel absoluto. Usá set_volume para establecer el porcentaje pedido, sin afirmar éxito hasta que el envío local sea aceptado." : "";
+  if(!action)return tools+volumeStatus+volumeLimit;
   if(action.action==="launch_app"||action.action==="search_youtube")return tools+"\nORDEN DETECTADA: el sistema enviará una solicitud de enlace al televisor. Informá que estás enviando la solicitud; NO afirmes que la aplicación abrió ni que la búsqueda terminó, porque este protocolo no confirma visualmente el resultado.";
   if(action.action==="type_text")return tools+"\nORDEN DETECTADA: el sistema intentará escribir en el campo de texto que esté enfocado en la TV. No afirmes que se escribió si el envío falla.";
+  if(action.action==="set_volume")return tools+"\nORDEN DETECTADA: el sistema intentará establecer el volumen en "+String(action.percent)+"% de la escala real informada por el televisor. Confirmá solo que se envió la solicitud, no que el televisor confirmó el cambio.";
+  if(action.action==="volume_up"||action.action==="volume_down")return tools+volumeStatus+"\nORDEN DETECTADA: el sistema ajustará el volumen "+String(action.steps||1)+" puntos. Si el televisor admite nivel absoluto, calculará y enviará el nivel objetivo; si no, enviará pulsaciones graduales. El operador puede detener la tanda diciendo 'ahí está', 'así está bien' o 'pará'.";
   return tools+"\nORDEN DETECTADA: el sistema enviará automáticamente la acción indicada al mando local después de esta respuesta. Confirmá brevemente la acción en lenguaje natural, sin explicar códigos ni comandos.";
 }
+export { normalizeControlText, detectDirectTvAction, mayBeTvControlRequest, detectTvControlAction, getTvControlContext, isAbsoluteVolumeTarget };
 
 export default {
   async fetch(request, env) {
@@ -349,8 +434,10 @@ export default {
         const controlAvailable = form.get("controlAvailable") === "true";
         let controlCapabilities = [];
         try { controlCapabilities = JSON.parse(String(form.get("controlCapabilities") || "[]")); } catch {}
+        let controlVolume = null;
+        try { controlVolume = JSON.parse(String(form.get("controlVolume") || "null")); } catch {}
         const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }], controlAvailable, controlCapabilities);
-        const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities);
+        const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities, [...priorMessages, { role: "user", content: transcript }], controlVolume);
         let pet = {};
         try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
         const inferenceStartedAt = Date.now();
@@ -396,8 +483,9 @@ export default {
       const petActionRequest = body.petActionRequest === "mute" || body.petActionRequest === "unmute" ? body.petActionRequest : null;
       const controlAvailable = body.controlAvailable === true;
       const controlCapabilities = Array.isArray(body.controlCapabilities) ? body.controlCapabilities : [];
+      const controlVolume = body.controlVolume && typeof body.controlVolume === "object" ? body.controlVolume : null;
       const tvControlAction = await detectTvControlAction(env, conversation, controlAvailable, controlCapabilities);
-      const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities);
+      const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities, conversation, controlVolume);
 
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
         return json({ error: "No llegó un mensaje válido." }, 400);

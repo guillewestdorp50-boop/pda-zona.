@@ -616,8 +616,29 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean supportsTextInput() {
             return controlRemote != null && controlRemote.supportsTextInput();
         }
+        @JavascriptInterface public boolean supportsAbsoluteVolume() {
+            return controlRemote != null && controlRemote.supportsAbsoluteVolume();
+        }
+        @JavascriptInterface public String getVolumeInfo() {
+            return controlRemote == null ? "{}" : controlRemote.getVolumeInfo();
+        }
+        @JavascriptInterface public boolean setVolumePercent(int percent) {
+            return controlRemote != null && controlRemote.setVolumePercent(percent);
+        }
+        @JavascriptInterface public boolean adjustVolumePercent(int delta) {
+            return controlRemote != null && controlRemote.adjustVolumePercent(delta);
+        }
         @JavascriptInterface public boolean sendKey(int keyCode) {
             return controlRemote != null && controlRemote.sendKey(keyCode);
+        }
+        @JavascriptInterface public boolean sendKeyBurst(int keyCode, int count, int intervalMs) {
+            return controlRemote != null && controlRemote.sendKeyBurst(keyCode, count, intervalMs);
+        }
+        @JavascriptInterface public boolean hasActiveVolumeBurst() {
+            return controlRemote != null && controlRemote.hasActiveVolumeBurst();
+        }
+        @JavascriptInterface public boolean stopVolumeBurst() {
+            return controlRemote != null && controlRemote.stopVolumeBurst();
         }
         @JavascriptInterface public boolean launchApp(String appLink) {
             return controlRemote != null && controlRemote.launchApp(appLink);

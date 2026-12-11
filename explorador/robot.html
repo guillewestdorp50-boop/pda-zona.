@@ -786,6 +786,7 @@ function detectChispaRequest(text){
 const NEXO_CONTROL_CAPABILITIES=[
  {action:"volume_up",description:"Subir el volumen"},
  {action:"volume_down",description:"Bajar el volumen"},
+ {action:"set_volume",description:"Establecer porcentaje real de volumen"},
  {action:"mute",description:"Silenciar el televisor"},
  {action:"unmute",description:"Restaurar el sonido"},
  {action:"power",description:"Encender o apagar el televisor"},
@@ -812,6 +813,7 @@ const NEXO_CONTROL_CAPABILITIES=[
 function getNexoControlCapabilities(){
  if(!isNexoTvControlReady())return [];
  return NEXO_CONTROL_CAPABILITIES.filter(item=>{
+  if(item.action==="set_volume")return !!(window.AndroidControl&&typeof window.AndroidControl.supportsAbsoluteVolume==="function"&&window.AndroidControl.supportsAbsoluteVolume());
   if(item.action==="launch_app"||item.action==="search_youtube")return !!(window.AndroidControl&&typeof window.AndroidControl.supportsAppLinks==="function"&&window.AndroidControl.supportsAppLinks());
   if(item.action==="type_text")return !!(window.AndroidControl&&typeof window.AndroidControl.supportsTextInput==="function"&&window.AndroidControl.supportsTextInput());
   return true;
@@ -820,9 +822,16 @@ function getNexoControlCapabilities(){
 function isNexoTvControlReady(){
  try{return !!(window.AndroidControl&&typeof window.AndroidControl.isReady==="function"&&window.AndroidControl.isReady());}catch(e){return false;}
 }
+function getNexoControlVolumeInfo(){
+ try{
+  if(!window.AndroidControl||typeof window.AndroidControl.getVolumeInfo!=="function")return null;
+  const info=JSON.parse(String(window.AndroidControl.getVolumeInfo()||"null"));
+  return info&&info.available===true?info:null;
+ }catch(e){return null;}
+}
 function executeNexoTvAction(command){
  if(!command||!isNexoTvControlReady())return false;
- const log=(label,ok)=>{const item=document.createElement('div');item.className='msg bot';item.textContent='CONTROL · '+label+' · '+(ok?'SOLICITUD ENVIADA':'NO SE PUDO ENVIAR');messagesEl.appendChild(item);messagesEl.scrollTop=messagesEl.scrollHeight;};
+ const log=(label,ok,status)=>{const item=document.createElement('div');item.className='msg bot';item.textContent='CONTROL · '+label+' · '+(status||(ok?'SOLICITUD ENVIADA':'NO SE PUDO ENVIAR'));messagesEl.appendChild(item);messagesEl.scrollTop=messagesEl.scrollHeight;};
  try{
   if(command.action==="launch_app"){
    const app=String(command.app||"").toLowerCase();
@@ -843,16 +852,44 @@ function executeNexoTvAction(command){
    const ok=!!window.AndroidControl.sendText(text);
    log("Escribir en el campo activo: "+text,ok);return ok;
   }
+  if(command.action==="set_volume"){
+   const percent=Math.max(0,Math.min(100,Number(command.percent)));
+   if(!Number.isInteger(percent)||typeof window.AndroidControl.setVolumePercent!=="function")return false;
+   const ok=!!window.AndroidControl.setVolumePercent(percent);
+   log("Establecer volumen real en "+percent+"%",ok,ok?"SOLICITUD ENVIADA":"NO SE PUDO ENVIAR");
+   return ok;
+  }
   const keyCodes={volume_up:24,volume_down:25,mute:164,unmute:24,power:26,home:3,back:4,menu:82,settings:176,channel_up:166,channel_down:167,input:178,play_pause:85,up:19,down:20,left:21,right:22,select:23,guide:172,info:165};
   const key=command.action==="digit"?(Number.isInteger(command.digit)&&command.digit>=0&&command.digit<=9?7+command.digit:null):keyCodes[command.action];
   if(!Number.isInteger(key))return false;
-  const repeatable=["volume_up","volume_down","channel_up","channel_down"].includes(command.action);
-  const count=repeatable?Math.max(1,Math.min(5,Number(command.steps)||1)):1;
+  if(command.action==="volume_up"||command.action==="volume_down"){
+   const count=Math.max(1,Math.min(50,Number(command.steps)||1));
+   const delta=command.action==="volume_up"?count:-count;
+   if(typeof window.AndroidControl.supportsAbsoluteVolume==="function"&&window.AndroidControl.supportsAbsoluteVolume()&&typeof window.AndroidControl.adjustVolumePercent==="function"){
+    const ok=!!window.AndroidControl.adjustVolumePercent(delta);
+    log((delta>0?"Subir":"Bajar")+" volumen real · "+count+" puntos",ok,ok?"NIVEL OBJETIVO ENVIADO":"NO SE PUDO ENVIAR");
+    return ok;
+   }
+   const ok=typeof window.AndroidControl.sendKeyBurst==="function" ? !!window.AndroidControl.sendKeyBurst(key,count,110) : false;
+   log((command.action==="volume_up"?"Subir":"Bajar")+" volumen · "+count+" pulsaciones graduales",ok,ok?"TANDA INICIADA":"NO SE PUDO INICIAR");
+   return ok;
+  }
+  const repeatable=["channel_up","channel_down","left","right","up","down"].includes(command.action);
+  const count=repeatable?Math.max(1,Math.min(10,Number(command.steps)||1)):1;
   for(let i=0;i<count;i++){if(!window.AndroidControl.sendKey(key)){log(command.action,false);return false;}}
-  log(command.action,true);return true;
+  log(command.action+(count>1?" · "+count+" pasos":"") ,true);return true;
  }catch(e){log(command.action,false);return false;}
 }
 async function sendToNexo(text){
+ const stopText=String(text||"").toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[¿?¡!,.;:]/g,"").replace(/\s+/g," ").trim();
+ const stopRequested=/^(ahi esta|asi esta bien|asi esta perfecto|para|detene|detenelo|listo|ya esta|hasta ahi|dejalo ahi|deja ahi|para ahi)$/.test(stopText);
+ try{
+  if(stopRequested&&window.AndroidControl&&typeof window.AndroidControl.hasActiveVolumeBurst==="function"&&window.AndroidControl.hasActiveVolumeBurst()&&window.AndroidControl.stopVolumeBurst()){
+   const reply="Listo, detuve el ajuste de volumen ahí.";
+   history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");queueNexoVoiceReply(reply);return;
+  }
+ }catch(e){}
+ try{if(window.AndroidControl&&typeof window.AndroidControl.stopVolumeBurst==="function")window.AndroidControl.stopVolumeBurst();}catch(e){}
  if(busy)return;
  const chispaAction=detectChispaRequest(text);
  const command=String(text||"").trim().toLocaleLowerCase("es-AR");
@@ -921,7 +958,7 @@ async function sendToNexo(text){
   const requestStartedAt=performance.now();
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,pet:getActivePetContext(),petActionRequest:chispaAction,simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities()})
+   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,pet:getActivePetContext(),petActionRequest:chispaAction,simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities(),controlVolume:getNexoControlVolumeInfo()})
   });
   const data=await response.json().catch(()=>({}));
   pending.remove();
@@ -1043,6 +1080,7 @@ function stopVoiceRecording(send){
  }
 }
 async function sendVoiceMessage(blob){
+ try{if(window.AndroidControl&&typeof window.AndroidControl.stopVolumeBurst==="function"&&window.AndroidControl.hasActiveVolumeBurst())window.AndroidControl.stopVolumeBurst();}catch(e){}
  const installId=(()=>{try{return window.AndroidApp&&window.AndroidApp.getInstallId?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})();
  if(!installId){voiceState.textContent='DISPOSITIVO NO IDENTIFICADO';return;}
  busy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · ESCUCHANDO AUDIO';
@@ -1050,7 +1088,7 @@ async function sendVoiceMessage(blob){
  try{
   const requestStartedAt=performance.now();
   const form=new FormData();form.append('audio',blob,'mensaje-voz.'+(blob.type.includes('mp4')?'m4a':'webm'));form.append('installId',installId);
-  form.append('messages',JSON.stringify(history.slice(-15)));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));form.append('controlAvailable',String(isNexoTvControlReady()));form.append('controlCapabilities',JSON.stringify(getNexoControlCapabilities()));
+  form.append('messages',JSON.stringify(history.slice(-15)));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));form.append('controlAvailable',String(isNexoTvControlReady()));form.append('controlCapabilities',JSON.stringify(getNexoControlCapabilities()));form.append('controlVolume',JSON.stringify(getNexoControlVolumeInfo()));
   const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'No se pudo procesar el audio.');

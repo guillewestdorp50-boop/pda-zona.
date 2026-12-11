@@ -1,0 +1,104 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  detectDirectTvAction,
+  detectTvControlAction,
+  getTvControlContext,
+  isAbsoluteVolumeTarget
+} from "./worker.js";
+
+const user = content => ({ role: "user", content });
+
+test("volume commands accept exact numeric point counts", () => {
+  assert.deepEqual(detectDirectTvAction([user("Bajalo 50 puntos")]), { action: "volume_down", steps: 50 });
+  assert.deepEqual(detectDirectTvAction([user("Subí el volumen 4 puntos")]), { action: "volume_up", steps: 4 });
+  assert.deepEqual(detectDirectTvAction([user("Subí 4")]), { action: "volume_up", steps: 4 });
+});
+
+test("volume commands understand Spanish number words and colloquial intensity", () => {
+  assert.deepEqual(detectDirectTvAction([user("Bajalo cuatro puntos")]), { action: "volume_down", steps: 4 });
+  assert.deepEqual(detectDirectTvAction([user("Subí bastante el sonido")]), { action: "volume_up", steps: 5 });
+  assert.deepEqual(detectDirectTvAction([user("Bajá un toque el volumen")]), { action: "volume_down", steps: 1 });
+  assert.deepEqual(detectDirectTvAction([user("Más fuerte")]), { action: "volume_up", steps: 1 });
+  assert.deepEqual(detectDirectTvAction([user("Bajalo un toque")]), { action: "volume_down", steps: 1 });
+});
+
+test("absolute volume targets are not faked as relative key presses", () => {
+  assert.equal(isAbsoluteVolumeTarget("Ponelo al 30%"), true);
+  assert.deepEqual(detectDirectTvAction([user("Ponelo al 30%")]), { action: "set_volume", percent: 30 });
+  assert.deepEqual(detectDirectTvAction([user("Bajá el volumen a 30")]), { action: "set_volume", percent: 30 });
+  assert.deepEqual(detectDirectTvAction([user("Dejalo a la mitad")]), { action: "set_volume", percent: 50 });
+  assert.deepEqual(detectDirectTvAction([user("Subilo al máximo")]), { action: "set_volume", percent: 100 });
+  assert.deepEqual(detectDirectTvAction([user("Bajalo al mínimo")]), { action: "set_volume", percent: 0 });
+});
+
+test("short follow-up volume phrases inherit the previous direction", () => {
+  assert.deepEqual(
+    detectDirectTvAction([user("Subí el volumen"), { role: "assistant", content: "Ahí va." }, user("Un poquito más")]),
+    { action: "volume_up", steps: 1 }
+  );
+  assert.deepEqual(
+    detectDirectTvAction([user("Bajá el volumen"), { role: "assistant", content: "Listo." }, user("Otro toque")]),
+    { action: "volume_down", steps: 1 }
+  );
+});
+
+test("playback synonyms map to play/pause", () => {
+  for (const phrase of ["Dale play", "Poné play", "Reproducí", "Reanudá", "Seguí el video", "Pausá"]) {
+    assert.equal(detectDirectTvAction([user(phrase)])?.action, "play_pause", phrase);
+  }
+});
+
+test("video context distinguishes seeking from returning to the previous screen", () => {
+  const history = [user("Estoy mirando un video en YouTube")];
+  assert.deepEqual(detectDirectTvAction([...history, user("Dale para adelante")]), { action: "right", steps: 1 });
+  assert.deepEqual(detectDirectTvAction([...history, user("Volvé para atrás")]), { action: "left", steps: 1 });
+  assert.equal(detectDirectTvAction([user("Volvé")])?.action, "back");
+  assert.equal(detectDirectTvAction([...history, user("Salí de ahí")])?.action, "back");
+});
+
+test("app opening and YouTube search are distinguished", () => {
+  assert.deepEqual(detectDirectTvAction([user("Abrime YouTube")]), { action: "launch_app", app: "youtube" });
+  assert.deepEqual(detectDirectTvAction([user("Quiero ver Netflix")]), { action: "launch_app", app: "netflix" });
+  assert.deepEqual(detectDirectTvAction([user("Buscame Carlos Gardel en YouTube")]), { action: "search_youtube", query: "carlos gardel" });
+});
+
+test("a conversational comment does not trigger a remote action", () => {
+  assert.equal(detectDirectTvAction([user("Qué lindo día")]), null);
+  assert.equal(detectDirectTvAction([user("Ahí está")]), null);
+});
+
+test("the server refuses actions absent from the live capability catalogue", async () => {
+  const result = await detectTvControlAction(
+    { AI: { run: async () => { throw new Error("AI should not be called for a direct command"); } } },
+    [user("Bajá el volumen")],
+    true,
+    []
+  );
+  assert.equal(result, null);
+});
+
+test("absolute volume requires the live capability and uses the real reported scale", async () => {
+  const noCapability = await detectTvControlAction(
+    { AI: { run: async () => { throw new Error("AI should not be called for a direct command"); } } },
+    [user("Ponelo al 30%")], true, []
+  );
+  assert.equal(noCapability, null);
+  const supported = await detectTvControlAction(
+    { AI: { run: async () => { throw new Error("AI should not be called for a direct command"); } } },
+    [user("Ponelo al 30%")], true, [{ action: "set_volume" }]
+  );
+  assert.deepEqual(supported, { action: "set_volume", percent: 30 });
+  const status = getTvControlContext(null, true, [{ action: "volume_up" }], [user("Qué volumen tiene?")], {
+    available: true, level: 25, min: 0, max: 50, muted: false
+  });
+  assert.match(status, /VOLUMEN REAL INFORMADO POR EL TELEVISOR: 50%/);
+});
+
+test("the prompt does not advertise unreported capabilities or fake absolute volume", () => {
+  const context = getTvControlContext(null, true, [], [user("Ponelo al 30%")]);
+  assert.match(context, /NO INFORMÓ CAPACIDADES DISPONIBLES/);
+  assert.match(context, /no informó soporte para establecer un nivel absoluto/i);
+  const unknown = getTvControlContext(null, true, [{ action: "volume_up" }], [user("Qué volumen tiene?")]);
+  assert.match(unknown, /ESTADO DE VOLUMEN: el televisor todavía no informó una lectura actual/i);
+});

@@ -2,6 +2,7 @@
 // NEXO 1.0.206: interpretación directa de órdenes cotidianas para CONTROL.
 // NEXO 1.0.207: reconexión automática de CONTROL al reanudar la aplicación.
 // NEXO 1.0.208: lanzamiento de apps, búsqueda YouTube e ingreso IME mediante Android TV Remote v2.
+// NEXO 1.0.209: interpretación flexible y tandas de volumen cancelables.
 plugins { id 'com.android.application' }
 
 android {
@@ -12,8 +13,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 208
-        versionName '1.0.208'
+        versionCode 209
+        versionName '1.0.209'
     }
 
     signingConfigs {
