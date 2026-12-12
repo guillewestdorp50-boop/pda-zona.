@@ -693,10 +693,10 @@ function formatVoiceTime(ms){
   return {format:'NEXO_ENCYCLOPEDIA_V1',entries:merge(b.entries,a.entries),reports:merge(b.reports,a.reports)};
  }
  async function makeDocuments(key){
-  const memory=localStorage.getItem('nexo.memory.v1');
-  const encyclopedia=localStorage.getItem('nexo.encyclopedia.v1');
-  const settings=JSON.stringify({chispaActive:localStorage.getItem('nexo.pet.chispa')==='1',chispaBarkMuted:localStorage.getItem('nexo.pet.chispa.barkMuted')==='1'});
-  return [['memory',memory],['encyclopedia',encyclopedia],['settings',settings]].filter(x=>x[1]!==null).map(([docKey,value])=>({key:docKey,value}));
+  const memory=localStorage.getItem('nexo.memory.v1')||JSON.stringify({history:[],profile:{},memorySummary:''});
+  const encyclopedia=localStorage.getItem('nexo.encyclopedia.v1')||JSON.stringify({format:'NEXO_ENCYCLOPEDIA_V1',entries:[],reports:[]});
+  const settings=JSON.stringify({chispaActive:localStorage.getItem('nexo.pet.chispa')===null?null:localStorage.getItem('nexo.pet.chispa')==='1',chispaBarkMuted:localStorage.getItem('nexo.pet.chispa.barkMuted')===null?null:localStorage.getItem('nexo.pet.chispa.barkMuted')==='1'});
+  return [['memory',memory],['encyclopedia',encyclopedia],['settings',settings]].map(([docKey,value])=>({key:docKey,value}));
  }
  async function syncNow(){
   if(!token)throw new Error('Primero iniciá sesión.');
@@ -713,8 +713,8 @@ function formatVoiceTime(ms){
    let merged=localValue;
    if(docKey==='memory'&&remoteValue!==null)merged=JSON.stringify(mergeMemory(localValue,remoteValue));
    else if(docKey==='encyclopedia'&&remoteValue!==null)merged=JSON.stringify(mergeEncyclopedia(localValue,remoteValue));
-   else if(docKey==='settings'&&remoteValue!==null){const l=parseJson(localValue,{}),r=parseJson(remoteValue,{});merged=JSON.stringify({...r,...l});}
-   if(remoteValue!==null&&merged!==localValue){localStorage.setItem(docKey==='memory'?'nexo.memory.v1':docKey==='encyclopedia'?'nexo.encyclopedia.v1':'nexo.sync.settings.v1',merged);changed=true;}
+   else if(docKey==='settings'&&remoteValue!==null){const l=parseJson(localValue,{}),r=parseJson(remoteValue,{});merged=JSON.stringify({chispaActive:l.chispaActive===null?r.chispaActive:l.chispaActive,chispaBarkMuted:l.chispaBarkMuted===null?r.chispaBarkMuted:l.chispaBarkMuted});}
+   if(remoteValue!==null&&merged!==localValue){localStorage.setItem(docKey==='memory'?'nexo.memory.v1':docKey==='encyclopedia'?'nexo.encyclopedia.v1':'nexo.sync.settings.v1',merged);if(docKey==='settings'){const value=parseJson(merged,{});if(value.chispaActive!==null&&value.chispaActive!==undefined)localStorage.setItem('nexo.pet.chispa',value.chispaActive?'1':'0');if(value.chispaBarkMuted!==null&&value.chispaBarkMuted!==undefined)localStorage.setItem('nexo.pet.chispa.barkMuted',value.chispaBarkMuted?'1':'0');}changed=true;}
    if(server||localValue!==null){
     const localRevision=Number(localStorage.getItem(revKey))||0,remoteRevision=Number(server?.revision)||0;
     const revision=Math.max(localRevision,remoteRevision)+1;
