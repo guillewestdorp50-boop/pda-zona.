@@ -1,6 +1,6 @@
 {
   "name": "nexo-windows",
-  "version": "0.1.0",
+  "version": "1.0.213",
   "private": true,
   "description": "NEXO desktop para Windows 10",
   "main": "main.cjs",
@@ -29,7 +29,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "NEXO-Windows-Setup-${version}.${ext}"
