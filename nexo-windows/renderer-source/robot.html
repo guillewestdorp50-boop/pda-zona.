@@ -475,7 +475,7 @@ function loadNexoState(){
    if(typeof state.memorySummary!=='string'||!state.memorySummary.trim()){
     state.memorySummary=continuityMemory;
    }else if(!state.memorySummary.includes('MEMORIA DE CONTINUIDAD NEXO · RECUPERACIÓN 1.0.172')){
-    state.memorySummary=continuityMemory+'\n\n'+state.memorySummary;
+    state.memorySummary=state.memorySummary+'\n\n'+continuityMemory;
    }
    state.memoryMessageCount=Number(state.memoryMessageCount)||0;
    state.recoveryBootstrapVersion=1;
@@ -592,25 +592,61 @@ async function exportNexoBackup(){
 async function importNexoBackup(file){
  const raw=await file.text(),backup=JSON.parse(raw);
  if(!backup||backup.format!=='NEXO_MEMORY_BACKUP'||backup.schemaVersion!==1)throw new Error('El archivo no es un respaldo NEXO compatible.');
- const state=backup.state;
- if(!state||!Array.isArray(state.history)||!state.profile||typeof state.profile!=='object'||typeof state.memorySummary!=='string')throw new Error('El respaldo no contiene una memoria válida.');
+ const incoming=backup.state;
+ if(!incoming||!Array.isArray(incoming.history)||!incoming.profile||typeof incoming.profile!=='object'||typeof incoming.memorySummary!=='string')throw new Error('El respaldo no contiene una memoria válida.');
  if(!Array.isArray(backup.audioMessages))throw new Error('El respaldo no contiene la sección de audios.');
- const decoded=backup.audioMessages.map(item=>{
-  if(!item||typeof item.id!=='string'||typeof item.base64!=='string')throw new Error('Hay un registro de audio inválido.');
-  return {id:item.id,blob:nexoBase64ToBlob(item.base64,item.mimeType),savedAt:Number(item.savedAt)||Date.now()};
+ const decoded=[],incomingAudioIds=new Set();
+ for(const item of backup.audioMessages){
+  if(!item||typeof item.id!=='string'||!item.id||typeof item.base64!=='string'||!item.base64)throw new Error('Hay un registro de audio inválido.');
+  if(incomingAudioIds.has(item.id))throw new Error('El respaldo contiene identificadores de audio duplicados.');
+  incomingAudioIds.add(item.id);
+  decoded.push({id:item.id,blob:nexoBase64ToBlob(item.base64,item.mimeType),savedAt:Number(item.savedAt)||Date.now()});
+ }
+ const current=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};
+ const currentHistory=Array.isArray(current.history)?current.history:[];
+ const rows=[...incoming.history,...currentHistory],seen=new Set(),mergedHistory=[];
+ for(const item of rows){
+  if(!item||typeof item!=='object'||Array.isArray(item))continue;
+  const key=String(item.id||JSON.stringify(item));
+  if(seen.has(key))continue;
+  seen.add(key);mergedHistory.push(item);
+ }
+ mergedHistory.sort((a,b)=>{
+  const ta=Date.parse(a.timestamp||a.createdAt||'')||0,tb=Date.parse(b.timestamp||b.createdAt||'')||0;
+  return ta&&tb?ta-tb:0;
  });
- if(!confirm('Se restaurará la memoria del archivo: perfil, historial, recuerdos, estado de Chispa y '+decoded.length+' audios. La memoria actual de este teléfono será reemplazada. ¿Continuar?'))return;
+ const incomingMemory=String(incoming.memorySummary||'').trim();
+ const currentMemory=String(current.memorySummary||'').trim();
+ const mergedMemory=[incomingMemory,currentMemory&&currentMemory!==incomingMemory?'CONTINUIDAD LOCAL DE WINDOWS\\n'+currentMemory:''].filter(Boolean).join('\\n\\n').slice(0,12000);
+ const mergedState={
+  ...incoming,...current,
+  profile:{...(incoming.profile||{}),...(current.profile||{})},
+  history:mergedHistory.slice(-300),
+  memorySummary:mergedMemory,
+  memoryMessageCount:Math.max(Number(incoming.memoryMessageCount)||0,Number(current.memoryMessageCount)||0,mergedHistory.length),
+  recoveryBootstrapVersion:Math.max(Number(incoming.recoveryBootstrapVersion)||0,Number(current.recoveryBootstrapVersion)||0,1),
+  updatedAt:new Date().toISOString()
+ };
+ if(!confirm('NEXO combinará este respaldo con la memoria actual de Windows. El JSON será la raíz prioritaria de recuerdos e historial; se conservarán los datos locales y los audios existentes. Se añadirán '+decoded.length+' audios del respaldo sin borrar los actuales. ¿Continuar?'))return;
  const db=await openAudioDatabase();
+ let audioAdded=0;
  await new Promise((resolve,reject)=>{
-  const tx=db.transaction('messages','readwrite'),store=tx.objectStore('messages');
-  store.clear();decoded.forEach(row=>store.put(row));
-  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('No se pudieron restaurar los audios.'));
+  const tx=db.transaction('messages','readwrite'),store=tx.objectStore('messages'),request=store.getAll();
+  request.onsuccess=()=>{
+   const existing=new Set((request.result||[]).map(row=>String(row.id)));
+   for(const row of decoded){if(!existing.has(row.id)){store.put(row);existing.add(row.id);audioAdded++;}}
+  };
+  request.onerror=()=>{try{tx.abort();}catch{};reject(request.error||new Error('No se pudieron comprobar los audios locales.'));};
+  tx.oncomplete=resolve;
+  tx.onerror=()=>reject(tx.error||new Error('No se pudieron combinar los audios.'));
+  tx.onabort=()=>reject(tx.error||new Error('La importación de audios fue cancelada.'));
  });
- localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify(mergedState));}
+ catch(error){throw new Error('Los audios se conservaron, pero Windows no tiene espacio suficiente para guardar el historial combinado. No se borró la memoria anterior. '+(error.message||''));}
  const settings=backup.localSettings||{};
- if(settings.chispaActive)localStorage.setItem('nexo.pet.chispa','1');else localStorage.removeItem('nexo.pet.chispa');
- if(settings.chispaBarkMuted)localStorage.setItem('nexo.pet.chispa.barkMuted','1');else localStorage.removeItem('nexo.pet.chispa.barkMuted');
- alert('Respaldo restaurado. NEXO se reiniciará para cargar la memoria recuperada.');
+ if(typeof settings.chispaActive==='boolean')localStorage.setItem('nexo.pet.chispa',settings.chispaActive?'1':'0');
+ if(typeof settings.chispaBarkMuted==='boolean')localStorage.setItem('nexo.pet.chispa.barkMuted',settings.chispaBarkMuted?'1':'0');
+ alert('Memoria raíz incorporada. Historial combinado: '+mergedState.history.length+' mensajes. Audios nuevos: '+audioAdded+'. Los datos previos de Windows se conservaron. NEXO se reiniciará.');
  window.location.reload();
 }
 window.onNexoBackupSaved=function(ok,message){
