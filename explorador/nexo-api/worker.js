@@ -1,3 +1,4 @@
+export const PASSWORD_HASH_ITERATIONS = 100000;
 const MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 const VOICE_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const SIMULACRO_INSTALL_IDS = new Set(["90bae7b3-afe1-4787-b8ce-893754fe2f63"]);
@@ -349,7 +350,7 @@ export default {
         const saltBytes = Uint8Array.from(atob(paddedSalt), c => c.charCodeAt(0));
         if (saltBytes.length !== 16) throw new Error("Invalid password salt length");
         if (onStage) onStage("register_password_derive_bits");
-        const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: saltBytes, iterations: 250000, hash: "SHA-256" }, material, 256);
+        const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: saltBytes, iterations: PASSWORD_HASH_ITERATIONS, hash: "SHA-256" }, material, 256);
         return b64url(new Uint8Array(bits));
       };
       const safeEqual = (a, b) => {
