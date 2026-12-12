@@ -1637,7 +1637,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
    uploads.push({key:docKey,iv:encrypted.iv,ciphertext:encrypted.ciphertext,revision});
    localStorage.setItem(revKey,String(revision));
   }
-  if(uploads.length){const result=await request('/api/sync',{method:'POST',body:JSON.stringify({documents:uploads})});if(result.conflicts?.length)throw new Error('Se detectaron cambios simultáneos en: '+result.conflicts.join(', ')+'. Los datos locales se conservaron.');}
+  for(const doc of uploads){const result=await request('/api/sync',{method:'POST',body:JSON.stringify({documents:[doc]})});if(result.conflicts?.length)throw new Error('Se detectaron cambios simultáneos en: '+result.conflicts.join(', ')+'. Los datos locales se conservaron.');}
   setBusy(false,'Sincronización completada. Memoria, conversaciones e enciclopedia combinadas sin borrar los registros locales.');
   if(changed)setTimeout(()=>location.reload(),700);
  }
@@ -1656,7 +1656,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  $('nexoAccountSync').addEventListener('click',async()=>{try{await syncNow();}catch(e){setBusy(false,e.message);}});
  $('nexoAccountLogout').addEventListener('click',async()=>{setBusy(true,'Cerrando sesión…');try{await request('/api/auth/logout',{method:'POST',body:'{}'});}catch{}token='';email='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(EMAIL_KEY);await clearKey();render();setBusy(false,'Sesión cerrada. Los datos locales permanecen intactos.');});
  render();
- if(token){readKey().then(key=>{if(key)syncNow().catch(e=>{status.textContent=e.message;});else{overlay.hidden=false;status.textContent='Iniciá sesión otra vez en este dispositivo para recuperar la clave de cifrado.';}}).catch(()=>{});}
+ if(token){readKey().then(key=>{if(key)syncNow().catch(e=>{status.textContent=e.message;});else{token='';localStorage.removeItem(TOKEN_KEY);render();overlay.hidden=false;status.textContent='Iniciá sesión otra vez en este dispositivo para recuperar la clave de cifrado.';}}).catch(()=>{});}
 })();
 </script>
 
