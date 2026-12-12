@@ -550,7 +550,7 @@ async function exportNexoBackup(){
   const backup={
    format:'NEXO_MEMORY_BACKUP',
    schemaVersion:1,
-   appVersion:'1.0.172',
+   appVersion:(()=>{try{return window.AndroidUpdater&&window.AndroidUpdater.getVersionName?window.AndroidUpdater.getVersionName():'web';}catch(e){return 'unknown';}})(),
    exportedAt:new Date().toISOString(),
    state,
    localSettings:{
@@ -561,7 +561,7 @@ async function exportNexoBackup(){
   const json=JSON.stringify(backup);
   const filename='NEXO-respaldo-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
   if(window.AndroidApp&&typeof window.AndroidApp.saveBackup==='function'){
-   window.AndroidApp.saveBackup(json,filename);
+   const accepted=window.AndroidApp.saveBackup(json,filename);\n   if(!accepted)throw new Error('Android no pudo guardar el archivo.');
   }else{
    const blob=new Blob([json],{type:'application/json;charset=utf-8'});
    const url=URL.createObjectURL(blob),link=document.createElement('a');
