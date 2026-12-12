@@ -1,0 +1,47 @@
+name: NEXO Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nexo-windows-desktop
+    paths:
+      - "nexo-windows/**"
+      - "explorador/robot.html"
+      - "explorador/nexo-motion.js"
+      - "explorador/nexo-pets.js"
+      - "explorador/models/**"
+      - ".github/workflows/nexo-windows-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: nexo-windows/package.json
+
+      - name: Instalar dependencias
+        working-directory: nexo-windows
+        run: npm install
+
+      - name: Compilar instalador Windows x64
+        working-directory: nexo-windows
+        run: npm run dist:win
+
+      - name: Publicar instalador como artefacto de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXO-Windows-Setup
+          path: nexo-windows/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
