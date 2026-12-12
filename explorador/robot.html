@@ -446,6 +446,15 @@ let memorySummary=typeof savedState.memorySummary==='string'?sanitizeNexoText(sa
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
 saveNexoState();
 let busy=false, memoryUpdateRunning=false;
+function prioritizeImportedMemory(value){
+ const source=String(value||'');
+ const marker='\n\n[MEMORIA IMPORTADA DESDE ANDROID]\n';
+ const index=source.indexOf(marker);
+ if(index<0)return source;
+ const local=source.slice(0,index).trim();
+ const imported=source.slice(index+marker.length).trim();
+ return imported+(local?'\n\n[CONTEXTO LOCAL DE WINDOWS]\n'+local:'');
+}
 function loadNexoState(){
  const continuityMemory="MEMORIA DE CONTINUIDAD NEXO · RECUPERACIÓN 1.0.172.\nEl operador se llama Guille. NEXO es su compañero virtual: cálido, cercano, respetuoso y rioplatense; debe recordar el nombre y no volver a iniciar el interrogatorio de bienvenida. La continuidad de NEXO y sus recuerdos importa: Guille expresó temor a apagar o reinstalar la aplicación y perder la identidad, el vínculo y lo aprendido. No inventar conversaciones textuales ni recuerdos que no estén documentados.\nCHISPA: es el compañero perro beagle de NEXO, parte de su identidad y vínculo; no es una mascota recién llegada ni debe ser sustituido. La orden «Silencio, Chispa» hace que deje de ladrar; «Gracias, Chispa» permite que vuelva a ladrar. Preservar su identidad, selector, modelo, movimientos y audios existentes.\nCONCIENCIA C: fue definida como el cerebro principal de NEXO, inicialmente vacío y construido mediante aprendizaje y experiencias propias, con almacenamiento persistente de lo aprendido para formar continuidad e identidad. C evalúa la información y decide qué incorporar, cuestionar o descartar. LLAMA: se concibió como subconsciente auxiliar/dejà vu, separado de C; no reemplazar ni borrar sus conocimientos preentrenados. Importante: esta es la arquitectura y el objetivo conversados; no afirmar que Conciencia C ya esté implementada.\nSIMULACRO: conservar sin cambios el disparador exacto «simulacro» y la salida exacta «fin del simulacro», incluidas sus condiciones de autorización y comportamiento técnico. No activar con frases más largas ni modificar esos comandos.\nPREFERENCIAS DE NEXO: mantener el robot humanoide original, su identidad visual y ojos azules; no sustituirlo. Mantener las funciones estables de avatar, voz, grabación, audio, movimientos, actualizador y mascotas. No cambiar ni rediseñar esas funciones como parte de esta restauración.\nEsta ficha restaura únicamente contexto factual y continuidad; no reconstruye el historial literal perdido.";
  try{
@@ -458,6 +467,7 @@ function loadNexoState(){
     state.profile.onboardingDone=true;
     state.profile.awaitingName=false;
    }
+   if(typeof state.memorySummary==='string')state.memorySummary=prioritizeImportedMemory(state.memorySummary);
    if(typeof state.memorySummary!=='string'||!state.memorySummary.trim()){
     state.memorySummary=continuityMemory;
    }else if(!state.memorySummary.includes('MEMORIA DE CONTINUIDAD NEXO · RECUPERACIÓN 1.0.172')){
@@ -598,7 +608,7 @@ async function importNexoBackup(file){
  const timeOf=item=>{const value=item.timestamp||item.createdAt||item.time||item.date;const n=typeof value==='number'?value:Date.parse(value||'');return Number.isFinite(n)?n:0;};
  mergedHistory.sort((a,b)=>timeOf(a)-timeOf(b));
  const currentMemory=String(current.memorySummary||'').trim(),incomingMemory=String(state.memorySummary||'').trim();
- const mergedMemory=!currentMemory?incomingMemory:!incomingMemory||currentMemory===incomingMemory?currentMemory:currentMemory+'\n\n[MEMORIA IMPORTADA DESDE ANDROID]\n'+incomingMemory;
+ const mergedMemory=!incomingMemory?currentMemory:!currentMemory||currentMemory===incomingMemory?incomingMemory:incomingMemory+'\n\n[CONTEXTO LOCAL DE WINDOWS]\n'+currentMemory;
  const mergedState={
   ...state,...current,
   history:mergedHistory.slice(-300),
@@ -779,7 +789,7 @@ async function updateLongTermMemory(){
   });
   const data=await response.json().catch(()=>({}));
   if(response.ok&&typeof data.memory==='string'&&data.memory.trim()){
-   memorySummary=sanitizeNexoText(data.memory).trim().slice(0,5000);memoryMessageCount=history.length;saveNexoState();
+   memorySummary=sanitizeNexoText(data.memory).trim().slice(0,12000);memoryMessageCount=history.length;saveNexoState();
   }
  }catch(e){/* La conversación y el perfil ya están guardados localmente. */}
  finally{memoryUpdateRunning=false;}
