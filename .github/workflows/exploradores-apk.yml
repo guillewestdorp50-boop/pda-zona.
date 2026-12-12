@@ -14,7 +14,7 @@ on:
       release_tag:
         description: "Etiqueta de versión NEXO"
         required: true
-        default: "exploradores-v1.0.214-r1"
+        default: "exploradores-v1.0.214-r2"
 
 permissions:
   contents: write
@@ -34,7 +34,9 @@ jobs:
         id: version
         run: |
           VERSION=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" explorador/android/app/build.gradle)
+          VERSION_CODE=$(sed -n "s/.*versionCode \\([0-9]*\\).*/\\1/p" explorador/android/app/build.gradle)
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -84,7 +86,7 @@ jobs:
         if: success() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish]')))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag || format('exploradores-v{0}-r1', steps.version.outputs.name) }}
+          tag_name: ${{ inputs.release_tag || format('exploradores-v{0}-r2', steps.version.outputs.name) }}
           name: "NEXO ${{ inputs.release_tag || format('exploradores-v{0}', steps.version.outputs.name) }}"
           generate_release_notes: true
           overwrite_files: true
@@ -102,7 +104,7 @@ jobs:
             const response = await github.rest.repos.getContent({ owner, repo, path, ref: branch });
             const manifest = JSON.parse(Buffer.from(response.data.content, 'base64').toString('utf8'));
             const version = '${{ steps.version.outputs.name }}';
-            const tag = '${{ inputs.release_tag || format('exploradores-v{0}-r1', steps.version.outputs.name) }}';
+            const tag = '${{ inputs.release_tag || format('exploradores-v{0}-r2', steps.version.outputs.name) }}';
             const assetName = 'Exploradores-NEXO-' + version + '.apk';
             const published = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
             const publishedAsset = (published.data.assets || []).find(asset => asset.name === assetName);
@@ -110,7 +112,7 @@ jobs:
             const assetUrl = publishedAsset.browser_download_url;
             if (!assetUrl || !assetUrl.startsWith('https://github.com/')) throw new Error('El APK publicado no tiene una URL directa de descarga válida.');
             manifest.releases = (manifest.releases || []).filter(item => item.tag_name !== tag);
-            manifest.releases.unshift({ tag_name: tag, assets: [{ name: assetName, browser_download_url: assetUrl }] });
+            manifest.releases.unshift({ tag_name: tag, version_code: Number('${{ steps.version.outputs.code }}'), assets: [{ name: assetName, browser_download_url: assetUrl }] });
             manifest.releases = manifest.releases.slice(0, 20);
             await github.rest.repos.createOrUpdateFileContents({
               owner, repo, path, branch,
