@@ -41,3 +41,8 @@ Para crear el instalador de Windows x64:
 ```powershell
 npm run dist:win
 ```
+
+
+## Estado del paquete
+
+La compilación automatizada genera un instalador de prueba para Windows x64 en GitHub Actions. El instalador todavía requiere pruebas funcionales en una PC Windows real antes de declararse estable.
