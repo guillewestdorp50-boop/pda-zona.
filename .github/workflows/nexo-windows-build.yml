@@ -75,7 +75,7 @@ jobs:
           retention-days: 14
 
       - name: Publicar versión estable Windows en GitHub Releases
-        if: success() && github.event_name == 'push' && contains(github.event.head_commit.message, '[publish]')
+        if: success() && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[publish]')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nexo-windows-v1.0.218
