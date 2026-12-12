@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer, webFrame } = require("electron");
 
 let currentUtterance = null;
-let selectedVoiceName = "";
+let selectedVoiceName = "";\ntry { selectedVoiceName = localStorage.getItem("nexo.windows.voice.name") || ""; } catch {}
 let selectedRate = 0.88;
 
 function runPage(code) {
@@ -11,12 +11,12 @@ function runPage(code) {
 function getVoices() {
   const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
   const spanish = voices.filter(v => /^es(?:-|_)/i.test(v.lang || ""));
-  const payload = spanish.map((voice, index) => ({
+  const ordered = spanish.slice().sort((a, b) => Number(/^es-US$/i.test(b.lang || "")) - Number(/^es-US$/i.test(a.lang || "")));\n  const payload = ordered.map((voice, index) => ({
     name: voice.name,
     locale: voice.lang || "es-ES",
     localeLabel: voice.lang || "Español",
     network: false,
-    selected: voice.name === selectedVoiceName || (!selectedVoiceName && index === 0),
+    selected: voice.name === selectedVoiceName || (!selectedVoiceName && /^es-US$/i.test(voice.lang || "")) || (!selectedVoiceName && !ordered.some(v => /^es-US$/i.test(v.lang || "")) && index === 0),
     quality: 0,
     engine: "Windows"
   }));
@@ -37,7 +37,7 @@ function speak(text) {
   const utterance = new SpeechSynthesisUtterance(String(text || ""));
   const voice = chooseVoice();
   if (voice) utterance.voice = voice;
-  utterance.lang = voice && voice.lang || "es-AR";
+  utterance.lang = voice && voice.lang || "es-US";
   utterance.rate = selectedRate;
   currentUtterance = utterance;
   utterance.onstart = () => runPage("window.onNativeSpeechStart && window.onNativeSpeechStart()");
@@ -73,7 +73,7 @@ const androidSpeech = {
   getEngines: () => runPage("window.onNexoEnginesLoaded && window.onNexoEnginesLoaded(" + JSON.stringify(JSON.stringify([{ name: "windows-speech", label: "Voces de Windows", selected: true }])) + ")"),
   selectEngine: (name) => runPage("window.onNexoEngineSelected && window.onNexoEngineSelected(true," + JSON.stringify(String(name)) + ")"),
   getVoices,
-  selectVoice: (name) => { selectedVoiceName = String(name || ""); getVoices(); runPage("window.onNexoVoiceSelected && window.onNexoVoiceSelected(true," + JSON.stringify(selectedVoiceName) + ")"); },
+  selectVoice: (name) => { selectedVoiceName = String(name || ""); try { localStorage.setItem("nexo.windows.voice.name", selectedVoiceName); } catch {} getVoices(); runPage("window.onNexoVoiceSelected && window.onNexoVoiceSelected(true," + JSON.stringify(selectedVoiceName) + ")"); },
   previewVoice: (name) => { selectedVoiceName = String(name || ""); speak("Hola, soy NEXO. Esta es una prueba de voz."); },
   openVoiceSettings: () => runPage("window.onNexoSpeechStatus && window.onNexoSpeechStatus('Las voces se administran desde la configuración de Windows.')")
 };
@@ -84,7 +84,27 @@ const androidUpdater = {
   installUpdate: () => runPage("window.onNativeUpdateMessage && window.onNativeUpdateMessage('La actualización de Windows se distribuirá como instalador independiente.')")
 };
 
-contextBridge.exposeInMainWorld("AndroidApp", androidApp);
+
+const androidControl = {
+  discover: () => ipcRenderer.invoke("control:discover"),
+  probe: host => ipcRenderer.invoke("control:probe", String(host || "")),
+  startPairing: host => ipcRenderer.invoke("control:pair", String(host || "")),
+  connectPaired: host => ipcRenderer.invoke("control:pair", String(host || "")),
+  submitPairingCode: code => ipcRenderer.invoke("control:submit-code", String(code || "")),
+  sendAction: action => ipcRenderer.invoke("control:key", String(action || "")),
+  sendKey: keyCode => {
+    const map = {3:"home",26:"power",19:"up",20:"down",21:"left",22:"right",23:"select",4:"back",82:"menu",176:"settings",25:"volume-down",24:"volume-up",164:"mute",85:"play-pause"};
+    return ipcRenderer.invoke("control:key", map[Number(keyCode)] || "");
+  },
+  cancel: () => ipcRenderer.invoke("control:disconnect")
+};
+ipcRenderer.on("control:event", (_event, payload) => {
+  try { window.dispatchEvent(new CustomEvent("nexo-control-event", { detail: payload })); } catch {}
+});
+ipcRenderer.on("control:discovery", (_event, payload) => {
+  try { window.dispatchEvent(new CustomEvent("nexo-control-discovery", { detail: payload })); } catch {}
+});
+\ncontextBridge.exposeInMainWorld("AndroidApp", androidApp);\ncontextBridge.exposeInMainWorld("AndroidControl", androidControl);
 contextBridge.exposeInMainWorld("AndroidSpeech", androidSpeech);
 contextBridge.exposeInMainWorld("AndroidUpdater", androidUpdater);
 
