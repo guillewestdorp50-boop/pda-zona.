@@ -14,7 +14,7 @@ const JSON_HEADERS = {
   "cache-control": "no-store",
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,OPTIONS",
-  "access-control-allow-headers": "Content-Type, X-Nexo-Install-Id"
+  "access-control-allow-headers": "Content-Type, Authorization, X-Nexo-Install-Id"
 };
 
 const windows = new Map();
@@ -324,6 +324,132 @@ export default {
     const requestStartedAt = Date.now();
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: JSON_HEADERS });
     const url = new URL(request.url);
+
+
+    // Cuentas NEXO y sincronización: el servidor solo almacena documentos cifrados en el cliente.
+    if (url.pathname.startsWith("/api/auth/") || url.pathname === "/api/sync") {
+      if (!env.DB) return json({ error: "El servicio de cuentas todavía no está configurado." }, 503);
+      const b64url = bytes => {
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      };
+      const randomToken = (length = 32) => {
+        const bytes = new Uint8Array(length);
+        crypto.getRandomValues(bytes);
+        return b64url(bytes);
+      };
+      const digest = async value => b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+      const derivePasswordHash = async (password, salt) => {
+        const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+        const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(atob(salt.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((salt.length + 3) % 4)), c => c.charCodeAt(0)), iterations: 250000, hash: "SHA-256" }, material, 256);
+        return b64url(new Uint8Array(bits));
+      };
+      const safeEqual = (a, b) => {
+        if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+        let diff = 0;
+        for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+        return diff === 0;
+      };
+      const createSession = async user => {
+        const token = randomToken(32), now = Date.now(), expires = now + 30 * 24 * 60 * 60 * 1000;
+        await env.DB.prepare("INSERT INTO nexo_sessions (token_hash,user_id,expires_at,created_at) VALUES (?,?,?,?)")
+          .bind(await digest(token), user.id, expires, now).run();
+        return { ok: true, token, expiresAt: expires, encryptionSalt: user.encryption_salt, email: user.email };
+      };
+      const readBody = async max => {
+        const raw = await request.text();
+        if (raw.length > max) throw new Error("La solicitud supera el tamaño permitido.");
+        return JSON.parse(raw || "{}");
+      };
+      if (request.method === "POST" && (url.pathname === "/api/auth/register" || url.pathname === "/api/auth/login")) {
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (!allowed(ip)) return json({ error: "Demasiados intentos. Esperá un minuto." }, 429);
+        try {
+          const body = await readBody(4096);
+          const email = String(body.email || "").trim().toLowerCase();
+          const password = String(body.password || "");
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return json({ error: "Ingresá un correo electrónico válido." }, 400);
+          if (password.length < 10 || password.length > 128) return json({ error: "La contraseña debe tener entre 10 y 128 caracteres." }, 400);
+          if (url.pathname.endsWith("/register")) {
+            const user = { id: crypto.randomUUID(), email, password_salt: randomToken(16), encryption_salt: randomToken(16), created_at: Date.now() };
+            user.password_hash = await derivePasswordHash(password, user.password_salt);
+            try {
+              await env.DB.prepare("INSERT INTO nexo_users (id,email,password_salt,password_hash,encryption_salt,created_at) VALUES (?,?,?,?,?,?)")
+                .bind(user.id, user.email, user.password_salt, user.password_hash, user.encryption_salt, user.created_at).run();
+            } catch {
+              return json({ error: "Ya existe una cuenta con ese correo." }, 409);
+            }
+            return json(await createSession(user), 201);
+          }
+          const user = await env.DB.prepare("SELECT id,email,password_salt,password_hash,encryption_salt FROM nexo_users WHERE email = ? COLLATE NOCASE")
+            .bind(email).first();
+          if (!user) return json({ error: "Correo o contraseña incorrectos." }, 401);
+          const candidate = await derivePasswordHash(password, user.password_salt);
+          if (!safeEqual(candidate, user.password_hash)) return json({ error: "Correo o contraseña incorrectos." }, 401);
+          return json(await createSession(user));
+        } catch (error) {
+          console.error("NEXO auth error:", String(error?.message || error).slice(0, 300));
+          return json({ error: "No se pudo completar el acceso. Probá nuevamente." }, 400);
+        }
+      }
+      const authHeader = request.headers.get("Authorization") || "";
+      const tokenMatch = authHeader.match(/^Bearer ([A-Za-z0-9_-]{30,80})$/);
+      if (!tokenMatch) return json({ error: "Iniciá sesión para continuar." }, 401);
+      const tokenHash = await digest(tokenMatch[1]);
+      const session = await env.DB.prepare(
+        "SELECT s.user_id,s.expires_at,u.email,u.encryption_salt FROM nexo_sessions s JOIN nexo_users u ON u.id=s.user_id WHERE s.token_hash=?"
+      ).bind(tokenHash).first();
+      if (!session || Number(session.expires_at) <= Date.now()) {
+        if (session) await env.DB.prepare("DELETE FROM nexo_sessions WHERE token_hash=?").bind(tokenHash).run();
+        return json({ error: "La sesión venció. Iniciá sesión otra vez." }, 401);
+      }
+      if (request.method === "POST" && url.pathname === "/api/auth/logout") {
+        await env.DB.prepare("DELETE FROM nexo_sessions WHERE token_hash=?").bind(tokenHash).run();
+        return json({ ok: true });
+      }
+      if (url.pathname === "/api/sync" && request.method === "GET") {
+        const result = await env.DB.prepare("SELECT document_key,iv,ciphertext,revision,updated_at FROM nexo_sync_documents WHERE user_id=?")
+          .bind(session.user_id).all();
+        return json({ ok: true, email: session.email, documents: result.results || [] });
+      }
+      if (url.pathname === "/api/sync" && request.method === "POST") {
+        try {
+          const body = await readBody(1_500_000);
+          const documents = Array.isArray(body.documents) ? body.documents : [];
+          if (!documents.length || documents.length > 20) return json({ error: "Cantidad de documentos no válida." }, 400);
+          const saved = [], conflicts = [];
+          for (const doc of documents) {
+            const key = String(doc?.key || "");
+            const iv = String(doc?.iv || "");
+            const ciphertext = String(doc?.ciphertext || "");
+            const revision = Number(doc?.revision);
+            if (!/^(memory|encyclopedia|settings|audio:[A-Za-z0-9_-]{1,100})$/.test(key) ||
+                !/^[A-Za-z0-9_-]{16,40}$/.test(iv) || ciphertext.length < 20 || ciphertext.length > 1_100_000 ||
+                !Number.isSafeInteger(revision) || revision < 1) {
+              return json({ error: "Un documento de sincronización no es válido." }, 400);
+            }
+            const current = await env.DB.prepare("SELECT revision,iv,ciphertext FROM nexo_sync_documents WHERE user_id=? AND document_key=?")
+              .bind(session.user_id, key).first();
+            if (current && Number(current.revision) > revision) { conflicts.push(key); continue; }
+            if (current && Number(current.revision) === revision && (current.iv !== iv || current.ciphertext !== ciphertext)) {
+              conflicts.push(key); continue;
+            }
+            await env.DB.prepare(
+              "INSERT INTO nexo_sync_documents (user_id,document_key,iv,ciphertext,revision,updated_at) VALUES (?,?,?,?,?,?) " +
+              "ON CONFLICT(user_id,document_key) DO UPDATE SET iv=excluded.iv,ciphertext=excluded.ciphertext,revision=excluded.revision,updated_at=excluded.updated_at " +
+              "WHERE excluded.revision > nexo_sync_documents.revision"
+            ).bind(session.user_id, key, iv, ciphertext, revision, Date.now()).run();
+            saved.push(key);
+          }
+          return json({ ok: true, saved, conflicts });
+        } catch (error) {
+          console.error("NEXO sync write error:", String(error?.message || error).slice(0, 300));
+          return json({ error: "No se pudo guardar la sincronización." }, 400);
+        }
+      }
+      return json({ error: "Ruta de cuenta no encontrada." }, 404);
+    }
 
     if (url.pathname === "/api/pet-model" && request.method === "GET") {
       try {
