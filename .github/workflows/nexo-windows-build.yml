@@ -4,19 +4,21 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publicar la release estable Windows 1.0.217"
+        description: "Publicar la release estable Windows 1.0.218"
         required: true
         default: false
         type: boolean
+  pull_request:
+    branches:
+      - nexo-windows-desktop
+    paths:
+      - "nexo-windows/**"
+      - ".github/workflows/nexo-windows-build.yml"
   push:
     branches:
       - nexo-windows-desktop
     paths:
       - "nexo-windows/**"
-      - "explorador/robot.html"
-      - "explorador/nexo-motion.js"
-      - "explorador/nexo-pets.js"
-      - "explorador/models/**"
       - ".github/workflows/nexo-windows-build.yml"
 
 concurrency:
@@ -32,7 +34,8 @@ jobs:
     steps:
       - name: Clonar en una carpeta compatible con Windows
         working-directory: D:\\a
-        run: git clone --depth 1 --branch nexo-windows-desktop https://github.com/guillewestdorp50-boop/pda-zona..git source
+        shell: bash
+        run: git clone --depth 1 --branch "${GITHUB_HEAD_REF:-nexo-windows-desktop}" https://github.com/guillewestdorp50-boop/pda-zona..git source
 
       - name: Preparar Node.js
         uses: actions/setup-node@v4
@@ -57,27 +60,27 @@ jobs:
         working-directory: D:\\a\\source\\nexo-windows
         shell: pwsh
         run: |
-          $installer = "dist/NEXO-Windows-Setup-1.0.217.exe"
+          $installer = "dist/NEXO-Windows-Setup-1.0.218.exe"
           $hash = Get-FileHash $installer -Algorithm SHA256
-          "$($hash.Hash)  NEXO-Windows-Setup-1.0.217.exe" | Out-File -FilePath "$installer.sha256" -Encoding ascii
+          "$($hash.Hash)  NEXO-Windows-Setup-1.0.218.exe" | Out-File -FilePath "$installer.sha256" -Encoding ascii
 
       - name: Publicar instalador como artefacto de prueba
         uses: actions/upload-artifact@v4
         with:
-          name: NEXO-Windows-Setup-1.0.217
+          name: NEXO-Windows-Setup-1.0.218
           path: |
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe.sha256
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.218.exe
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.218.exe.sha256
           if-no-files-found: error
           retention-days: 14
 
       - name: Publicar versión estable Windows en GitHub Releases
-        if: success()
+        if: success() && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: nexo-windows-v1.0.217
+          tag_name: nexo-windows-v1.0.218
           target_commitish: nexo-windows-desktop
-          name: NEXO Windows 1.0.217
+          name: NEXO Windows 1.0.218
           prerelease: false
           draft: false
           generate_release_notes: false
@@ -89,7 +92,7 @@ jobs:
 
             El actualizador integrado consulta exclusivamente las releases estables Windows y verifica SHA256 antes de ejecutar un instalador. CONTROL utiliza Android TV Remote v2 por red local y requiere emparejamiento con PIN. El instalador no está firmado digitalmente, por lo que Windows SmartScreen puede mostrar una advertencia.
 
-            La versión Android 1.0.217 permanece intacta y separada.
+            La versión Android mantiene su numeración y publicación independientes.
           files: |
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe.sha256
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.218.exe
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.218.exe.sha256
