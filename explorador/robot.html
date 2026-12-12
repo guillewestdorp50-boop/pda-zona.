@@ -1596,6 +1596,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  async function encryptText(key,text){const iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));return {iv:encode(iv),ciphertext:encode(new Uint8Array(cipher))};}
  async function decryptText(key,doc){const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(doc.iv)},key,decode(doc.ciphertext));return new TextDecoder().decode(plain);}
  function parseJson(value,fallback){try{return JSON.parse(value);}catch{return fallback;}}
+ function stableJson(value){if(Array.isArray(value))return '['+value.map(stableJson).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+stableJson(value[key])).join(',')+'}';return JSON.stringify(value);}
  function mergeMemory(local,remote){
   const a=parseJson(local,{}),b=parseJson(remote,{}),rows=[...(Array.isArray(b.history)?b.history:[]),...(Array.isArray(a.history)?a.history:[])],seen=new Set(),history=[];
   for(const item of rows){if(!item||typeof item!=='object')continue;const id=String(item.id||[item.role,item.timestamp||item.createdAt,item.content].join('|'));if(seen.has(id))continue;seen.add(id);history.push(item);}
@@ -1631,7 +1632,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
    if(docKey==='memory'&&remoteValue!==null)merged=JSON.stringify(mergeMemory(local.value,remoteValue));
    else if(docKey==='encyclopedia'&&remoteValue!==null)merged=JSON.stringify(mergeEncyclopedia(local.value,remoteValue));
    else if(docKey==='settings'&&remoteValue!==null){const l=parseJson(local.value,{}),r=parseJson(remoteValue,{});merged=JSON.stringify({chispaActive:l.chispaActive===null?r.chispaActive:l.chispaActive,chispaBarkMuted:l.chispaBarkMuted===null?r.chispaBarkMuted:l.chispaBarkMuted});}
-   const hasContentChanges=docKey==='memory'?(()=>{const next=parseJson(merged,{}),current=parseJson(local.value,{});delete next.updatedAt;delete current.updatedAt;return JSON.stringify(next)!==JSON.stringify(current);})():merged!==local.value;
+   const hasContentChanges=docKey==='memory'?(()=>{const next=parseJson(merged,{}),current=parseJson(local.value,{});delete next.updatedAt;delete current.updatedAt;return stableJson(next)!==stableJson(current);})():merged!==local.value;
    if(remoteValue!==null&&hasContentChanges){
     const storageKey=docKey==='memory'?'nexo.memory.v1':docKey==='encyclopedia'?'nexo.encyclopedia.v1':'nexo.sync.settings.v1';
     localStorage.setItem(storageKey,merged);
