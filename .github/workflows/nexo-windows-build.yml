@@ -28,10 +28,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Instalar Wine para empaquetado Windows
+      - name: Instalar Wine y pantalla virtual para empaquetado Windows
         run: |
           sudo apt-get update
-          sudo apt-get install -y wine64
+          sudo apt-get install -y wine64 xvfb
 
       - name: Instalar dependencias
         working-directory: nexo-windows
@@ -41,7 +41,7 @@ jobs:
         working-directory: nexo-windows
         env:
           WINEDEBUG: "-all"
-        run: npm run dist:win
+        run: xvfb-run -a npm run dist:win
 
       - name: Publicar instalador como artefacto de prueba
         uses: actions/upload-artifact@v4
