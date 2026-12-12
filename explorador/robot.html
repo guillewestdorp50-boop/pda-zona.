@@ -585,18 +585,48 @@ async function importNexoBackup(file){
   if(!item||typeof item.id!=='string'||typeof item.base64!=='string')throw new Error('Hay un registro de audio inválido.');
   return {id:item.id,blob:nexoBase64ToBlob(item.base64,item.mimeType),savedAt:Number(item.savedAt)||Date.now()};
  });
- if(!confirm('Se restaurará la memoria del archivo: perfil, historial, recuerdos, estado de Chispa y '+decoded.length+' audios. La memoria actual de este teléfono será reemplazada. ¿Continuar?'))return;
+ // Combinar sin destruir los datos locales que ya existan en Windows.
+ const current=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{};
+ const currentHistory=Array.isArray(current.history)?current.history:[];
+ const importedHistory=Array.isArray(state.history)?state.history:[];
+ const seen=new Set(),mergedHistory=[];
+ for(const item of [...importedHistory,...currentHistory]){
+  if(!item||typeof item!=='object')continue;
+  const key=item.id!=null?'id:'+String(item.id):JSON.stringify([item.role||'',item.content||'',item.timestamp||item.createdAt||item.time||'']);
+  if(seen.has(key))continue;seen.add(key);mergedHistory.push(item);
+ }
+ const timeOf=item=>{const value=item.timestamp||item.createdAt||item.time||item.date;const n=typeof value==='number'?value:Date.parse(value||'');return Number.isFinite(n)?n:0;};
+ mergedHistory.sort((a,b)=>timeOf(a)-timeOf(b));
+ const currentMemory=String(current.memorySummary||'').trim(),incomingMemory=String(state.memorySummary||'').trim();
+ const mergedMemory=!currentMemory?incomingMemory:!incomingMemory||currentMemory===incomingMemory?currentMemory:currentMemory+'\n\n[MEMORIA IMPORTADA DESDE ANDROID]\n'+incomingMemory;
+ const mergedState={
+  ...state,...current,
+  history:mergedHistory.slice(-300),
+  profile:{...(state.profile||{}),...(current.profile||{})},
+  memorySummary:mergedMemory,
+  memoryMessageCount:Math.max(Number(state.memoryMessageCount)||0,Number(current.memoryMessageCount)||0,mergedHistory.length),
+  recoveryBootstrapVersion:Math.max(Number(state.recoveryBootstrapVersion)||0,Number(current.recoveryBootstrapVersion)||0),
+  updatedAt:new Date().toISOString()
+ };
+ const settings=backup.localSettings||{};
+ const keepChispa=localStorage.getItem('nexo.pet.chispa')==='1'||settings.chispaActive===true;
+ const keepMuted=localStorage.getItem('nexo.pet.chispa.barkMuted')==='1'||settings.chispaBarkMuted===true;
+ // Guardar la memoria combinada primero: si falla por cuota, no se toca el archivo de audios.
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify(mergedState));}
+ catch(error){throw new Error('La memoria combinada supera el espacio local disponible. No se borró ningún dato; exportá un respaldo y liberá espacio en Windows.');}
  const db=await openAudioDatabase();
  await new Promise((resolve,reject)=>{
-  const tx=db.transaction('messages','readwrite'),store=tx.objectStore('messages');
-  store.clear();decoded.forEach(row=>store.put(row));
-  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('No se pudieron restaurar los audios.'));
+  const tx=db.transaction('messages','readwrite'),store=tx.objectStore('messages'),keysRequest=store.getAllKeys();
+  keysRequest.onsuccess=()=>{
+   const existing=new Set((keysRequest.result||[]).map(String));
+   decoded.forEach(row=>{if(!existing.has(String(row.id)))store.put(row);});
+  };
+  keysRequest.onerror=()=>tx.abort();
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('No se pudieron combinar los audios sin reemplazar los existentes.'));
  });
- localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
- const settings=backup.localSettings||{};
- if(settings.chispaActive)localStorage.setItem('nexo.pet.chispa','1');else localStorage.removeItem('nexo.pet.chispa');
- if(settings.chispaBarkMuted)localStorage.setItem('nexo.pet.chispa.barkMuted','1');else localStorage.removeItem('nexo.pet.chispa.barkMuted');
- alert('Respaldo restaurado. NEXO se reiniciará para cargar la memoria recuperada.');
+ if(keepChispa)localStorage.setItem('nexo.pet.chispa','1');
+ if(keepMuted)localStorage.setItem('nexo.pet.chispa.barkMuted','1');
+ alert('Respaldo combinado. Se conservaron los datos de Windows y se añadieron los recuerdos y audios de Android. NEXO se reiniciará.');
  window.location.reload();
 }
 window.onNexoBackupSaved=function(ok,message){
@@ -1532,7 +1562,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  $('encyImportBtn').addEventListener('click',()=>$('encyImportFile').click());
  $('encyImportFile').addEventListener('change',()=>{
   const file=$('encyImportFile').files&&$('encyImportFile').files[0];if(!file)return;
-  if(file.size>5*1024*1024){$('encyBackupStatus').textContent='El archivo supera el límite de 5 MB.';return}
+  // Sin tope artificial de 5 MB: el navegador lee el JSON completo y valida su estructura.
   const reader=new FileReader();reader.onload=()=>{
    try{
     const parsed=JSON.parse(String(reader.result||'')),incoming=parsed&&parsed.format==='NEXO_ENCYCLOPEDIA_V1'?parsed.data:null;
