@@ -43,6 +43,12 @@ jobs:
         working-directory: D:\\a\\source\\nexo-windows
         run: npm install
 
+      - name: Verificar sintaxis JavaScript
+        working-directory: D:\\a\\source\\nexo-windows
+        run: |
+          node --check main.cjs
+          node --check preload.cjs
+
       - name: Compilar instalador Windows x64
         working-directory: D:\\a\\source\\nexo-windows
         run: npm run dist:win
@@ -65,7 +71,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publicar versión beta en GitHub Releases
+      - name: Publicar versión estable Windows en GitHub Releases
         if: success()
         uses: softprops/action-gh-release@v2
         with:
