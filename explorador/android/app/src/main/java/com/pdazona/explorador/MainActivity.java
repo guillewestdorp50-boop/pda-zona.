@@ -58,6 +58,9 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
+    private static final int REQUEST_CREATE_NEXO_BACKUP = 9402;
+    private volatile String pendingNexoBackupContent = null;
+    private String pendingNexoBackupFilename = null;
     private ControlDiscovery controlDiscovery;
     private ControlRemote controlRemote;
     private boolean controlActivityResumed = false;
@@ -119,6 +122,41 @@ public class MainActivity extends Activity {
     private long cachedReleaseCheckAt = 0L;
     private String cachedReleaseResult = null;
     private final List<String> pendingReleaseCallbacks = new ArrayList<>();
+    private void notifyNexoBackupSaved(boolean ok, String message) {
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(
+                "window.onNexoBackupSaved && window.onNexoBackupSaved(" + ok + "," + JSONObject.quote(message) + ");",
+                null
+            );
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_CREATE_NEXO_BACKUP) return;
+        String content = pendingNexoBackupContent;
+        pendingNexoBackupContent = null;
+        pendingNexoBackupFilename = null;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            notifyNexoBackupSaved(false, "Guardado cancelado. No se creó ningún archivo.");
+            return;
+        }
+        try {
+            Uri destination = data.getData();
+            java.io.OutputStream output = getContentResolver().openOutputStream(destination, "w");
+            if (output == null) throw new IllegalStateException("Android no pudo abrir el destino elegido.");
+            try (java.io.BufferedWriter writer = new java.io.BufferedWriter(
+                    new java.io.OutputStreamWriter(output, StandardCharsets.UTF_8))) {
+                writer.write(content);
+                writer.flush();
+            }
+            notifyNexoBackupSaved(true, "Archivo guardado en la ubicación que elegiste.");
+        } catch (Exception error) {
+            notifyNexoBackupSaved(false, error.getMessage() == null ? "No se pudo escribir en la ubicación elegida." : error.getMessage());
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -683,63 +721,34 @@ public class MainActivity extends Activity {
             } catch (Exception error) { return false; }
         }
         @JavascriptInterface public boolean saveBackup(String content, String filename) {
-            boolean saved = false;
-            String destination = "Descargas/NEXO/Respaldos/" + (filename == null ? "" : filename);
-            Uri savedUri = null;
-            try {
-                if (filename == null || !filename.matches("NEXO-respaldo-[A-Za-z0-9T_-]{8,80}\\.json")) {
-                    throw new IllegalArgumentException("Nombre de respaldo inválido");
-                }
-                if (content == null || content.length() > 50 * 1024 * 1024) {
-                    throw new IllegalArgumentException("El respaldo supera el límite permitido");
-                }
-                new JSONObject(content);
-                byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ContentValues values = new ContentValues();
-                    values.put(MediaStore.Downloads.DISPLAY_NAME, filename);
-                    values.put(MediaStore.Downloads.MIME_TYPE, "application/json");
-                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/NEXO/Respaldos");
-                    values.put(MediaStore.Downloads.IS_PENDING, 1);
-                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                    if (uri == null) throw new IllegalStateException("Android no pudo crear el archivo en Descargas");
-                    savedUri = uri;
-                    try (java.io.OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
-                        if (output == null) throw new IllegalStateException("No se pudo abrir el archivo de respaldo");
-                        output.write(bytes);
-                        output.flush();
-                    }
-                    ContentValues ready = new ContentValues();
-                    ready.put(MediaStore.Downloads.IS_PENDING, 0);
-                    getContentResolver().update(uri, ready, null, null);
-                } else {
-                    File base = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                    if (base == null) base = new File(getFilesDir(), "Downloads");
-                    File folder = new File(base, "NEXO/Respaldos");
-                    if (!folder.exists() && !folder.mkdirs()) throw new IllegalStateException("No se pudo crear la carpeta de respaldos");
-                    File target = new File(folder, filename);
-                    try (FileOutputStream output = new FileOutputStream(target, false)) {
-                        output.write(bytes);
-                        output.flush();
-                    }
-                    destination = target.getAbsolutePath();
-                }
-                saved = true;
-            } catch (Exception error) {
-                if (savedUri != null) {
-                    try { getContentResolver().delete(savedUri, null, null); } catch (Exception ignored) {}
-                }
-                destination = error.getMessage() == null ? "error de almacenamiento" : error.getMessage();
+            if (content == null || content.isEmpty()) {
+                notifyNexoBackupSaved(false, "El respaldo está vacío.");
+                return false;
             }
-            final boolean result = saved;
-            final String message = destination;
+            if (filename == null || !filename.matches("NEXO-respaldo-[A-Za-z0-9T_-]{8,80}\\\\.json")) {
+                notifyNexoBackupSaved(false, "Nombre de respaldo inválido.");
+                return false;
+            }
+            if (pendingNexoBackupContent != null) {
+                notifyNexoBackupSaved(false, "Ya hay un respaldo esperando que elijas dónde guardarlo.");
+                return false;
+            }
+            pendingNexoBackupContent = content;
+            pendingNexoBackupFilename = filename;
             runOnUiThread(() -> {
-                if (webView != null) webView.evaluateJavascript(
-                    "window.onNexoBackupSaved && window.onNexoBackupSaved(" + result + "," + JSONObject.quote(message) + ");",
-                    null
-                );
+                try {
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    intent.putExtra(Intent.EXTRA_TITLE, pendingNexoBackupFilename);
+                    startActivityForResult(intent, REQUEST_CREATE_NEXO_BACKUP);
+                } catch (Exception error) {
+                    pendingNexoBackupContent = null;
+                    pendingNexoBackupFilename = null;
+                    notifyNexoBackupSaved(false, error.getMessage() == null ? "No se pudo abrir el selector de archivos." : error.getMessage());
+                }
             });
-            return saved;
+            return true;
         }
     }
     private void notifyNexoSpeech(String callback) {
