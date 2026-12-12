@@ -21,7 +21,7 @@ permissions:
 
 concurrency:
   # Una compilación activa por rama.
-  group: exploradores-robot-apk-v3-${{ github.ref }}
+  group: exploradores-robot-apk-v4-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
