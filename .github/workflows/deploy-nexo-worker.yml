@@ -5,27 +5,56 @@ on:
     branches:
       - exploradores-robot-lab
     paths:
-      - "explorador/nexo-api/worker.js"
-      - "explorador/nexo-api/wrangler.toml"
+      - "explorador/nexo-api/**"
       - ".github/workflows/deploy-nexo-worker.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: nexo-worker-production
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy NEXO Worker with Workers AI binding
-        uses: cloudflare/wrangler-action@v4
+      - uses: actions/setup-node@v4
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: "4"
-          workingDirectory: explorador/nexo-api
-          command: deploy
+          node-version: "22"
+      - name: Instalar Wrangler
+        run: npm install --global wrangler@4
+      - name: Provisionar D1 de contas sem recriar o banco existente
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: explorador/nexo-api
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database"
+          LIST=$(curl --fail-with-body --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API")
+          DB_ID=$(echo "$LIST" | jq -r '.result[] | select(.name=="nexo-accounts") | .uuid' | head -n1)
+          if [ -z "$DB_ID" ]; then
+            CREATED=$(curl --fail-with-body --silent --show-error -X POST "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"name":"nexo-accounts"}')
+            echo "$CREATED" | jq -e '.success == true' >/dev/null
+            DB_ID=$(echo "$CREATED" | jq -r '.result.uuid')
+          fi
+          test -n "$DB_ID"
+          sed "s/__NEXO_D1_DATABASE_ID__/$DB_ID/" wrangler.toml > wrangler.deploy.toml
+          mv wrangler.deploy.toml wrangler.toml
+      - name: Aplicar migraciones D1
+        working-directory: explorador/nexo-api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 migrations apply nexo-accounts --remote
+      - name: Publicar Worker con autenticación y D1
+        working-directory: explorador/nexo-api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy
