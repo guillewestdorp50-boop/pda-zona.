@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import worker from "./worker.js";
+import { webcrypto } from "node:crypto";
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
 import {
   detectDirectTvAction,
   detectTvControlAction,
@@ -123,4 +126,93 @@ test("app opening supports the expanded TV URL catalogue", () => {
     ["Abrí Cien Radios", "cien_radios"]
   ];
   for (const [phrase, app] of cases) assert.deepEqual(detectDirectTvAction([user(phrase)]), { action: "launch_app", app }, phrase);
+});
+
+
+function makeAuthDb(initialUsers = []) {
+  const users = new Map(initialUsers.map(user => [user.email.toLowerCase(), user]));
+  const sessions = new Map();
+  const statement = (sql, values = []) => ({
+    sql, values,
+    async first() {
+      if (sql.startsWith("SELECT id,email,password_salt")) return users.get(String(values[0]).toLowerCase()) || null;
+      return null;
+    },
+    async run() {
+      if (sql.startsWith("INSERT INTO nexo_users")) {
+        const [id,email,password_salt,password_hash,encryption_salt,created_at] = values;
+        if (users.has(email.toLowerCase())) throw new Error("UNIQUE constraint failed: nexo_users.email");
+        users.set(email.toLowerCase(), {id,email,password_salt,password_hash,encryption_salt,created_at});
+      } else if (sql.startsWith("INSERT INTO nexo_sessions")) {
+        const [token_hash,user_id,expires_at,created_at] = values;
+        sessions.set(token_hash,{token_hash,user_id,expires_at,created_at});
+      }
+      return { success: true };
+    }
+  });
+  return {
+    users, sessions,
+    prepare(sql) { return { bind(...values) { return statement(sql, values); } }; },
+    async batch(statements) { for (const item of statements) await item.run(); return []; }
+  };
+}
+
+async function passwordHash(password, salt) {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2",
+    salt: Uint8Array.from(Buffer.from(salt, "base64url")),
+    iterations: 250000,
+    hash: "SHA-256"
+  }, material, 256);
+  return Buffer.from(bits).toString("base64url");
+}
+
+test("account registration recovers an account left without a session", async () => {
+  const password = "clave-segura-123";
+  const salt = Buffer.from("0123456789abcdef").toString("base64url");
+  const user = {
+    id: "existing-user",
+    email: "stalker@example.com",
+    password_salt: salt,
+    password_hash: await passwordHash(password, salt),
+    encryption_salt: Buffer.from("fedcba9876543210").toString("base64url"),
+    created_at: Date.now()
+  };
+  const DB = makeAuthDb([user]);
+  const response = await worker.fetch(new Request("https://nexo.test/api/auth/register", {
+    method: "POST",
+    headers: {"Content-Type":"application/json","CF-Connecting-IP":"test-orphan-recovery"},
+    body: JSON.stringify({email:user.email,password})
+  }), {DB});
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.ok, true);
+  assert.equal(data.recovered, true);
+  assert.equal(data.email, user.email);
+  assert.equal(DB.users.size, 1);
+  assert.equal(DB.sessions.size, 1);
+});
+
+test("registration does not disclose or adopt an existing account with a different password", async () => {
+  const password = "clave-segura-123";
+  const salt = Buffer.from("0123456789abcdef").toString("base64url");
+  const user = {
+    id: "existing-user",
+    email: "stalker@example.com",
+    password_salt: salt,
+    password_hash: await passwordHash(password, salt),
+    encryption_salt: Buffer.from("fedcba9876543210").toString("base64url"),
+    created_at: Date.now()
+  };
+  const DB = makeAuthDb([user]);
+  const response = await worker.fetch(new Request("https://nexo.test/api/auth/register", {
+    method: "POST",
+    headers: {"Content-Type":"application/json","CF-Connecting-IP":"test-existing-wrong-pass"},
+    body: JSON.stringify({email:user.email,password:"otra-clave-incorrecta"})
+  }), {DB});
+  const data = await response.json();
+  assert.equal(response.status, 409);
+  assert.match(data.error, /Ya existe una cuenta/);
+  assert.equal(DB.sessions.size, 0);
 });

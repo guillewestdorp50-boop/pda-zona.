@@ -365,32 +365,81 @@ export default {
       if (request.method === "POST" && (url.pathname === "/api/auth/register" || url.pathname === "/api/auth/login")) {
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
         if (!allowed(ip)) return json({ error: "Demasiados intentos. Esperá un minuto." }, 429);
+        let authStage = "request";
         try {
+          authStage = "read_request";
           const body = await readBody(4096);
+          authStage = "validate_input";
           const email = String(body.email || "").trim().toLowerCase();
           const password = String(body.password || "");
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return json({ error: "Ingresá un correo electrónico válido." }, 400);
           if (password.length < 10 || password.length > 128) return json({ error: "La contraseña debe tener entre 10 y 128 caracteres." }, 400);
           if (url.pathname.endsWith("/register")) {
+            // Si un intento anterior alcanzó a guardar la cuenta pero falló al crear
+            // la sesión, permitir recuperar el acceso con la misma contraseña.
+            authStage = "register_lookup";
+            const existing = await env.DB.prepare(
+              "SELECT id,email,password_salt,password_hash,encryption_salt FROM nexo_users WHERE email = ? COLLATE NOCASE"
+            ).bind(email).first();
+            if (existing) {
+              authStage = "register_recovery_verify";
+              const candidate = await derivePasswordHash(password, existing.password_salt);
+              if (!safeEqual(candidate, existing.password_hash)) {
+                return json({ error: "Ya existe una cuenta con ese correo." }, 409);
+              }
+              authStage = "register_recovery_session";
+              return json({ ...await createSession(existing), recovered: true });
+            }
+
+            authStage = "register_password_hash";
             const user = { id: crypto.randomUUID(), email, password_salt: randomToken(16), encryption_salt: randomToken(16), created_at: Date.now() };
             user.password_hash = await derivePasswordHash(password, user.password_salt);
+            const token = randomToken(32), now = Date.now(), expires = now + 30 * 24 * 60 * 60 * 1000;
+            const tokenHash = await digest(token);
+
+            // D1 batch es transaccional: cuenta y sesión se crean juntas o ninguna.
+            authStage = "register_atomic_commit";
             try {
-              await env.DB.prepare("INSERT INTO nexo_users (id,email,password_salt,password_hash,encryption_salt,created_at) VALUES (?,?,?,?,?,?)")
-                .bind(user.id, user.email, user.password_salt, user.password_hash, user.encryption_salt, user.created_at).run();
-            } catch {
-              return json({ error: "Ya existe una cuenta con ese correo." }, 409);
+              await env.DB.batch([
+                env.DB.prepare("INSERT INTO nexo_users (id,email,password_salt,password_hash,encryption_salt,created_at) VALUES (?,?,?,?,?,?)")
+                  .bind(user.id, user.email, user.password_salt, user.password_hash, user.encryption_salt, user.created_at),
+                env.DB.prepare("INSERT INTO nexo_sessions (token_hash,user_id,expires_at,created_at) VALUES (?,?,?,?)")
+                  .bind(tokenHash, user.id, expires, now)
+              ]);
+            } catch (error) {
+              // Cubre dos registros simultáneos sin confundirlos con fallos de D1.
+              const raced = await env.DB.prepare(
+                "SELECT id,email,password_salt,password_hash,encryption_salt FROM nexo_users WHERE email = ? COLLATE NOCASE"
+              ).bind(email).first();
+              if (raced) {
+                const candidate = await derivePasswordHash(password, raced.password_salt);
+                if (!safeEqual(candidate, raced.password_hash)) {
+                  return json({ error: "Ya existe una cuenta con ese correo." }, 409);
+                }
+                authStage = "register_race_recovery_session";
+                return json({ ...await createSession(raced), recovered: true });
+              }
+              throw error;
             }
-            return json(await createSession(user), 201);
+            return json({ ok: true, token, expiresAt: expires, encryptionSalt: user.encryption_salt, email: user.email }, 201);
           }
+          authStage = "login_lookup";
           const user = await env.DB.prepare("SELECT id,email,password_salt,password_hash,encryption_salt FROM nexo_users WHERE email = ? COLLATE NOCASE")
             .bind(email).first();
           if (!user) return json({ error: "Correo o contraseña incorrectos." }, 401);
+          authStage = "login_verify_password";
           const candidate = await derivePasswordHash(password, user.password_salt);
           if (!safeEqual(candidate, user.password_hash)) return json({ error: "Correo o contraseña incorrectos." }, 401);
+          authStage = "login_create_session";
           return json(await createSession(user));
         } catch (error) {
-          console.error("NEXO auth error:", String(error?.message || error).slice(0, 300));
-          return json({ error: "No se pudo completar el acceso. Probá nuevamente." }, 400);
+          console.error("NEXO auth error [" + authStage + "]:", String(error?.message || error).slice(0, 300));
+          const registering = url.pathname.endsWith("/register");
+          return json({
+            error: registering
+              ? "No se pudo completar el registro. Podés reintentar con el mismo correo y contraseña. Código: REG-DB."
+              : "No se pudo completar el acceso. Probá nuevamente. Código: AUTH-INT."
+          }, 503);
         }
       }
       const authHeader = request.headers.get("Authorization") || "";
