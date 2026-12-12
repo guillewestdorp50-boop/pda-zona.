@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publicar la release estable Windows 1.0.216"
+        description: "Publicar la release estable Windows 1.0.217"
         required: true
         default: false
         type: boolean
@@ -57,17 +57,17 @@ jobs:
         working-directory: D:\\a\\source\\nexo-windows
         shell: pwsh
         run: |
-          $installer = "dist/NEXO-Windows-Setup-1.0.216.exe"
+          $installer = "dist/NEXO-Windows-Setup-1.0.217.exe"
           $hash = Get-FileHash $installer -Algorithm SHA256
-          "$($hash.Hash)  NEXO-Windows-Setup-1.0.216.exe" | Out-File -FilePath "$installer.sha256" -Encoding ascii
+          "$($hash.Hash)  NEXO-Windows-Setup-1.0.217.exe" | Out-File -FilePath "$installer.sha256" -Encoding ascii
 
       - name: Publicar instalador como artefacto de prueba
         uses: actions/upload-artifact@v4
         with:
-          name: NEXO-Windows-Setup-1.0.216
+          name: NEXO-Windows-Setup-1.0.217
           path: |
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.216.exe
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.216.exe.sha256
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -75,9 +75,9 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: nexo-windows-v1.0.216
+          tag_name: nexo-windows-v1.0.217
           target_commitish: nexo-windows-desktop
-          name: NEXO Windows 1.0.216
+          name: NEXO Windows 1.0.217
           prerelease: false
           draft: false
           generate_release_notes: false
@@ -89,7 +89,7 @@ jobs:
 
             El actualizador integrado consulta exclusivamente las releases estables Windows y verifica SHA256 antes de ejecutar un instalador. CONTROL utiliza Android TV Remote v2 por red local y requiere emparejamiento con PIN. El instalador no está firmado digitalmente, por lo que Windows SmartScreen puede mostrar una advertencia.
 
-            La versión Android 1.0.216 permanece intacta y separada.
+            La versión Android 1.0.217 permanece intacta y separada.
           files: |
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.216.exe
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.216.exe.sha256
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe.sha256
