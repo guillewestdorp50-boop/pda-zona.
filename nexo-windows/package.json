@@ -1,6 +1,6 @@
 {
   "name": "nexo-windows",
-  "version": "1.0.218",
+  "version": "1.0.219",
   "private": true,
   "description": "NEXO desktop para Windows 10",
   "main": "main.cjs",
