@@ -1,4 +1,5 @@
 name: NEXO APK actualización
+# La publicación estable se habilita explícitamente mediante el commit [publish].
 
 on:
   push:
