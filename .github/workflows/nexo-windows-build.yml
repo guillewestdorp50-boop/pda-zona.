@@ -60,17 +60,17 @@ jobs:
         working-directory: D:\\a\\source\\nexo-windows
         shell: pwsh
         run: |
-          $installer = "dist/NEXO-Windows-Setup-1.0.217.exe"
+          $installer = "dist/NEXO-Windows-Setup-1.0.218.exe"
           $hash = Get-FileHash $installer -Algorithm SHA256
-          "$($hash.Hash)  NEXO-Windows-Setup-1.0.217.exe" | Out-File -FilePath "$installer.sha256" -Encoding ascii
+          "$($hash.Hash)  NEXO-Windows-Setup-1.0.218.exe" | Out-File -FilePath "$installer.sha256" -Encoding ascii
 
       - name: Publicar instalador como artefacto de prueba
         uses: actions/upload-artifact@v4
         with:
-          name: NEXO-Windows-Setup-1.0.217
+          name: NEXO-Windows-Setup-1.0.218
           path: |
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe.sha256
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.218.exe
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.218.exe.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -80,7 +80,7 @@ jobs:
         with:
           tag_name: nexo-windows-v1.0.218
           target_commitish: nexo-windows-desktop
-          name: NEXO Windows 1.0.217
+          name: NEXO Windows 1.0.218
           prerelease: false
           draft: false
           generate_release_notes: false
@@ -94,5 +94,5 @@ jobs:
 
             La versión Android mantiene su numeración y publicación independientes.
           files: |
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.217.exe.sha256
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.218.exe
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.218.exe.sha256
