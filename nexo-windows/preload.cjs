@@ -110,10 +110,19 @@ const androidControl = {
   connectPaired: host => ipcRenderer.invoke("control:pair", String(host || "")),
   submitPairingCode: code => ipcRenderer.invoke("control:submit-code", String(code || "")),
   sendAction: action => ipcRenderer.invoke("control:key", String(action || "")),
-  sendKey: keyCode => {
-    const map = {3:"home",26:"power",19:"up",20:"down",21:"left",22:"right",23:"select",4:"back",82:"menu",176:"settings",25:"volume-down",24:"volume-up",164:"mute",85:"play-pause"};
-    return ipcRenderer.invoke("control:key", map[Number(keyCode)] || "");
-  },
+  isReady: () => ipcRenderer.sendSync("control:is-ready"),
+  supportsAppLinks: () => ipcRenderer.sendSync("control:supports-app-links"),
+  supportsTextInput: () => ipcRenderer.sendSync("control:supports-text-input"),
+  supportsAbsoluteVolume: () => ipcRenderer.sendSync("control:supports-absolute-volume"),
+  getVolumeInfo: () => ipcRenderer.sendSync("control:get-volume-info"),
+  setVolumePercent: percent => ipcRenderer.sendSync("control:set-volume-percent", Number(percent)),
+  adjustVolumePercent: delta => ipcRenderer.sendSync("control:adjust-volume-percent", Number(delta)),
+  sendKey: keyCode => ipcRenderer.sendSync("control:send-key-sync", Number(keyCode)),
+  sendKeyBurst: (keyCode, count, intervalMs) => ipcRenderer.sendSync("control:send-key-burst", Number(keyCode), Number(count), Number(intervalMs)),
+  hasActiveVolumeBurst: () => ipcRenderer.sendSync("control:has-key-burst"),
+  stopVolumeBurst: () => ipcRenderer.sendSync("control:stop-key-burst"),
+  launchApp: link => ipcRenderer.sendSync("control:launch-app", String(link || "")),
+  sendText: value => ipcRenderer.sendSync("control:send-text", String(value || "")),
   cancel: () => ipcRenderer.invoke("control:disconnect")
 };
 ipcRenderer.on("control:event", (_event, payload) => {
