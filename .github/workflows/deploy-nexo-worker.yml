@@ -41,7 +41,7 @@ jobs:
             DB_ID=$(echo "$CREATED" | grep -oE '"database_id"[[:space:]]*:[[:space:]]*"[^"]+"' | head -n1 | cut -d '"' -f4)
           fi
           test -n "$DB_ID"
-          sed "s/__NEXO_D1_DATABASE_ID__/$DB_ID/" wrangler.toml > wrangler.deploy.toml
+          sed "s/00000000-0000-0000-0000-000000000000/$DB_ID/" wrangler.toml > wrangler.deploy.toml
           mv wrangler.deploy.toml wrangler.toml
       - name: Aplicar migraciones D1
         working-directory: explorador/nexo-api
