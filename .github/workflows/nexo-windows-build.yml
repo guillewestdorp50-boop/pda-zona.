@@ -20,7 +20,7 @@ on:
       - ".github/workflows/nexo-windows-build.yml"
 
 concurrency:
-  group: nexo-windows-build
+  group: nexo-windows-final-v1-213
   cancel-in-progress: true
 
 permissions:
