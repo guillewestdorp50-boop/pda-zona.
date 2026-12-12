@@ -374,7 +374,8 @@ html,body,body *{-webkit-user-select:none!important;user-select:none!important;-
 <!-- NEXO 1.0.178 · conservar fotografía con atenuación nocturna suave -->
 <style id="nexoAccountStyles">
 #nexoAccountOverlay[hidden]{display:none!important}
-#nexoAccountOverlay{position:fixed;inset:0;z-index:12000;background:rgba(1,5,13,.94);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:16px;color:#d8f7ff}
+#nexoAccountOverlay{position:fixed;inset:0;z-index:12000;background:rgba(1,5,13,.99);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:16px;color:#d8f7ff}
+body.nexo-auth-locked #shell{visibility:hidden!important;pointer-events:none!important}
 #nexoAccountPanel{width:min(440px,100%);border:1px solid #54edff77;border-radius:18px;background:linear-gradient(155deg,#0b2238,#030b17);padding:20px;box-shadow:0 0 38px #1688ff33}
 #nexoAccountPanel h2{font-size:17px;letter-spacing:1.4px;margin:0 0 8px;color:#54edff}
 #nexoAccountPanel p{font-size:12px;line-height:1.5;color:#9bbbd0}
@@ -1607,9 +1608,9 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  async function readKey(){const db=await accountDb();return new Promise((resolve,reject)=>{const tx=db.transaction('keys','readonly'),q=tx.objectStore('keys').get('account-aes');q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error);});}
  async function clearKey(){const db=await accountDb();return new Promise((resolve,reject)=>{const tx=db.transaction('keys','readwrite');tx.objectStore('keys').delete('account-aes');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
  async function deriveKey(password,salt){const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:decode(salt),iterations:250000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
- async function request(path,options={}){const headers={'Content-Type':'application/json',...(options.headers||{})};if(token)headers.Authorization='Bearer '+token;const response=await fetch(API+path,{...options,headers}),data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'No se pudo completar la solicitud.');return data;}
+ async function request(path,options={}){const headers={'Content-Type':'application/json',...(options.headers||{})};if(token)headers.Authorization='Bearer '+token;const response=await fetch(API+path,{...options,headers}),data=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(data.error||'No se pudo completar la solicitud.');error.status=response.status;throw error;}return data;}
  function setBusy(value,message){busy=value;['nexoAccountLogin','nexoAccountRegister','nexoAccountSync','nexoAccountLogout'].forEach(id=>{if($(id))$(id).disabled=value;});if(message)status.textContent=message;}
- function render(){emailLabel.textContent=token?'SESIÓN ACTIVA · '+email:'';$('nexoAccountMail').hidden=!!token;$('nexoAccountPass').hidden=!!token;$('nexoAccountLogin').hidden=!!token;$('nexoAccountRegister').hidden=!!token;$('nexoAccountSync').hidden=!token;$('nexoAccountLogout').hidden=!token;$('accountBtn').textContent=token?'CUENTA · '+email.split('@')[0].slice(0,10):'INICIAR SESIÓN';}
+ function render(){const authenticated=!!token;emailLabel.textContent=authenticated?'SESIÓN ACTIVA · '+email:'';$('nexoAccountMail').hidden=authenticated;$('nexoAccountPass').hidden=authenticated;$('nexoAccountLogin').hidden=authenticated;$('nexoAccountRegister').hidden=authenticated;$('nexoAccountSync').hidden=!authenticated;$('nexoAccountLogout').hidden=!authenticated;$('nexoAccountClose').hidden=!authenticated;$('accountBtn').textContent=authenticated?'CUENTA · '+email.split('@')[0].slice(0,10):'INICIAR SESIÓN';document.body.classList.toggle('nexo-auth-locked',!authenticated);if(!authenticated)overlay.hidden=false;}
  async function encryptText(key,text){const iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));return {iv:encode(iv),ciphertext:encode(new Uint8Array(cipher))};}
  async function decryptText(key,doc){const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(doc.iv)},key,decode(doc.ciphertext));return new TextDecoder().decode(plain);}
  function parseJson(value,fallback){try{return JSON.parse(value);}catch{return fallback;}}
@@ -1695,18 +1696,19 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   const mail=$('nexoAccountMail').value.trim().toLowerCase(),password=$('nexoAccountPass').value;
   if(!mail||!password){status.textContent='Completá correo y contraseña.';return;}
   setBusy(true,mode==='register'?'Creando cuenta segura…':'Iniciando sesión…');
-  try{const data=await request('/api/auth/'+mode,{method:'POST',body:JSON.stringify({email:mail,password})});token=data.token;email=data.email;localStorage.setItem(TOKEN_KEY,token);localStorage.setItem(EMAIL_KEY,email);await storeKey(await deriveKey(password,data.encryptionSalt));$('nexoAccountPass').value='';render();await syncNow();}
+  try{const data=await request('/api/auth/'+mode,{method:'POST',body:JSON.stringify({email:mail,password})});token=data.token;email=data.email;localStorage.setItem(TOKEN_KEY,token);localStorage.setItem(EMAIL_KEY,email);await storeKey(await deriveKey(password,data.encryptionSalt));$('nexoAccountPass').value='';render();await syncNow();overlay.hidden=true;}
   catch(error){setBusy(false,error.message||'No se pudo iniciar sesión.');}
  }
  $('accountBtn').addEventListener('click',()=>{render();overlay.hidden=false;});
- $('nexoAccountClose').addEventListener('click',()=>{overlay.hidden=true;});
- overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.hidden=true;});
+ $('nexoAccountClose').addEventListener('click',()=>{if(token)overlay.hidden=true;});
+ overlay.addEventListener('click',e=>{if(token&&e.target===overlay)overlay.hidden=true;});
+ document.addEventListener('keydown',e=>{if(!token&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();}});
  $('nexoAccountLogin').addEventListener('click',()=>authenticate('login'));
  $('nexoAccountRegister').addEventListener('click',()=>authenticate('register'));
  $('nexoAccountSync').addEventListener('click',async()=>{try{await syncNow();}catch(e){setBusy(false,e.message);}});
- $('nexoAccountLogout').addEventListener('click',async()=>{setBusy(true,'Cerrando sesión…');try{await request('/api/auth/logout',{method:'POST',body:'{}'});}catch{}token='';email='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(EMAIL_KEY);await clearKey();render();setBusy(false,'Sesión cerrada. Los datos locales permanecen intactos.');});
+ $('nexoAccountLogout').addEventListener('click',async()=>{setBusy(true,'Cerrando sesión…');let revokeError=null,keyError=null;try{await request('/api/auth/logout',{method:'POST',body:'{}'});}catch(error){revokeError=error;}token='';email='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(EMAIL_KEY);render();overlay.hidden=false;try{await clearKey();}catch(error){keyError=error;}setBusy(false,keyError?'Sesión cerrada en este dispositivo. No se pudo retirar la clave de cifrado local; no cierres ni compartas este dispositivo hasta volver a iniciar sesión.':revokeError?'Acceso local bloqueado y datos conservados. No se pudo confirmar la revocación remota; conectate e iniciá sesión nuevamente.':'Sesión cerrada. La interfaz quedó bloqueada y tus datos locales permanecen intactos.');});
  render();
- if(token){readKey().then(key=>{if(key)syncNow().catch(e=>{status.textContent=e.message;});else{token='';localStorage.removeItem(TOKEN_KEY);render();overlay.hidden=false;status.textContent='Iniciá sesión otra vez en este dispositivo para recuperar la clave de cifrado.';}}).catch(()=>{});}
+ if(token){readKey().then(key=>{if(key)syncNow().catch(async e=>{if(e.status===401){token='';email='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(EMAIL_KEY);try{await clearKey();}catch(_){}render();status.textContent='La sesión venció o dejó de ser válida. Iniciá sesión para volver a entrar.';}else status.textContent=e.message;});else{token='';email='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(EMAIL_KEY);render();status.textContent='Iniciá sesión otra vez en este dispositivo para recuperar la clave de cifrado.';}}).catch(error=>{token='';email='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(EMAIL_KEY);render();status.textContent='No se pudo comprobar la clave local. Iniciá sesión nuevamente para proteger el acceso.';});}else{overlay.hidden=false;status.textContent='Iniciá sesión para acceder a NEXO. Tus datos locales permanecen guardados.';}
 })();
 </script>
 
