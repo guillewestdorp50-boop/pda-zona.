@@ -80,6 +80,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release"
           cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-${{ steps.version.outputs.name }}.apk"
       - name: Publicar APK de prueba
+        if: success() && contains(github.event.head_commit.message, '[publish]')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag || format('exploradores-v{0}-r1', steps.version.outputs.name) }}
@@ -88,6 +89,7 @@ jobs:
           overwrite_files: true
           files: ${{ runner.temp }}/release/Exploradores-NEXO-${{ steps.version.outputs.name }}.apk
       - name: Actualizar el catálogo que consulta el botón Actualizar
+        if: success() && contains(github.event.head_commit.message, '[publish]')
         uses: actions/github-script@v7
         with:
           script: |
