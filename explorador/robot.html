@@ -1306,10 +1306,16 @@ async function checkNexoUpdate(manual = false) {
     if (!candidates.length) throw new Error('El manifiesto no contiene versiones oficiales de NEXO.');
     const latest = candidates[0];
     const installed = (window.AndroidUpdater.getVersionName() || '0.0.0').split('.').map(Number);
+    const installedCode = Number(window.AndroidUpdater.getVersionCode ? window.AndroidUpdater.getVersionCode() : 0) || 0;
     let newer = false;
+    let sameVisibleVersion = true;
     for (let i = 0; i < 3; i++) {
-      if ((latest.version[i] || 0) > (installed[i] || 0)) { newer = true; break; }
-      if ((latest.version[i] || 0) < (installed[i] || 0)) break;
+      if ((latest.version[i] || 0) > (installed[i] || 0)) { newer = true; sameVisibleVersion = false; break; }
+      if ((latest.version[i] || 0) < (installed[i] || 0)) { sameVisibleVersion = false; break; }
+    }
+    if (!newer && sameVisibleVersion) {
+      const publishedCode = Number(latest.release.version_code) || 0;
+      newer = publishedCode > installedCode;
     }
 
     // Si la versión instalada es igual o superior a la última publicada, no ofrecer reinstalación.
