@@ -82,7 +82,7 @@ const androidSpeech = {
 
 const androidUpdater = {
   isWindows: () => true,
-  getVersionName: () => "1.0.213",
+  getVersionName: () => ipcRenderer.sendSync("nexo:get-app-version"),
   fetchReleases: async (callbackName) => {
     try {
       const result = await ipcRenderer.invoke("nexo:windows-fetch-releases");
