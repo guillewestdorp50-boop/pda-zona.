@@ -638,7 +638,7 @@ async function importNexoBackup(file){
  window.location.reload();
 }
 async function importAndroidConversationFiles(fileList){
- const files=Array.from(fileList||[]).filter(file=>/\\.json$/i.test(file.name));
+ const files=Array.from(fileList||[]).filter(file=>/\.json$/i.test(file.name));
  if(!files.length)throw new Error('La carpeta seleccionada no contiene archivos JSON.');
  const imported=[];
  for(const file of files){
