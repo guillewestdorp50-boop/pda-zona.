@@ -77,7 +77,7 @@ const androidSpeech = {
   getVoices,
   selectVoice: (name) => { selectedVoiceName = String(name || ""); try { localStorage.setItem("nexo.windows.voice.name", selectedVoiceName); } catch {} getVoices(); runPage("window.onNexoVoiceSelected && window.onNexoVoiceSelected(true," + JSON.stringify(selectedVoiceName) + ")"); },
   previewVoice: (name) => { selectedVoiceName = String(name || ""); speak("Hola, soy NEXO. Esta es una prueba de voz."); },
-  openVoiceSettings: () => runPage("window.onNexoSpeechStatus && window.onNexoSpeechStatus('Las voces se administran desde la configuración de Windows.')")
+  openVoiceSettings: () => { ipcRenderer.send("nexo:open-voice-settings"); runPage("window.onNexoSpeechStatus && window.onNexoSpeechStatus('Abriendo configuración de voz de Windows. Instalá el paquete Español (Estados Unidos) si no aparece en la lista.')"); }
 };
 
 const androidUpdater = {
