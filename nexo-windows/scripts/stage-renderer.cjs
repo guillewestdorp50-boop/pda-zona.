@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const sourceRoot = path.resolve(__dirname, "../../explorador");
+const sourceRoot = path.resolve(__dirname, "../renderer-source");
 const rendererRoot = path.resolve(__dirname, "../renderer");
 
 function copyFile(relativePath) {
