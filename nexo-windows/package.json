@@ -7,7 +7,7 @@
   "scripts": {
     "prepare:renderer": "node scripts/stage-renderer.cjs",
     "start": "npm run prepare:renderer && electron .",
-    "dist:win": "npm run prepare:renderer && electron-builder --win nsis"
+    "dist:win": "npm run prepare:renderer && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "electron": "^35.0.0",
