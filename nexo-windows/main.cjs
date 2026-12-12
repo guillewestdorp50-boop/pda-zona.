@@ -1,13 +1,17 @@
-const { app, BrowserWindow, dialog, ipcMain, shell, session } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, shell, session, protocol } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const APP_VERSION = app.getVersion();
+protocol.registerSchemesAsPrivileged([{
+  scheme: "nexo",
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true }
+}]);
+
 let mainWindow;
 
 function safeFilename(value, fallback) {
-  const name = path.basename(String(value || fallback)).replace(/[<>:"/\\\\|?*\x00-\x1F]/g, "_");
+  const name = path.win32.basename(String(value || fallback)).replace(/[<>:"|?*\x00-\x1F]/g, "_");
   return name || fallback;
 }
 
@@ -22,17 +26,9 @@ function writeJsonWithDialog(payload) {
   });
   if (!choice) return { ok: false, cancelled: true };
   try {
-    fs.writeFileSync(choice, payload.content, { encoding: "utf8", flag: "wx" });
+    fs.writeFileSync(choice, payload.content, { encoding: "utf8" });
     return { ok: true, path: choice };
   } catch (error) {
-    if (error && error.code === "EEXIST") {
-      try {
-        fs.writeFileSync(choice, payload.content, { encoding: "utf8" });
-        return { ok: true, path: choice };
-      } catch (writeError) {
-        return { ok: false, error: writeError.message };
-      }
-    }
     return { ok: false, error: error.message };
   }
 }
@@ -53,8 +49,7 @@ ipcMain.on("nexo:get-install-id", (event) => {
 });
 
 ipcMain.on("nexo:save-backup", (event, payload) => {
-  const result = writeJsonWithDialog(payload || {});
-  event.returnValue = result;
+  event.returnValue = writeJsonWithDialog(payload || {});
 });
 
 ipcMain.on("nexo:save-conversation", (event, payload) => {
@@ -67,12 +62,51 @@ ipcMain.on("nexo:save-conversation", (event, payload) => {
     const folder = path.join(app.getPath("documents"), "NEXO", "Conversaciones");
     fs.mkdirSync(folder, { recursive: true });
     const destination = path.join(folder, filename);
-    fs.writeFileSync(destination, content, { encoding: "utf8", flag: "wx" });
+    fs.writeFileSync(destination, content, { encoding: "utf8" });
     event.returnValue = { ok: true, path: destination };
   } catch (error) {
     event.returnValue = { ok: false, error: error.message };
   }
 });
+
+function contentType(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  return ({
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".glb": "model/gltf-binary",
+    ".gltf": "model/gltf+json",
+    ".fbx": "application/octet-stream",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml"
+  })[ext] || "application/octet-stream";
+}
+
+function registerNexoProtocol() {
+  const rendererRoot = path.resolve(__dirname, "renderer");
+  protocol.handle("nexo", async (request) => {
+    try {
+      const url = new URL(request.url);
+      const relative = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+      const target = path.resolve(rendererRoot, relative);
+      if (target !== rendererRoot && !target.startsWith(rendererRoot + path.sep)) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+        return new Response("Not found", { status: 404 });
+      }
+      const bytes = fs.readFileSync(target);
+      return new Response(bytes, { status: 200, headers: { "Content-Type": contentType(target), "Access-Control-Allow-Origin": "*" } });
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+  });
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -92,7 +126,7 @@ function createWindow() {
     }
   });
 
-  mainWindow.loadFile(path.join(__dirname, "renderer", "robot.html"));
+  mainWindow.loadURL("nexo://app/robot.html");
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) shell.openExternal(url);
@@ -100,7 +134,7 @@ function createWindow() {
   });
 
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith("file://")) event.preventDefault();
+    if (!url.startsWith("nexo://app/")) event.preventDefault();
   });
 
   mainWindow.webContents.on("did-finish-load", () => {
@@ -111,6 +145,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  registerNexoProtocol();
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
     callback(permission === "media");
   });
