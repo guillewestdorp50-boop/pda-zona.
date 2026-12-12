@@ -1246,7 +1246,7 @@ async function checkNexoUpdate(manual = false) {
   if (!window.AndroidUpdater || typeof window.AndroidUpdater.fetchReleases !== 'function') {
     nexoUpdateButton.disabled = false;
     nexoUpdateButton.textContent = '↻ REINTENTAR';
-    if (manual) addMessage('No se pudo conectar con el servicio de actualización de Android.', 'bot');
+    if (manual) addMessage('No se pudo conectar con el servicio de actualización.', 'bot');
     return;
   }
   if (!navigator.onLine) {
@@ -1282,7 +1282,7 @@ async function checkNexoUpdate(manual = false) {
     });
 
     const candidates = releases.map(release => {
-      const match = (release.tag_name || '').match(/^exploradores-v(\d+)\.(\d+)\.(\d+)(?:-r\d+)?$/);
+      const tagPattern = window.AndroidUpdater.isWindows && window.AndroidUpdater.isWindows() ? /^nexo-windows-v(\d+)\.(\d+)\.(\d+)$/ : /^exploradores-v(\d+)\.(\d+)\.(\d+)(?:-r\d+)?$/;\n      const match = (release.tag_name || '').match(tagPattern);
       return match ? { release, version: match.slice(1).map(Number) } : null;
     }).filter(Boolean).sort((a, b) => {
       for (let i = 0; i < 3; i++) if (a.version[i] !== b.version[i]) return b.version[i] - a.version[i];
@@ -1327,10 +1327,10 @@ async function checkNexoUpdate(manual = false) {
 nexoUpdateButton.addEventListener('click', () => {
   if (nexoPendingUpdateUrl) {
     if (!window.AndroidUpdater || typeof window.AndroidUpdater.installUpdate !== 'function') {
-      addMessage('Android no habilitó el instalador de actualizaciones.', 'bot');
+      addMessage('No está disponible el instalador de actualizaciones.', 'bot');
       return;
     }
-    if (confirm('Hay una nueva versión de NEXO. ¿Querés descargarla e instalarla ahora?')) {
+    if (confirm('Hay una nueva versión de NEXO. ¿Querés descargar e instalar esta actualización ahora?')) {
       nexoUpdateButton.disabled = true;
       nexoUpdateButton.textContent = 'DESCARGANDO…';
       window.AndroidUpdater.installUpdate(nexoPendingUpdateUrl);
