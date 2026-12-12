@@ -91,3 +91,5 @@ test("same visible version can receive a newer signed Android build revision", a
   assert.match(workflow, /exploradores-v1\.0\.214-r2/);
   assert.match(workflow, /version_code: Number/);
 });
+
+// Publicación verificada: NEXO 1.0.214-r2 conserva el nombre visible y eleva el código interno.
