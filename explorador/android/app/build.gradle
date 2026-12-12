@@ -5,6 +5,7 @@
 // NEXO 1.0.209: interpretación flexible y tandas de volumen cancelables.
 // NEXO 1.0.210: catálogo ampliado de apertura de aplicaciones para CONTROL.
 // NEXO 1.0.211: búsquedas dirigidas por aplicación, sin YouTube predeterminado.\n// NEXO 1.0.212: respaldo JSON conectado a Descargas/NEXO/Respaldos.
+// Publicación de producción verificada mediante workflow de APK firmado.
 plugins { id 'com.android.application' }
 
 android {
