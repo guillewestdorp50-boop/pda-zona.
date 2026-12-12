@@ -1600,8 +1600,12 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   const a=parseJson(local,{}),b=parseJson(remote,{}),rows=[...(Array.isArray(b.history)?b.history:[]),...(Array.isArray(a.history)?a.history:[])],seen=new Set(),history=[];
   for(const item of rows){if(!item||typeof item!=='object')continue;const id=String(item.id||[item.role,item.timestamp||item.createdAt,item.content].join('|'));if(seen.has(id))continue;seen.add(id);history.push(item);}
   history.sort((x,y)=>{const a=Date.parse(x.timestamp||x.createdAt||'')||0,b=Date.parse(y.timestamp||y.createdAt||'')||0;return a-b;});
-  const summaries=[b.memorySummary,a.memorySummary].filter(x=>typeof x==='string'&&x.trim()),summary=[...new Set(summaries)].join('\n\n[MEMORIA SINCRONIZADA]\n\n').slice(-9000);
-  return {...b,...a,profile:{...(b.profile||{}),...(a.profile||{})},history:history.slice(-300),memorySummary:summary,memoryMessageCount:Math.max(Number(a.memoryMessageCount)||0,Number(b.memoryMessageCount)||0),updatedAt:new Date().toISOString()};
+  const marker='\n\n[MEMORIA SINCRONIZADA]\n\n';
+  const summaries=[b.memorySummary,a.memorySummary].filter(x=>typeof x==='string'&&x.trim()).flatMap(x=>x.split(marker)).map(x=>x.trim()).filter(Boolean);
+  const summary=[...new Set(summaries)].join(marker).slice(-9000);
+  const dates=[a.updatedAt,b.updatedAt].filter(x=>typeof x==='string'&&x.trim()).sort((x,y)=>(Date.parse(x)||0)-(Date.parse(y)||0));
+  const updatedAt=dates[dates.length-1]||new Date().toISOString();
+  return {...b,...a,profile:{...(b.profile||{}),...(a.profile||{})},history:history.slice(-300),memorySummary:summary,memoryMessageCount:Math.max(Number(a.memoryMessageCount)||0,Number(b.memoryMessageCount)||0),updatedAt};
  }
  function mergeEncyclopedia(local,remote){
   const a=parseJson(local,{entries:[],reports:[]}),b=parseJson(remote,{entries:[],reports:[]});
@@ -1627,7 +1631,8 @@ setTimeout(() => checkNexoUpdate(false), 5000);
    if(docKey==='memory'&&remoteValue!==null)merged=JSON.stringify(mergeMemory(local.value,remoteValue));
    else if(docKey==='encyclopedia'&&remoteValue!==null)merged=JSON.stringify(mergeEncyclopedia(local.value,remoteValue));
    else if(docKey==='settings'&&remoteValue!==null){const l=parseJson(local.value,{}),r=parseJson(remoteValue,{});merged=JSON.stringify({chispaActive:l.chispaActive===null?r.chispaActive:l.chispaActive,chispaBarkMuted:l.chispaBarkMuted===null?r.chispaBarkMuted:l.chispaBarkMuted});}
-   if(remoteValue!==null&&merged!==local.value){
+   const hasContentChanges=docKey==='memory'?(()=>{const next=parseJson(merged,{}),current=parseJson(local.value,{});delete next.updatedAt;delete current.updatedAt;return JSON.stringify(next)!==JSON.stringify(current);})():merged!==local.value;
+   if(remoteValue!==null&&hasContentChanges){
     const storageKey=docKey==='memory'?'nexo.memory.v1':docKey==='encyclopedia'?'nexo.encyclopedia.v1':'nexo.sync.settings.v1';
     localStorage.setItem(storageKey,merged);
     if(docKey==='settings'){const value=parseJson(merged,{});if(value.chispaActive!==null&&value.chispaActive!==undefined)localStorage.setItem('nexo.pet.chispa',value.chispaActive?'1':'0');if(value.chispaBarkMuted!==null&&value.chispaBarkMuted!==undefined)localStorage.setItem('nexo.pet.chispa.barkMuted',value.chispaBarkMuted?'1':'0');}
