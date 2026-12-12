@@ -722,15 +722,12 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean saveBackup(String content, String filename) {
             if (content == null || content.isEmpty()) {
-                notifyNexoBackupSaved(false, "El respaldo está vacío.");
                 return false;
             }
             if (filename == null || !filename.matches("NEXO-respaldo-[A-Za-z0-9T_-]{8,80}\\.json")) {
-                notifyNexoBackupSaved(false, "Nombre de respaldo inválido.");
                 return false;
             }
             if (pendingNexoBackupContent != null) {
-                notifyNexoBackupSaved(false, "Ya hay un respaldo esperando que elijas dónde guardarlo.");
                 return false;
             }
             pendingNexoBackupContent = content;
