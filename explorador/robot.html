@@ -400,7 +400,7 @@ html,body,body *{-webkit-user-select:none!important;user-select:none!important;-
   </div>
  </div>
 </div>
-<div class="foot"><div style="display:flex;gap:6px;align-items:center"><button id="encyclopediaBtn" class="ency-trigger" type="button" aria-haspopup="dialog" aria-controls="nexoEncyclopedia">📚 ARCHIVO</button><button id="controlOpenBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">◈ CONTROL</button></div><div style="display:flex;gap:6px;align-items:center"><button id="backupBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESPALDAR JSON</button><button id="restoreBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESTAURAR</button><input id="restoreFile" type="file" accept="application/json,.json" hidden><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div></div>
+<div class="foot"><div style="display:flex;gap:6px;align-items:center"><button id="encyclopediaBtn" class="ency-trigger" type="button" aria-haspopup="dialog" aria-controls="nexoEncyclopedia">📚 ARCHIVO</button><button id="controlOpenBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">◈ CONTROL</button></div><div style="display:flex;gap:6px;align-items:center"><button id="backupBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESPALDAR JSON</button><button id="restoreBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">RESTAURAR</button><button id="importAndroidChatsBtn" class="control" type="button" style="padding:7px 9px;font-size:9px">IMPORTAR CHATS ANDROID</button><input id="restoreFile" type="file" accept="application/json,.json" hidden><input id="androidConversationFolder" type="file" accept="application/json,.json" webkitdirectory directory multiple hidden><button id="back" class="control" style="padding:7px 12px;font-size:10px">CERRAR</button></div></div>
 </div>
 <div id="nexoControlOverlay" hidden role="dialog" aria-modal="true" aria-label="Módulo CONTROL">
  <div class="nexo-control-window">
@@ -637,11 +637,48 @@ async function importNexoBackup(file){
  alert('Respaldo combinado. Se conservaron los datos de Windows y se añadieron los recuerdos y audios de Android. NEXO se reiniciará.');
  window.location.reload();
 }
+async function importAndroidConversationFiles(fileList){
+ const files=Array.from(fileList||[]).filter(file=>/\\.json$/i.test(file.name));
+ if(!files.length)throw new Error('La carpeta seleccionada no contiene archivos JSON.');
+ const imported=[];
+ for(const file of files){
+  let payload;
+  try{payload=JSON.parse(await file.text());}catch(e){continue;}
+  if(!payload||payload.format!=='NEXO_CONVERSATION_V1'||!Array.isArray(payload.messages))continue;
+  const stamp=Date.parse(payload.savedAt||'');
+  payload.messages.forEach((message,index)=>{
+   if(!message||!['user','assistant'].includes(message.role)||typeof message.content!=='string')return;
+   imported.push({role:message.role,content:sanitizeNexoText(message.content),timestamp:Number.isFinite(stamp)?stamp:0,androidConversationFile:file.name,androidMessageIndex:index});
+  });
+ }
+ if(!imported.length)throw new Error('No se encontraron archivos NEXO_CONVERSATION_V1 válidos.');
+ imported.sort((a,b)=>(a.timestamp||0)-(b.timestamp||0));
+ const key=item=>JSON.stringify([item.role||'',String(item.content||'')]);
+ const counts=new Map();
+ imported.forEach(item=>counts.set(key(item),(counts.get(key(item))||0)+1));
+ const extras=[];
+ for(const item of history){
+  const k=key(item),count=counts.get(k)||0;
+  if(count>0)counts.set(k,count-1);else extras.push(item);
+ }
+ history.splice(0,history.length,...imported,...extras);
+ saveNexoState();
+ restoreConversation();
+ connection.textContent='HISTORIAL ANDROID · '+imported.length+' MENSAJES RECUPERADOS';
+ addMessage('Archivo de conversaciones Android incorporado: '+files.length+' archivos revisados y '+imported.length+' mensajes recuperados. Se conservaron también los mensajes locales que no estaban en esos archivos.','bot');
+}
 window.onNexoBackupSaved=function(ok,message){
  addMessage(ok?'Respaldo JSON guardado correctamente: '+message:'No se guardó el respaldo JSON: '+message,'bot');
 };
 document.getElementById('backupBtn').addEventListener('click',exportNexoBackup);
 document.getElementById('restoreBtn').addEventListener('click',()=>document.getElementById('restoreFile').click());
+document.getElementById('importAndroidChatsBtn').addEventListener('click',()=>document.getElementById('androidConversationFolder').click());
+document.getElementById('androidConversationFolder').addEventListener('change',async event=>{
+ const files=event.target.files;
+ if(!files||!files.length)return;
+ try{await importAndroidConversationFiles(files);}catch(error){addMessage('No se pudieron importar las conversaciones Android: '+(error.message||'carpeta inválida')+'. No se borró el historial actual.','bot');}
+ event.target.value='';
+});
 document.getElementById('restoreFile').addEventListener('change',async event=>{
  const file=event.target.files&&event.target.files[0];if(!file)return;
  try{await importNexoBackup(file);}catch(error){addMessage('No se pudo restaurar el respaldo: '+(error.message||'archivo inválido')+'. La memoria actual no fue reemplazada.','bot');}
