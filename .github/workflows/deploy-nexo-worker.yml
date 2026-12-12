@@ -26,7 +26,7 @@ jobs:
           node-version: "22"
       - name: Instalar Wrangler
         run: npm install --global wrangler@4
-      - name: Provisionar D1 de contas sem recriar o banco existente
+      - name: Provisionar D1 de cuentas sin recrear el banco existente
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -34,14 +34,11 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
-          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database"
-          LIST=$(curl --fail-with-body --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API")
-          DB_ID=$(echo "$LIST" | jq -r '.result[] | select(.name=="nexo-accounts") | .uuid' | head -n1)
+          LIST=$(wrangler d1 list --json)
+          DB_ID=$(echo "$LIST" | jq -r 'if type=="array" then .[] else (.result // .databases // [])[] end | select(.name=="nexo-accounts") | (.uuid // .database_id)' | head -n1)
           if [ -z "$DB_ID" ]; then
-            CREATED=$(curl --fail-with-body --silent --show-error -X POST "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"name":"nexo-accounts"}')
-            echo "$CREATED" | jq -e '.success == true' >/dev/null
-            DB_ID=$(echo "$CREATED" | jq -r '.result.uuid')
+            CREATED=$(wrangler d1 create nexo-accounts)
+            DB_ID=$(echo "$CREATED" | grep -oE '"database_id"[[:space:]]*:[[:space:]]*"[^"]+"' | head -n1 | cut -d '"' -f4)
           fi
           test -n "$DB_ID"
           sed "s/__NEXO_D1_DATABASE_ID__/$DB_ID/" wrangler.toml > wrangler.deploy.toml
