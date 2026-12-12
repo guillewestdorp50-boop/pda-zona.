@@ -1282,7 +1282,8 @@ async function checkNexoUpdate(manual = false) {
     });
 
     const candidates = releases.map(release => {
-      const tagPattern = window.AndroidUpdater.isWindows && window.AndroidUpdater.isWindows() ? /^nexo-windows-v(\d+)\.(\d+)\.(\d+)$/ : /^exploradores-v(\d+)\.(\d+)\.(\d+)(?:-r\d+)?$/;\n      const match = (release.tag_name || '').match(tagPattern);
+      const tagPattern = window.AndroidUpdater.isWindows && window.AndroidUpdater.isWindows() ? /^nexo-windows-v(\d+)\.(\d+)\.(\d+)$/ : /^exploradores-v(\d+)\.(\d+)\.(\d+)(?:-r\d+)?$/;
+      const match = (release.tag_name || '').match(tagPattern);
       return match ? { release, version: match.slice(1).map(Number) } : null;
     }).filter(Boolean).sort((a, b) => {
       for (let i = 0; i < 3; i++) if (a.version[i] !== b.version[i]) return b.version[i] - a.version[i];
@@ -1306,11 +1307,12 @@ async function checkNexoUpdate(manual = false) {
       return;
     }
 
+    const isWindows = window.AndroidUpdater.isWindows && window.AndroidUpdater.isWindows();
     const asset = (latest.release.assets || []).find(item =>
-      /^Exploradores-NEXO-.*\.apk$/i.test(item.name || '') &&
+      (isWindows ? /^NEXO-Windows-Setup-[\d.]+\.exe$/i.test(item.name || '') : /^Exploradores-NEXO-.*\.apk$/i.test(item.name || '')) &&
       /^https:\/\/github\.com\/guillewestdorp50-boop\/pda-zona\.\/releases\/download\//.test(item.browser_download_url || '')
     );
-    if (!asset) throw new Error('La versión más reciente todavía no tiene un APK oficial publicado.');
+    if (!asset) throw new Error(isWindows ? 'La release todavía no tiene un instalador Windows oficial.' : 'La versión más reciente todavía no tiene un APK oficial publicado.');
 
     nexoPendingUpdateUrl = asset.browser_download_url;
     nexoUpdateButton.textContent = '⬆ NEXO ' + latest.version.join('.');
