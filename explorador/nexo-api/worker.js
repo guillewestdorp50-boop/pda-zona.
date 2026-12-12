@@ -343,8 +343,13 @@ export default {
       const derivePasswordHash = async (password, salt, onStage) => {
         if (onStage) onStage("register_password_import_key");
         const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+        if (onStage) onStage("register_password_salt_decode");
+        const normalizedSalt = String(salt || "").replace(/-/g, "+").replace(/_/g, "/");
+        const paddedSalt = normalizedSalt + "=".repeat((4 - normalizedSalt.length % 4) % 4);
+        const saltBytes = Uint8Array.from(atob(paddedSalt), c => c.charCodeAt(0));
+        if (saltBytes.length !== 16) throw new Error("Invalid password salt length");
         if (onStage) onStage("register_password_derive_bits");
-        const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(atob(salt.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((salt.length + 3) % 4)), c => c.charCodeAt(0)), iterations: 250000, hash: "SHA-256" }, material, 256);
+        const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: saltBytes, iterations: 250000, hash: "SHA-256" }, material, 256);
         return b64url(new Uint8Array(bits));
       };
       const safeEqual = (a, b) => {
