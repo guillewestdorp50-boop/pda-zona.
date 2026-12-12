@@ -609,6 +609,11 @@ public class MainActivity extends Activity {
             return info.versionName == null ? "1.0.0" : info.versionName;
         } catch (Exception e) { return "1.0.0"; }
     }
+    private int appVersionCode() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Exception e) { return 0; }
+    }
 
     /** Bridge exclusivo del módulo CONTROL: descubrimiento y prueba de puertos LAN. */
     private final class ControlBridge {
@@ -1088,6 +1093,7 @@ public class MainActivity extends Activity {
     }
     public final class UpdateBridge {
         @JavascriptInterface public String getVersionName() { return appVersionName(); }
+        @JavascriptInterface public int getVersionCode() { return appVersionCode(); }
         @JavascriptInterface public void installUpdate(String url) {
             runOnUiThread(() -> startUpdateDownload(url));
         }
@@ -1153,6 +1159,7 @@ public class MainActivity extends Activity {
                         if (item.optBoolean("draft", false) || item.optBoolean("prerelease", false)) continue;
                         JSONObject compact = new JSONObject();
                         compact.put("tag_name", item.optString("tag_name", ""));
+                        compact.put("version_code", item.optInt("version_code", 0));
                         JSONArray sourceAssets = item.optJSONArray("assets");
                         JSONArray assets = new JSONArray();
                         if (sourceAssets != null) {
