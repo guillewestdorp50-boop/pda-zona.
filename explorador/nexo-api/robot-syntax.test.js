@@ -82,14 +82,14 @@ test("same visible version can receive a newer signed Android build revision", a
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../../.github/workflows/exploradores-apk.yml", import.meta.url), "utf8");
-  assert.match(gradle, /versionCode 215/);
-  assert.match(gradle, /versionName '1\.0\.214'/);
+  assert.match(gradle, /versionCode 216/);
+  assert.match(gradle, /versionName '1.0.215'/);
   assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
   assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
   assert.match(html, /getVersionCode\(\)/);
   assert.match(html, /publishedCode > installedCode/);
-  assert.match(workflow, /exploradores-v1\.0\.214-r2/);
+  assert.match(workflow, /exploradores-v1.0.215-r2/);
   assert.match(workflow, /version_code: Number/);
 });
 
-// Publicación verificada: NEXO 1.0.214-r2 conserva el nombre visible y eleva el código interno.
+// Publicación verificada: NEXO 1.0.215-r2 conserva el nombre visible y eleva el código interno.
