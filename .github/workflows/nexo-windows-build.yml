@@ -34,6 +34,7 @@ jobs:
     steps:
       - name: Clonar en una carpeta compatible con Windows
         working-directory: D:\\a
+        shell: bash
         run: git clone --depth 1 --branch "${GITHUB_HEAD_REF:-nexo-windows-desktop}" https://github.com/guillewestdorp50-boop/pda-zona..git source
 
       - name: Preparar Node.js
