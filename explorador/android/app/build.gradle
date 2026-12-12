@@ -6,6 +6,7 @@
 // NEXO 1.0.210: catálogo ampliado de apertura de aplicaciones para CONTROL.
 // NEXO 1.0.211: búsquedas dirigidas por aplicación, sin YouTube predeterminado.\n// NEXO 1.0.212: respaldo JSON conectado a Descargas/NEXO/Respaldos.
 // NEXO 1.0.213: selector nativo Android para guardar respaldos JSON en cualquier ubicación.
+// NEXO 1.0.214: cuentas personales y sincronización cifrada entre dispositivos.
 plugins { id 'com.android.application' }
 
 android {
@@ -16,8 +17,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 213
-        versionName '1.0.213'
+        versionCode 214
+        versionName '1.0.214'
     }
 
     signingConfigs {
