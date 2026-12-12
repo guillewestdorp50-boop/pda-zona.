@@ -19,7 +19,8 @@ test("encyclopedia merge preserves metadata from both devices and merges records
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   const match = html.match(/function mergeEncyclopedia\(local,remote\)\s*\{[\s\S]*?\n \}/);
   assert.ok(match, "mergeEncyclopedia should exist in robot.html");
-  const mergeEncyclopedia = vm.runInNewContext("(" + match[0] + ")");
+  const parseJson = (value, fallback) => { try { return JSON.parse(value); } catch { return fallback; } };
+  const mergeEncyclopedia = vm.runInNewContext("(" + match[0] + ")", { parseJson });
   const local = {
     schema: 1, createdAt: "2026-12-10T10:00:00.000Z",
     study: { startDate: "2026-12-10", targetDays: 365, localFlag: true },
@@ -40,16 +41,20 @@ test("encyclopedia merge preserves metadata from both devices and merges records
     startDate: "2026-12-10", endDate: "2027-12-10", targetDays: 365,
     localFlag: true, remoteFlag: true
   });
-  assert.deepEqual(merged.entries.map(item => item.id), ["shared", "remote-only", "local-only"]);
+  assert.deepEqual(Array.from(merged.entries, item => item.id), ["shared", "remote-only", "local-only"]);
   assert.equal(merged.entries[0].title, "local edit");
-  assert.deepEqual(merged.reports.map(item => item.id), ["remote-report", "local-report"]);
+  assert.deepEqual(Array.from(merged.reports, item => item.id), ["remote-report", "local-report"]);
 });
 
 test("sync fingerprint ignores memory timestamps and JSON key order", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   const match = html.match(/function syncFingerprint\(value,docKey\)\s*\{[\s\S]*?\n \}/);
   assert.ok(match, "syncFingerprint should exist in robot.html");
-  const syncFingerprint = vm.runInNewContext("(" + match[0] + ")");
+  const parseJson = (value, fallback) => { try { return JSON.parse(value); } catch { return fallback; } };
+  const stableJson = value => Array.isArray(value) ? "[" + value.map(stableJson).join(",") + "]" :
+    value && typeof value === "object" ? "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableJson(value[key])).join(",") + "}" :
+    JSON.stringify(value);
+  const syncFingerprint = vm.runInNewContext("(" + match[0] + ")", { parseJson, stableJson });
   assert.equal(
     syncFingerprint('{"updatedAt":"2026-12-12T10:00:00Z","history":[],"profile":{}}', "memory"),
     syncFingerprint('{"profile":{},"history":[],"updatedAt":"2026-12-12T11:00:00Z"}', "memory")
