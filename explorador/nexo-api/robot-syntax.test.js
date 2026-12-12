@@ -103,6 +103,8 @@ test("logout locks the complete interface until the user authenticates again", a
   assert.match(html, /overlay\.hidden=false;try\{await clearKey\(\)/);
   assert.match(html, /Iniciá sesión para acceder a NEXO\. Tus datos locales permanecen guardados\./);
   assert.match(html, /await syncNow\(\);overlay\.hidden=true/);
+  assert.match(html, /setBusy\(false,'La sesión venció o dejó de ser válida/);
+  assert.match(html, /else setBusy\(false,e\.message\)/);
 });
 
 // Publicación verificada: NEXO 1.0.215-r2 conserva el nombre visible y eleva el código interno.
