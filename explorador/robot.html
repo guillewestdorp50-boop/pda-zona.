@@ -470,8 +470,6 @@ function loadNexoState(){
    if(typeof state.memorySummary==='string')state.memorySummary=prioritizeImportedMemory(state.memorySummary);
    if(typeof state.memorySummary!=='string'||!state.memorySummary.trim()){
     state.memorySummary=continuityMemory;
-   }else if(!state.memorySummary.includes('MEMORIA DE CONTINUIDAD NEXO · RECUPERACIÓN 1.0.172')){
-    state.memorySummary=continuityMemory+'\n\n'+state.memorySummary;
    }
    state.memoryMessageCount=Number(state.memoryMessageCount)||0;
    state.recoveryBootstrapVersion=1;
@@ -608,11 +606,11 @@ async function importNexoBackup(file){
  const timeOf=item=>{const value=item.timestamp||item.createdAt||item.time||item.date;const n=typeof value==='number'?value:Date.parse(value||'');return Number.isFinite(n)?n:0;};
  mergedHistory.sort((a,b)=>timeOf(a)-timeOf(b));
  const currentMemory=String(current.memorySummary||'').trim(),incomingMemory=String(state.memorySummary||'').trim();
- const mergedMemory=!incomingMemory?currentMemory:!currentMemory||currentMemory===incomingMemory?incomingMemory:incomingMemory+'\n\n[CONTEXTO LOCAL DE WINDOWS]\n'+currentMemory;
+ const mergedMemory=!incomingMemory?currentMemory:!currentMemory||currentMemory===incomingMemory?incomingMemory:currentMemory+'\n\n[MEMORIA IMPORTADA DESDE ANDROID]\n'+incomingMemory;
  const mergedState={
   ...state,...current,
   history:mergedHistory.slice(-300),
-  profile:{...(state.profile||{}),...(current.profile||{})},
+  profile:{...(current.profile||{}),...(state.profile||{})},
   memorySummary:mergedMemory,
   memoryMessageCount:Math.max(Number(state.memoryMessageCount)||0,Number(current.memoryMessageCount)||0,mergedHistory.length),
   recoveryBootstrapVersion:Math.max(Number(state.recoveryBootstrapVersion)||0,Number(current.recoveryBootstrapVersion)||0),
