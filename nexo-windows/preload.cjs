@@ -81,9 +81,25 @@ const androidSpeech = {
 };
 
 const androidUpdater = {
-  getVersionName: () => "Windows " + process.versions.electron,
-  fetchReleases: (callbackName) => runPage("window[" + JSON.stringify(String(callbackName)) + "] && window[" + JSON.stringify(String(callbackName)) + "]({ok:false,error:'El actualizador de Android no se utiliza en Windows.'})"),
-  installUpdate: () => runPage("window.onNativeUpdateMessage && window.onNativeUpdateMessage('La actualización de Windows se distribuirá como instalador independiente.')")
+  isWindows: () => true,
+  getVersionName: () => "1.0.213",
+  fetchReleases: async (callbackName) => {
+    try {
+      const result = await ipcRenderer.invoke("nexo:windows-fetch-releases");
+      runPage("window[" + JSON.stringify(String(callbackName)) + "] && window[" + JSON.stringify(String(callbackName)) + "](" + JSON.stringify(result) + ")");
+    } catch (error) {
+      const payload = { ok: false, error: error && error.message || "No se pudo consultar la release Windows." };
+      runPage("window[" + JSON.stringify(String(callbackName)) + "] && window[" + JSON.stringify(String(callbackName)) + "](" + JSON.stringify(payload) + ")");
+    }
+  },
+  installUpdate: async (url) => {
+    try {
+      const result = await ipcRenderer.invoke("nexo:windows-install-update", String(url || ""));
+      runPage("window.onNativeUpdateMessage && window.onNativeUpdateMessage(" + JSON.stringify(result.message || "Actualización preparada.") + ")");
+    } catch (error) {
+      runPage("window.onNativeUpdateMessage && window.onNativeUpdateMessage(" + JSON.stringify("Falló la actualización: " + (error && error.message || "error desconocido")) + ")");
+    }
+  }
 };
 
 
