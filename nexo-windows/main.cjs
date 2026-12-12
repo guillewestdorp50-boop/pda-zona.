@@ -143,6 +143,8 @@ function createWindow() {
 
 
 
+ipcMain.on("nexo:get-app-version", event => { event.returnValue = app.getVersion(); });
+
 // Actualizador Windows independiente: solo acepta assets de la release estable de NEXO Windows.
 ipcMain.handle("nexo:windows-fetch-releases", async () => {
   const response = await fetch("https://api.github.com/repos/guillewestdorp50-boop/pda-zona./releases?per_page=30", {
