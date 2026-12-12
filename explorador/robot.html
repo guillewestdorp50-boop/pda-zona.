@@ -1546,6 +1546,9 @@ setTimeout(() => checkNexoUpdate(false), 5000);
 })();
 </script>
 
+<script id="nexoWindowsControlBridge">
+(()=>{const frame=()=>document.getElementById('nexoControlFrame');const send=(type,payload)=>{const f=frame();if(f&&f.contentWindow)f.contentWindow.postMessage({channel:'nexo.control.v1',type,payload},'*');};window.addEventListener('message',async event=>{const f=frame(),m=event.data;if(!f||event.source!==f.contentWindow||!m||m.channel!=='nexo.control.v1'||m.type!=='control:request')return;const action=String(m.action||''),p=m.payload||{};try{let result;if(action==='discover')result=await window.AndroidControl.discover();else if(action==='probe')result=await window.AndroidControl.probe(p.host);else if(action==='pair')result=await window.AndroidControl.startPairing(p.host);else if(action==='submitCode')result=await window.AndroidControl.submitPairingCode(p.code);else if(action==='key')result=await window.AndroidControl.sendAction(p.action);else throw new Error('Acción CONTROL no autorizada.');if(action==='probe')send('control:discovery-result',result);if(result&&result.ok===false)send('control:pairing-event',{stage:'error',message:result.error||'No se pudo completar la acción.'});}catch(error){send('control:pairing-event',{stage:'error',message:error&&error.message||'Error en el puente CONTROL.'});}});window.addEventListener('nexo-control-event',event=>{const d=event.detail||{};send('control:pairing-event',d);});window.addEventListener('nexo-control-discovery',event=>send('control:discovery-result',event.detail||{}));})();
+</script>
 </body></html>
 /* NEXO 1.0.179: mantener el contenedor fotográfico absoluto para que el fondo tenga área visible. */
 
