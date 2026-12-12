@@ -2,6 +2,12 @@ name: NEXO Windows
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publicar la release estable Windows 1.0.213"
+        required: true
+        default: false
+        type: boolean
   push:
     branches:
       - nexo-windows-desktop
@@ -12,6 +18,10 @@ on:
       - "explorador/nexo-pets.js"
       - "explorador/models/**"
       - ".github/workflows/nexo-windows-build.yml"
+
+concurrency:
+  group: nexo-windows-build
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -56,21 +66,21 @@ jobs:
           retention-days: 14
 
       - name: Publicar versión beta en GitHub Releases
-        if: success()
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: nexo-windows-v1.0.213-beta.1
-          name: NEXO Windows 1.0.213 Beta 1
-          prerelease: true
+          tag_name: nexo-windows-v1.0.213
+          name: NEXO Windows 1.0.213
+          prerelease: false
           draft: false
           generate_release_notes: false
           overwrite_files: true
           body: |
-            Primera publicación de NEXO para Windows 10 de 64 bits.
+            Versión estable de NEXO para Windows 10/11 de 64 bits, independiente del APK Android.
 
             Incluye la interfaz de NEXO, modelo 3D, movimientos, mascotas, memoria local, importación/exportación JSON, micrófono y voz mediante las voces instaladas en Windows.
 
-            Esta versión es beta y requiere validación funcional en una PC Windows real. No incluye CONTROL de TV nativo Android. El instalador no está firmado digitalmente, por lo que Windows SmartScreen puede mostrar una advertencia.
+            El actualizador integrado consulta exclusivamente las releases estables Windows y verifica SHA256 antes de ejecutar un instalador. CONTROL utiliza Android TV Remote v2 por red local y requiere emparejamiento con PIN. El instalador no está firmado digitalmente, por lo que Windows SmartScreen puede mostrar una advertencia.
 
             La versión Android 1.0.213 permanece intacta y separada.
           files: |
