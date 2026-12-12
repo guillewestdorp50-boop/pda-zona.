@@ -95,14 +95,14 @@ test("same visible version can receive a newer signed Android build revision", a
 
 test("logout locks the complete interface until the user authenticates again", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  assert.match(html, /body\\.nexo-auth-locked #shell\\{visibility:hidden!important;pointer-events:none!important\\}/);
-  assert.match(html, /\\$\\('nexoAccountClose'\\)\\.hidden=!authenticated/);
-  assert.match(html, /if\\(token\\)overlay\\.hidden=true/);
-  assert.match(html, /if\\(token&&e\\.target===overlay\\)overlay\\.hidden=true/);
-  assert.match(html, /if\\(!token&&e\\.key==='Escape'\\)/);
-  assert.match(html, /overlay\\.hidden=false;try\\{await clearKey\\(\\)/);
-  assert.match(html, /Iniciá sesión para acceder a NEXO\\. Tus datos locales permanecen guardados\\./);
-  assert.match(html, /await syncNow\\(\\);overlay\\.hidden=true/);
+  assert.match(html, /body\.nexo-auth-locked #shell\{visibility:hidden!important;pointer-events:none!important\}/);
+  assert.match(html, /\$\('nexoAccountClose'\)\.hidden=!authenticated/);
+  assert.match(html, /if\(token\)overlay\.hidden=true/);
+  assert.match(html, /if\(token&&e\.target===overlay\)overlay\.hidden=true/);
+  assert.match(html, /if\(!token&&e\.key==='Escape'\)/);
+  assert.match(html, /overlay\.hidden=false;try\{await clearKey\(\)/);
+  assert.match(html, /Iniciá sesión para acceder a NEXO\. Tus datos locales permanecen guardados\./);
+  assert.match(html, /await syncNow\(\);overlay\.hidden=true/);
 });
 
 // Publicación verificada: NEXO 1.0.215-r2 conserva el nombre visible y eleva el código interno.
