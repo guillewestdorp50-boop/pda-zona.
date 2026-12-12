@@ -5,6 +5,7 @@
 - Tras cerrar sesión, NEXO oculta toda la interfaz y presenta la pantalla de acceso.
 - La pantalla de acceso no se puede descartar con el botón Cerrar, tocando el fondo ni pulsando Escape.
 - Una instalación sin sesión y una sesión vencida o inválida requieren autenticación antes de mostrar NEXO.
+- Si la sesión vence o la sincronización falla, el formulario de acceso vuelve a habilitarse para permitir reintentar.
 - Al iniciar sesión correctamente y completar la sincronización, vuelve a mostrarse la interfaz.
 
 ## Conservación de datos
