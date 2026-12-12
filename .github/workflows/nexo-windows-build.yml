@@ -66,10 +66,11 @@ jobs:
           retention-days: 14
 
       - name: Publicar versión beta en GitHub Releases
-        if: success() && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nexo-windows-v1.0.213
+          target_commitish: nexo-windows-desktop
           name: NEXO Windows 1.0.213
           prerelease: false
           draft: false
