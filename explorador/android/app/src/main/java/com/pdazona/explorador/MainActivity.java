@@ -14,6 +14,7 @@ import android.speech.RecognitionListener;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.ContentValues;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -25,6 +26,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Environment;
 import android.provider.Settings;
+import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
@@ -679,6 +681,65 @@ public class MainActivity extends Activity {
                 }
                 return target.isFile() && target.length() > 0;
             } catch (Exception error) { return false; }
+        }
+        @JavascriptInterface public boolean saveBackup(String content, String filename) {
+            boolean saved = false;
+            String destination = "Descargas/NEXO/Respaldos/" + (filename == null ? "" : filename);
+            Uri savedUri = null;
+            try {
+                if (filename == null || !filename.matches("NEXO-respaldo-[A-Za-z0-9T_-]{8,80}\\.json")) {
+                    throw new IllegalArgumentException("Nombre de respaldo inválido");
+                }
+                if (content == null || content.length() > 50 * 1024 * 1024) {
+                    throw new IllegalArgumentException("El respaldo supera el límite permitido");
+                }
+                new JSONObject(content);
+                byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, filename);
+                    values.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/NEXO/Respaldos");
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) throw new IllegalStateException("Android no pudo crear el archivo en Descargas");
+                    savedUri = uri;
+                    try (java.io.OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
+                        if (output == null) throw new IllegalStateException("No se pudo abrir el archivo de respaldo");
+                        output.write(bytes);
+                        output.flush();
+                    }
+                    ContentValues ready = new ContentValues();
+                    ready.put(MediaStore.Downloads.IS_PENDING, 0);
+                    getContentResolver().update(uri, ready, null, null);
+                } else {
+                    File base = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    if (base == null) base = new File(getFilesDir(), "Downloads");
+                    File folder = new File(base, "NEXO/Respaldos");
+                    if (!folder.exists() && !folder.mkdirs()) throw new IllegalStateException("No se pudo crear la carpeta de respaldos");
+                    File target = new File(folder, filename);
+                    try (FileOutputStream output = new FileOutputStream(target, false)) {
+                        output.write(bytes);
+                        output.flush();
+                    }
+                    destination = target.getAbsolutePath();
+                }
+                saved = true;
+            } catch (Exception error) {
+                if (savedUri != null) {
+                    try { getContentResolver().delete(savedUri, null, null); } catch (Exception ignored) {}
+                }
+                destination = error.getMessage() == null ? "error de almacenamiento" : error.getMessage();
+            }
+            final boolean result = saved;
+            final String message = destination;
+            runOnUiThread(() -> {
+                if (webView != null) webView.evaluateJavascript(
+                    "window.onNexoBackupSaved && window.onNexoBackupSaved(" + result + "," + JSONObject.quote(message) + ");",
+                    null
+                );
+            });
+            return saved;
         }
     }
     private void notifyNexoSpeech(String callback) {
