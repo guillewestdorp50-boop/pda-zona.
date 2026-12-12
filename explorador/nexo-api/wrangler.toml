@@ -9,3 +9,9 @@ binding = "AI"
 
 [vars]
 ENVIRONMENT = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nexo-accounts"
+database_id = "__NEXO_D1_DATABASE_ID__"
+migrations_dir = "migrations"
