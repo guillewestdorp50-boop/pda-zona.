@@ -475,7 +475,7 @@ function loadNexoState(){
    if(typeof state.memorySummary!=='string'||!state.memorySummary.trim()){
     state.memorySummary=continuityMemory;
    }else if(!state.memorySummary.includes('MEMORIA DE CONTINUIDAD NEXO · RECUPERACIÓN 1.0.172')){
-    state.memorySummary=continuityMemory+'\n\n'+state.memorySummary;
+    state.memorySummary=state.memorySummary+'\n\n'+continuityMemory;
    }
    state.memoryMessageCount=Number(state.memoryMessageCount)||0;
    state.recoveryBootstrapVersion=1;
