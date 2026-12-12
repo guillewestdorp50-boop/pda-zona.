@@ -14,7 +14,7 @@ on:
       - ".github/workflows/nexo-windows-build.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-windows:
@@ -37,10 +37,42 @@ jobs:
         working-directory: D:\\a\\source\\nexo-windows
         run: npm run dist:win
 
+      - name: Calcular SHA256 del instalador
+        working-directory: D:\\a\\source\\nexo-windows
+        shell: pwsh
+        run: |
+          $installer = "dist/NEXO-Windows-Setup-1.0.213.exe"
+          $hash = Get-FileHash $installer -Algorithm SHA256
+          "$($hash.Hash)  NEXO-Windows-Setup-1.0.213.exe" | Out-File -FilePath "$installer.sha256" -Encoding ascii
+
       - name: Publicar instalador como artefacto de prueba
         uses: actions/upload-artifact@v4
         with:
-          name: NEXO-Windows-Setup
-          path: D:\\a\\source\\nexo-windows\\dist\\*.exe
+          name: NEXO-Windows-Setup-1.0.213
+          path: |
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.213.exe
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.213.exe.sha256
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publicar versión beta en GitHub Releases
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nexo-windows-v1.0.213-beta.1
+          name: NEXO Windows 1.0.213 Beta 1
+          prerelease: true
+          draft: false
+          generate_release_notes: false
+          overwrite_files: true
+          body: |
+            Primera publicación de NEXO para Windows 10 de 64 bits.
+
+            Incluye la interfaz de NEXO, modelo 3D, movimientos, mascotas, memoria local, importación/exportación JSON, micrófono y voz mediante las voces instaladas en Windows.
+
+            Esta versión es beta y requiere validación funcional en una PC Windows real. No incluye CONTROL de TV nativo Android. El instalador no está firmado digitalmente, por lo que Windows SmartScreen puede mostrar una advertencia.
+
+            La versión Android 1.0.213 permanece intacta y separada.
+          files: |
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.213.exe
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.213.exe.sha256
