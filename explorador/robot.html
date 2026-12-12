@@ -1601,7 +1601,8 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   for(const item of rows){if(!item||typeof item!=='object')continue;const id=String(item.id||[item.role,item.timestamp||item.createdAt,item.content].join('|'));if(seen.has(id))continue;seen.add(id);history.push(item);}
   history.sort((x,y)=>{const a=Date.parse(x.timestamp||x.createdAt||'')||0,b=Date.parse(y.timestamp||y.createdAt||'')||0;return a-b;});
   const summaries=[b.memorySummary,a.memorySummary].filter(x=>typeof x==='string'&&x.trim()),summary=[...new Set(summaries)].join('\n\n[MEMORIA SINCRONIZADA]\n\n').slice(-9000);
-  const dates=[a.updatedAt,b.updatedAt].filter(x=>typeof x==='string'&&x.trim()).sort((x,y)=>(Date.parse(x)||0)-(Date.parse(y)||0));\n  const updatedAt=dates[dates.length-1]||new Date().toISOString();
+  const dates=[a.updatedAt,b.updatedAt].filter(x=>typeof x==='string'&&x.trim()).sort((x,y)=>(Date.parse(x)||0)-(Date.parse(y)||0));
+  const updatedAt=dates[dates.length-1]||new Date().toISOString();
   return {...b,...a,profile:{...(b.profile||{}),...(a.profile||{})},history:history.slice(-300),memorySummary:summary,memoryMessageCount:Math.max(Number(a.memoryMessageCount)||0,Number(b.memoryMessageCount)||0),updatedAt};
  }
  function mergeEncyclopedia(local,remote){
