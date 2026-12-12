@@ -50,3 +50,5 @@ La compilación automatizada genera un instalador de prueba para Windows x64 en 
 Compilación automatizada: runner Linux con Wine para generar el instalador NSIS de Windows x64, evitando la limitación de nombres de carpeta de Windows del repositorio.
 
 El empaquetado NSIS se ejecuta bajo Xvfb para que Wine disponga de una pantalla virtual en CI.
+
+La compilación final se realiza en un runner Windows real. El repositorio se clona en una carpeta llamada `source` para evitar que el punto final del nombre del repositorio rompa la ruta de Windows.
