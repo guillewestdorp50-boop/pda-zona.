@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Obtener código
         uses: actions/checkout@v4
+        with:
+          path: source
 
       - name: Preparar Node.js
         uses: actions/setup-node@v4
@@ -29,17 +31,17 @@ jobs:
           node-version: "22"
 
       - name: Instalar dependencias
-        working-directory: nexo-windows
+        working-directory: source/nexo-windows
         run: npm install
 
       - name: Compilar instalador Windows x64
-        working-directory: nexo-windows
+        working-directory: source/nexo-windows
         run: npm run dist:win
 
       - name: Publicar instalador como artefacto de prueba
         uses: actions/upload-artifact@v4
         with:
           name: NEXO-Windows-Setup
-          path: nexo-windows/dist/*.exe
+          path: source/nexo-windows/dist/*.exe
           if-no-files-found: error
           retention-days: 14
