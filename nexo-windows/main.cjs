@@ -137,14 +137,47 @@ function createWindow() {
     if (!url.startsWith("nexo://app/")) event.preventDefault();
   });
 
-  mainWindow.webContents.on("did-finish-load", () => {
-    mainWindow.webContents.insertCSS("#updateBtn{display:none!important}");
-  });
-
   mainWindow.on("closed", () => { mainWindow = null; });
 }
 
 
+
+
+// Actualizador Windows independiente: solo acepta assets de la release estable de NEXO Windows.
+ipcMain.handle("nexo:windows-fetch-releases", async () => {
+  const response = await fetch("https://api.github.com/repos/guillewestdorp50-boop/pda-zona./releases?per_page=30", {
+    headers: { "Accept": "application/vnd.github+json", "User-Agent": "NEXO-Windows-Updater" }
+  });
+  if (!response.ok) throw new Error("GitHub respondió HTTP " + response.status);
+  const releases = await response.json();
+  return { ok: true, releases: releases.filter(r => !r.draft && !r.prerelease && /^nexo-windows-v\d+\.\d+\.\d+$/.test(r.tag_name || "")) };
+});
+ipcMain.handle("nexo:windows-install-update", async (_event, assetUrl) => {
+  const url = String(assetUrl || "");
+  if (!/^https:\/\/github\.com\/guillewestdorp50-boop\/pda-zona\.\/releases\/download\/nexo-windows-v\d+\.\d+\.\d+\/NEXO-Windows-Setup-[\d.]+\.exe$/.test(url)) {
+    throw new Error("El enlace del instalador no pertenece a una release Windows oficial.");
+  }
+  const dir = path.join(app.getPath("temp"), "NEXO-Windows-Update");
+  fs.mkdirSync(dir, { recursive: true });
+  const filename = path.basename(new URL(url).pathname);
+  const destination = path.join(dir, filename);
+  const [binaryResponse, hashResponse] = await Promise.all([
+    fetch(url, { headers: { "User-Agent": "NEXO-Windows-Updater" } }),
+    fetch(url + ".sha256", { headers: { "User-Agent": "NEXO-Windows-Updater" } })
+  ]);
+  if (!binaryResponse.ok || !hashResponse.ok) throw new Error("No se pudo descargar el instalador y su SHA256.");
+  const bytes = Buffer.from(await binaryResponse.arrayBuffer());
+  if (bytes.length < 20 * 1024 * 1024 || bytes.length > 300 * 1024 * 1024) throw new Error("El tamaño del instalador no es válido.");
+  const expected = (await hashResponse.text()).trim().split(/\s+/)[0].toLowerCase();
+  const actual = crypto.createHash("sha256").update(bytes).digest("hex");
+  if (!/^[a-f0-9]{64}$/.test(expected) || expected !== actual) throw new Error("La verificación SHA256 del instalador falló. No se ejecutó.");
+  fs.writeFileSync(destination, bytes);
+  const { spawn } = require("node:child_process");
+  const child = spawn(destination, [], { detached: true, stdio: "ignore", windowsHide: false });
+  child.unref();
+  setTimeout(() => app.quit(), 700);
+  return { ok: true, message: "Instalador verificado. Iniciando actualización de NEXO Windows." };
+});
 
 // CONTROL Windows: Android TV Remote v2, red local y emparejamiento persistente.
 let controlRemote = null;
