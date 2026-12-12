@@ -340,8 +340,10 @@ export default {
         return b64url(bytes);
       };
       const digest = async value => b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
-      const derivePasswordHash = async (password, salt) => {
+      const derivePasswordHash = async (password, salt, onStage) => {
+        if (onStage) onStage("register_password_import_key");
         const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+        if (onStage) onStage("register_password_derive_bits");
         const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(atob(salt.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((salt.length + 3) % 4)), c => c.charCodeAt(0)), iterations: 250000, hash: "SHA-256" }, material, 256);
         return b64url(new Uint8Array(bits));
       };
@@ -391,9 +393,14 @@ export default {
               return json({ ...await createSession(existing), recovered: true });
             }
 
-            authStage = "register_password_hash";
-            const user = { id: crypto.randomUUID(), email, password_salt: randomToken(16), encryption_salt: randomToken(16), created_at: Date.now() };
-            user.password_hash = await derivePasswordHash(password, user.password_salt);
+            authStage = "register_user_id";
+            const userId = crypto.randomUUID();
+            authStage = "register_password_salt";
+            const passwordSalt = randomToken(16);
+            authStage = "register_encryption_salt";
+            const encryptionSalt = randomToken(16);
+            const user = { id: userId, email, password_salt: passwordSalt, encryption_salt: encryptionSalt, created_at: Date.now() };
+            user.password_hash = await derivePasswordHash(password, user.password_salt, stage => { authStage = stage; });
             const token = randomToken(32), now = Date.now(), expires = now + 30 * 24 * 60 * 60 * 1000;
             const tokenHash = await digest(token);
 
