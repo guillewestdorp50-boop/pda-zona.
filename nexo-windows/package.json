@@ -1,0 +1,46 @@
+{
+  "name": "nexo-windows",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NEXO desktop para Windows 10",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare:renderer": "node scripts/stage-renderer.cjs",
+    "start": "npm run prepare:renderer && electron .",
+    "dist:win": "npm run prepare:renderer && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.pdazona.nexo.windows",
+    "productName": "NEXO",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json",
+      "renderer/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "NEXO-Windows-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NEXO"
+    }
+  }
+}
