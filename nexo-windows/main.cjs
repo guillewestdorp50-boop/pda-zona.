@@ -144,6 +144,140 @@ function createWindow() {
   mainWindow.on("closed", () => { mainWindow = null; });
 }
 
+
+
+// CONTROL Windows: Android TV Remote v2, red local y emparejamiento persistente.
+let controlRemote = null;
+let controlRemoteHost = "";
+let controlLibrary = null;
+let controlBonjour = null;
+let controlBrowser = null;
+let controlScanTimer = null;
+
+function controlEvent(stage, message, host = controlRemoteHost, extra = {}) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("control:event", { stage, message, host, ...extra });
+  }
+}
+function controlCertPath() { return path.join(app.getPath("userData"), "control-remote-v2.json"); }
+function readControlCert() {
+  try {
+    const value = JSON.parse(fs.readFileSync(controlCertPath(), "utf8"));
+    return value && value.key && value.cert ? { key: value.key, cert: value.cert } : null;
+  } catch { return null; }
+}
+function saveControlCert(cert, host) {
+  if (!cert || !cert.key || !cert.cert) throw new Error("El televisor no entregó credenciales válidas.");
+  fs.mkdirSync(path.dirname(controlCertPath()), { recursive: true });
+  fs.writeFileSync(controlCertPath(), JSON.stringify({ ...cert, host, savedAt: new Date().toISOString() }, null, 2), { encoding: "utf8", mode: 0o600 });
+}
+function stopControlRemote() {
+  try { controlRemote?.stop(); } catch {}
+  controlRemote = null;
+}
+async function ensureControlLibrary() {
+  if (!controlLibrary) controlLibrary = await import("@kud/androidtv-remote");
+  return controlLibrary;
+}
+async function probeControlHost(host) {
+  const net = require("node:net");
+  const probe = port => new Promise(resolve => {
+    const socket = new net.Socket();
+    socket.setTimeout(1400);
+    socket.once("connect", () => { socket.destroy(); resolve(true); });
+    socket.once("timeout", () => { socket.destroy(); resolve(false); });
+    socket.once("error", () => resolve(false));
+    socket.connect(port, host);
+  });
+  const [pairingPort, remotePort] = await Promise.all([probe(6467), probe(6466)]);
+  return { name: "Android TV / Noblex", host, pairingPort, remotePort, protocol: pairingPort && remotePort };
+}
+ipcMain.handle("control:probe", async (_event, host) => {
+  const value = String(host || "").trim();
+  if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(value)) return { ok: false, error: "Dirección IP no válida." };
+  return { ok: true, devices: [await probeControlHost(value)], source: "manual-probe" };
+});
+ipcMain.handle("control:discover", async () => {
+  try {
+    const { Bonjour } = await import("bonjour-service");
+    if (controlBrowser) { try { controlBrowser.stop(); } catch {} }
+    if (controlBonjour) { try { controlBonjour.destroy(); } catch {} }
+    controlBonjour = new Bonjour();
+    const found = new Map();
+    const publish = () => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("control:discovery", { ok: true, devices: [...found.values()], source: "mdns" });
+    };
+    controlBrowser = controlBonjour.find({ type: "androidtvremote2", protocol: "tcp" });
+    controlBrowser.on("up", async service => {
+      const host = (service.addresses || []).find(x => /^\d{1,3}(?:\.\d{1,3}){3}$/.test(x));
+      if (!host) return;
+      const device = await probeControlHost(host);
+      device.name = service.name || "Android TV";
+      found.set(host, device);
+      publish();
+    });
+    controlBrowser.start();
+    if (controlScanTimer) clearTimeout(controlScanTimer);
+    controlScanTimer = setTimeout(() => {
+      try { controlBrowser?.stop(); controlBonjour?.destroy(); } catch {}
+      controlBrowser = null; controlBonjour = null;
+      publish();
+    }, 7000);
+    return { ok: true, started: true };
+  } catch (error) { return { ok: false, error: "No se pudo iniciar la búsqueda local: " + error.message }; }
+});
+ipcMain.handle("control:pair", async (_event, host) => {
+  const value = String(host || "").trim();
+  if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(value)) throw new Error("Dirección IP no válida.");
+  stopControlRemote();
+  controlRemoteHost = value;
+  const lib = await ensureControlLibrary();
+  const saved = readControlCert();
+  const remote = lib.createAndroidRemote(value, { ...(saved ? { cert: saved } : {}), manufacturer: "NEXO", model: "Windows" });
+  controlRemote = remote;
+  remote.on("secret", () => controlEvent("code_required", "La TV mostró el PIN de seis caracteres. Ingresalo para emparejar.", value));
+  remote.on("ready", () => {
+    try { saveControlCert(remote.getCertificate(), value); } catch (error) { controlEvent("error", error.message, value); return; }
+    controlEvent("remote_ready", "Televisor emparejado y mando seguro conectado.", value);
+  });
+  remote.on("unpaired", () => {
+    try { fs.rmSync(controlCertPath(), { force: true }); } catch {}
+    controlEvent("disconnected", "El televisor revocó el emparejamiento. Hay que emparejar otra vez.", value);
+  });
+  remote.on("powered", powered => controlEvent("state", powered ? "Televisor encendido." : "Televisor apagado.", value, { powered }));
+  remote.on("volume", volume => controlEvent("state", "Estado de volumen actualizado.", value, { volume }));
+  remote.on("error", error => controlEvent("error", error?.message || "Error del protocolo Android TV.", value));
+  const started = await remote.start();
+  if (!started && controlRemote === remote) controlEvent("error", "No se pudo abrir el canal seguro. Comprobá que ambos equipos estén en la misma red.", value);
+  return { ok: !!started };
+});
+ipcMain.handle("control:submit-code", async (_event, code) => {
+  if (!controlRemote) throw new Error("No hay una sesión de emparejamiento activa.");
+  const normalized = String(code || "").replace(/\s/g, "").toUpperCase();
+  if (!/^[0-9A-F]{6}$/.test(normalized)) throw new Error("El PIN debe tener seis caracteres hexadecimales (0–9 y A–F).");
+  const accepted = controlRemote.sendCode(normalized);
+  if (!accepted) throw new Error("El PIN no pudo enviarse. Iniciá el emparejamiento nuevamente.");
+  return { ok: true };
+});
+ipcMain.handle("control:key", async (_event, action) => {
+  if (!controlRemote) return { ok: false, error: "El mando no está conectado." };
+  const lib = await ensureControlLibrary();
+  const keys = {
+    home: lib.RemoteKeyCode.KEYCODE_HOME, up: lib.RemoteKeyCode.KEYCODE_DPAD_UP,
+    down: lib.RemoteKeyCode.KEYCODE_DPAD_DOWN, left: lib.RemoteKeyCode.KEYCODE_DPAD_LEFT,
+    right: lib.RemoteKeyCode.KEYCODE_DPAD_RIGHT, select: lib.RemoteKeyCode.KEYCODE_DPAD_CENTER,
+    back: lib.RemoteKeyCode.KEYCODE_BACK, menu: lib.RemoteKeyCode.KEYCODE_MENU,
+    settings: lib.RemoteKeyCode.KEYCODE_SETTINGS, "volume-down": lib.RemoteKeyCode.KEYCODE_VOLUME_DOWN,
+    "volume-up": lib.RemoteKeyCode.KEYCODE_VOLUME_UP, mute: lib.RemoteKeyCode.KEYCODE_VOLUME_MUTE,
+    "play-pause": lib.RemoteKeyCode.KEYCODE_MEDIA_PLAY_PAUSE
+  };
+  if (action === "power") controlRemote.sendPower();
+  else if (Number.isInteger(keys[action])) controlRemote.sendKey(keys[action]);
+  else return { ok: false, error: "Acción de mando no admitida." };
+  return { ok: true };
+});
+ipcMain.handle("control:disconnect", async () => { stopControlRemote(); controlEvent("disconnected", "Mando desconectado."); return { ok: true }; });
+
 app.whenReady().then(() => {
   registerNexoProtocol();
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
