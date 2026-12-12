@@ -184,6 +184,9 @@ ipcMain.handle("nexo:windows-install-update", async (_event, assetUrl) => {
 // CONTROL Windows: Android TV Remote v2, red local y emparejamiento persistente.
 let controlRemote = null;
 let controlRemoteHost = "";
+let controlReady = false;
+let controlVolumeState = null;
+let controlKeyBurstTimer = null;
 let controlLibrary = null;
 let controlBonjour = null;
 let controlBrowser = null;
@@ -207,6 +210,9 @@ function saveControlCert(cert, host) {
   fs.writeFileSync(controlCertPath(), JSON.stringify({ ...cert, host, savedAt: new Date().toISOString() }, null, 2), { encoding: "utf8", mode: 0o600 });
 }
 function stopControlRemote() {
+  if (controlKeyBurstTimer) clearInterval(controlKeyBurstTimer);
+  controlKeyBurstTimer = null;
+  controlReady = false;
   try { controlRemote?.stop(); } catch {}
   controlRemote = null;
 }
@@ -272,6 +278,7 @@ ipcMain.handle("control:pair", async (_event, host) => {
   controlRemote = remote;
   remote.on("secret", () => controlEvent("code_required", "La TV mostró el PIN de seis caracteres. Ingresalo para emparejar.", value));
   remote.on("ready", () => {
+    controlReady = true;
     try { saveControlCert(remote.getCertificate(), value); } catch (error) { controlEvent("error", error.message, value); return; }
     controlEvent("remote_ready", "Televisor emparejado y mando seguro conectado.", value);
   });
@@ -280,7 +287,7 @@ ipcMain.handle("control:pair", async (_event, host) => {
     controlEvent("disconnected", "El televisor revocó el emparejamiento. Hay que emparejar otra vez.", value);
   });
   remote.on("powered", powered => controlEvent("state", powered ? "Televisor encendido." : "Televisor apagado.", value, { powered }));
-  remote.on("volume", volume => controlEvent("state", "Estado de volumen actualizado.", value, { volume }));
+  remote.on("volume", volume => { controlVolumeState = volume; controlEvent("state", "Estado de volumen actualizado.", value, { volume }); });
   remote.on("error", error => controlEvent("error", error?.message || "Error del protocolo Android TV.", value));
   const started = await remote.start();
   if (!started && controlRemote === remote) controlEvent("error", "No se pudo abrir el canal seguro. Comprobá que ambos equipos estén en la misma red.", value);
@@ -311,6 +318,39 @@ ipcMain.handle("control:key", async (_event, action) => {
   else return { ok: false, error: "Acción de mando no admitida." };
   return { ok: true };
 });
+
+ipcMain.on("control:is-ready", event => { event.returnValue = !!controlReady; });
+ipcMain.on("control:supports-app-links", event => { event.returnValue = !!controlReady; });
+ipcMain.on("control:supports-text-input", event => { event.returnValue = !!controlReady; });
+ipcMain.on("control:supports-absolute-volume", event => { event.returnValue = false; });
+ipcMain.on("control:get-volume-info", event => { event.returnValue = JSON.stringify(controlVolumeState || {}); });
+ipcMain.on("control:set-volume-percent", event => { event.returnValue = false; });
+ipcMain.on("control:adjust-volume-percent", event => { event.returnValue = false; });
+ipcMain.on("control:send-key-sync", (event, keyCode) => {
+  try { const code = Number(keyCode); if (!controlReady || !Number.isInteger(code)) { event.returnValue = false; return; } controlRemote.sendKey(code); event.returnValue = true; } catch { event.returnValue = false; }
+});
+ipcMain.on("control:send-key-burst", (event, keyCode, count, intervalMs) => {
+  try {
+    const code = Number(keyCode), total = Math.max(1, Math.min(40, Number(count) || 1)), delay = Math.max(60, Math.min(500, Number(intervalMs) || 110));
+    if (!controlReady || !Number.isInteger(code)) { event.returnValue = false; return; }
+    if (controlKeyBurstTimer) clearInterval(controlKeyBurstTimer);
+    let sent = 0;
+    controlKeyBurstTimer = setInterval(() => {
+      if (!controlReady || !controlRemote || sent >= total) { clearInterval(controlKeyBurstTimer); controlKeyBurstTimer = null; return; }
+      try { controlRemote.sendKey(code); sent++; } catch { clearInterval(controlKeyBurstTimer); controlKeyBurstTimer = null; }
+    }, delay);
+    event.returnValue = true;
+  } catch { event.returnValue = false; }
+});
+ipcMain.on("control:has-key-burst", event => { event.returnValue = !!controlKeyBurstTimer; });
+ipcMain.on("control:stop-key-burst", event => { if (controlKeyBurstTimer) clearInterval(controlKeyBurstTimer); controlKeyBurstTimer = null; event.returnValue = true; });
+ipcMain.on("control:launch-app", (event, link) => {
+  try { if (!controlReady || typeof link !== "string" || !/^https?:\/\//i.test(link)) { event.returnValue = false; return; } controlRemote.sendAppLink(link); event.returnValue = true; } catch { event.returnValue = false; }
+});
+ipcMain.on("control:send-text", (event, value) => {
+  try { if (!controlReady || typeof value !== "string" || value.length > 500) { event.returnValue = false; return; } controlRemote.sendText(value); event.returnValue = true; } catch { event.returnValue = false; }
+});
+
 ipcMain.handle("control:disconnect", async () => { stopControlRemote(); controlEvent("disconnected", "Mando desconectado."); return { ok: true }; });
 
 app.whenReady().then(() => {
