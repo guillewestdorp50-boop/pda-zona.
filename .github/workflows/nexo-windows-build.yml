@@ -8,6 +8,12 @@ on:
         required: true
         default: false
         type: boolean
+  pull_request:
+    branches:
+      - nexo-windows-desktop
+    paths:
+      - "nexo-windows/**"
+      - ".github/workflows/nexo-windows-build.yml"
   push:
     branches:
       - nexo-windows-desktop
@@ -28,7 +34,7 @@ jobs:
     steps:
       - name: Clonar en una carpeta compatible con Windows
         working-directory: D:\\a
-        run: git clone --depth 1 --branch nexo-windows-desktop https://github.com/guillewestdorp50-boop/pda-zona..git source
+        run: git clone --depth 1 --branch "${GITHUB_HEAD_REF:-nexo-windows-desktop}" https://github.com/guillewestdorp50-boop/pda-zona..git source
 
       - name: Preparar Node.js
         uses: actions/setup-node@v4
@@ -68,7 +74,7 @@ jobs:
           retention-days: 14
 
       - name: Publicar versión estable Windows en GitHub Releases
-        if: success()
+        if: success() && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nexo-windows-v1.0.218
