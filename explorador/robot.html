@@ -1557,6 +1557,17 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   };reader.onerror=()=>$('encyBackupStatus').textContent='No se pudo leer el archivo.';reader.readAsText(file);
  });
  persist();render();
+ window.NexoEncyclopediaRefresh=function(){
+  try{
+   const latest=JSON.parse(localStorage.getItem(KEY)||'null');
+   if(!latest||typeof latest!=='object'||Array.isArray(latest))return false;
+   data=latest;
+   if(!Array.isArray(data.entries))data.entries=[];
+   if(!Array.isArray(data.reports))data.reports=[];
+   render();
+   return true;
+  }catch(_){return false;}
+ };
 })();
 </script>
 
@@ -1611,7 +1622,18 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  function mergeEncyclopedia(local,remote){
   const a=parseJson(local,{entries:[],reports:[]}),b=parseJson(remote,{entries:[],reports:[]});
   const merge=(left,right)=>{const map=new Map();for(const x of [...(Array.isArray(left)?left:[]),...(Array.isArray(right)?right:[])])if(x&&x.id)map.set(String(x.id),x);return [...map.values()];};
-  return {format:'NEXO_ENCYCLOPEDIA_V1',entries:merge(b.entries,a.entries),reports:merge(b.reports,a.reports)};
+  return {
+   ...b,...a,
+   format:'NEXO_ENCYCLOPEDIA_V1',
+   study:{...(b.study&&typeof b.study==='object'?b.study:{}),...(a.study&&typeof a.study==='object'?a.study:{})},
+   entries:merge(b.entries,a.entries),
+   reports:merge(b.reports,a.reports)
+  };
+ }
+ function syncFingerprint(value,docKey){
+  const parsed=parseJson(value,{});
+  if(docKey==='memory'&&parsed&&typeof parsed==='object')delete parsed.updatedAt;
+  return stableJson(parsed);
  }
  async function makeDocuments(){
   const memory=localStorage.getItem('nexo.memory.v1')||JSON.stringify({history:[],profile:{},memorySummary:''});
@@ -1624,7 +1646,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   const key=await readKey();if(!key)throw new Error('Por seguridad, iniciá sesión otra vez en este dispositivo para habilitar el cifrado.');
   setBusy(true,'Comparando datos locales con la cuenta…');
   const remote=await request('/api/sync',{method:'GET'}),remoteMap=new Map((remote.documents||[]).map(x=>[x.document_key,x]));
-  const locals=await makeDocuments(),uploads=[];let changed=false;
+  const locals=await makeDocuments(),uploads=[];let localChanged=false;
   for(const local of locals){
    const docKey=local.key,server=remoteMap.get(docKey),revKey='nexo.sync.revision.'+docKey;
    let merged=local.value,remoteValue=null;
@@ -1632,20 +1654,36 @@ setTimeout(() => checkNexoUpdate(false), 5000);
    if(docKey==='memory'&&remoteValue!==null)merged=JSON.stringify(mergeMemory(local.value,remoteValue));
    else if(docKey==='encyclopedia'&&remoteValue!==null)merged=JSON.stringify(mergeEncyclopedia(local.value,remoteValue));
    else if(docKey==='settings'&&remoteValue!==null){const l=parseJson(local.value,{}),r=parseJson(remoteValue,{});merged=JSON.stringify({chispaActive:l.chispaActive===null?r.chispaActive:l.chispaActive,chispaBarkMuted:l.chispaBarkMuted===null?r.chispaBarkMuted:l.chispaBarkMuted});}
-   const hasContentChanges=docKey==='memory'?(()=>{const next=parseJson(merged,{}),current=parseJson(local.value,{});delete next.updatedAt;delete current.updatedAt;return stableJson(next)!==stableJson(current);})():merged!==local.value;
-   if(remoteValue!==null&&hasContentChanges){
+   const localDiff=syncFingerprint(merged,docKey)!==syncFingerprint(local.value,docKey);
+   if(remoteValue!==null&&localDiff){
     const storageKey=docKey==='memory'?'nexo.memory.v1':docKey==='encyclopedia'?'nexo.encyclopedia.v1':'nexo.sync.settings.v1';
     localStorage.setItem(storageKey,merged);
     if(docKey==='settings'){const value=parseJson(merged,{});if(value.chispaActive!==null&&value.chispaActive!==undefined)localStorage.setItem('nexo.pet.chispa',value.chispaActive?'1':'0');if(value.chispaBarkMuted!==null&&value.chispaBarkMuted!==undefined)localStorage.setItem('nexo.pet.chispa.barkMuted',value.chispaBarkMuted?'1':'0');}
-    changed=true;
+    localChanged=true;
    }
-   const revision=Math.max(Number(localStorage.getItem(revKey))||0,Number(server?.revision)||0)+1,encrypted=await encryptText(key,merged);
-   uploads.push({key:docKey,iv:encrypted.iv,ciphertext:encrypted.ciphertext,revision});
-   localStorage.setItem(revKey,String(revision));
+   const remoteDiff=remoteValue===null||syncFingerprint(merged,docKey)!==syncFingerprint(remoteValue,docKey);
+   if(remoteDiff){
+    const revision=Math.max(Number(localStorage.getItem(revKey))||0,Number(server?.revision)||0)+1;
+    const encrypted=await encryptText(key,merged);
+    uploads.push({key:docKey,iv:encrypted.iv,ciphertext:encrypted.ciphertext,revision});
+    localStorage.setItem(revKey,String(revision));
+   }
   }
   for(const doc of uploads){const result=await request('/api/sync',{method:'POST',body:JSON.stringify({documents:[doc]})});if(result.conflicts?.length)throw new Error('Se detectaron cambios simultáneos en: '+result.conflicts.join(', ')+'. Los datos locales se conservaron.');}
-  setBusy(false,'Sincronización completada. Memoria, conversaciones e enciclopedia combinadas sin borrar los registros locales.');
-  if(changed)setTimeout(()=>location.reload(),700);
+  if(localChanged){
+   const mergedMemory=parseJson(localStorage.getItem('nexo.memory.v1')||'{}',{});
+   if(Array.isArray(mergedMemory.history)){
+    history.splice(0,history.length,...mergedMemory.history.slice(-300));
+    if(mergedMemory.profile&&typeof mergedMemory.profile==='object')Object.assign(profile,mergedMemory.profile);
+    memorySummary=typeof mergedMemory.memorySummary==='string'?mergedMemory.memorySummary:memorySummary;
+    memoryMessageCount=Number(mergedMemory.memoryMessageCount)||memoryMessageCount;
+    restoreConversation();
+   }
+   if(typeof window.NexoEncyclopediaRefresh==='function')window.NexoEncyclopediaRefresh();
+  }
+  setBusy(false,uploads.length
+   ?'Sincronización completada. Memoria, conversaciones y enciclopedia combinadas sin reiniciar NEXO.'
+   :'Sin cambios nuevos. Los datos ya estaban sincronizados; NEXO continúa sin reiniciarse.');
  }
  async function authenticate(mode){
   const mail=$('nexoAccountMail').value.trim().toLowerCase(),password=$('nexoAccountPass').value;
