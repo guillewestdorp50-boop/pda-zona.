@@ -382,7 +382,7 @@ export default {
         if (raw.length > 32_000) return json({ error: "La memoria enviada es demasiado extensa." }, 413);
         const body = JSON.parse(raw || "{}");
         const messages = cleanMessages(body.messages, 40, 900);
-        const currentMemory = typeof body.currentMemory === "string" ? sanitizeNexoReply(body.currentMemory).slice(0, 12000) : "";
+        const currentMemory = typeof body.currentMemory === "string" ? sanitizeNexoReply(body.currentMemory).slice(0, 5000) : "";
         const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
         const memoryInput = [
           "Nombre del operador: " + String(profile.name || "todavía no indicado"),
@@ -403,7 +403,7 @@ export default {
         });
         const memory = sanitizeNexoReply(extractAnswer(result));
         if (!memory) return json({ error: "No se pudo actualizar la memoria." }, 502);
-        return json({ ok: true, memory: memory.slice(0, 12000) });
+        return json({ ok: true, memory: memory.slice(0, 9000) });
       } catch (error) {
         console.error("NEXO memory error:", String(error?.message || error).slice(0, 500));
         return json({ error: "No se pudo actualizar la memoria por ahora." }, 502);
@@ -498,7 +498,7 @@ export default {
 
     try {
       const raw = await request.text();
-      if (raw.length > 40_000) return json({ error: "El mensaje es demasiado largo." }, 413);
+      if (raw.length > 24_000) return json({ error: "El mensaje es demasiado largo." }, 413);
       const body = JSON.parse(raw || "{}");
       const conversation = cleanMessages(body.messages, 16, 4000);
       const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
