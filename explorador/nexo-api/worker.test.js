@@ -7,7 +7,8 @@ import {
   detectDirectTvAction,
   detectTvControlAction,
   getTvControlContext,
-  isAbsoluteVolumeTarget
+  isAbsoluteVolumeTarget,
+  PASSWORD_HASH_ITERATIONS
 } from "./worker.js";
 
 const user = content => ({ role: "user", content });
@@ -162,7 +163,7 @@ async function passwordHash(password, salt) {
   const bits = await crypto.subtle.deriveBits({
     name: "PBKDF2",
     salt: Uint8Array.from(Buffer.from(salt, "base64url")),
-    iterations: 250000,
+    iterations: PASSWORD_HASH_ITERATIONS,
     hash: "SHA-256"
   }, material, 256);
   return Buffer.from(bits).toString("base64url");
@@ -215,4 +216,41 @@ test("registration does not disclose or adopt an existing account with a differe
   assert.equal(response.status, 409);
   assert.match(data.error, /Ya existe una cuenta/);
   assert.equal(DB.sessions.size, 0);
+});
+
+
+test("password hashing stays within the Cloudflare Workers PBKDF2 limit", () => {
+  assert.equal(PASSWORD_HASH_ITERATIONS, 100000);
+  assert.ok(PASSWORD_HASH_ITERATIONS <= 100000);
+});
+
+test("new account registration and login both complete with production-compatible PBKDF2", async () => {
+  const DB = makeAuthDb();
+  const email = "new-account@example.com";
+  const password = "clave-segura-123";
+  const register = await worker.fetch(new Request("https://nexo.test/api/auth/register", {
+    method: "POST",
+    headers: {"Content-Type":"application/json","CF-Connecting-IP":"test-new-registration"},
+    body: JSON.stringify({email,password})
+  }), {DB});
+  const registered = await register.json();
+  assert.equal(register.status, 201);
+  assert.equal(registered.ok, true);
+  assert.equal(registered.email, email);
+  assert.ok(registered.token);
+  assert.equal(DB.users.size, 1);
+  assert.equal(DB.sessions.size, 1);
+
+  const login = await worker.fetch(new Request("https://nexo.test/api/auth/login", {
+    method: "POST",
+    headers: {"Content-Type":"application/json","CF-Connecting-IP":"test-new-login"},
+    body: JSON.stringify({email,password})
+  }), {DB});
+  const loggedIn = await login.json();
+  assert.equal(login.status, 200);
+  assert.equal(loggedIn.ok, true);
+  assert.equal(loggedIn.email, email);
+  assert.ok(loggedIn.token);
+  assert.equal(DB.users.size, 1);
+  assert.equal(DB.sessions.size, 2);
 });
