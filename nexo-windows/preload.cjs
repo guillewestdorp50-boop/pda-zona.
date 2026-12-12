@@ -1,7 +1,8 @@
 const { contextBridge, ipcRenderer, webFrame } = require("electron");
 
 let currentUtterance = null;
-let selectedVoiceName = "";\ntry { selectedVoiceName = localStorage.getItem("nexo.windows.voice.name") || ""; } catch {}
+let selectedVoiceName = "";
+try { selectedVoiceName = localStorage.getItem("nexo.windows.voice.name") || ""; } catch {}
 let selectedRate = 0.88;
 
 function runPage(code) {
@@ -11,7 +12,8 @@ function runPage(code) {
 function getVoices() {
   const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
   const spanish = voices.filter(v => /^es(?:-|_)/i.test(v.lang || ""));
-  const ordered = spanish.slice().sort((a, b) => Number(/^es-US$/i.test(b.lang || "")) - Number(/^es-US$/i.test(a.lang || "")));\n  const payload = ordered.map((voice, index) => ({
+  const ordered = spanish.slice().sort((a, b) => Number(/^es-US$/i.test(b.lang || "")) - Number(/^es-US$/i.test(a.lang || "")));
+  const payload = ordered.map((voice, index) => ({
     name: voice.name,
     locale: voice.lang || "es-ES",
     localeLabel: voice.lang || "Español",
@@ -104,7 +106,9 @@ ipcRenderer.on("control:event", (_event, payload) => {
 ipcRenderer.on("control:discovery", (_event, payload) => {
   try { window.dispatchEvent(new CustomEvent("nexo-control-discovery", { detail: payload })); } catch {}
 });
-\ncontextBridge.exposeInMainWorld("AndroidApp", androidApp);\ncontextBridge.exposeInMainWorld("AndroidControl", androidControl);
+
+contextBridge.exposeInMainWorld("AndroidApp", androidApp);
+contextBridge.exposeInMainWorld("AndroidControl", androidControl);
 contextBridge.exposeInMainWorld("AndroidSpeech", androidSpeech);
 contextBridge.exposeInMainWorld("AndroidUpdater", androidUpdater);
 
