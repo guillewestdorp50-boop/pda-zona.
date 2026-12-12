@@ -437,8 +437,8 @@ export default {
           const registering = url.pathname.endsWith("/register");
           return json({
             error: registering
-              ? "No se pudo completar el registro. Podés reintentar con el mismo correo y contraseña. Código: REG-DB."
-              : "No se pudo completar el acceso. Probá nuevamente. Código: AUTH-INT."
+              ? "No se pudo completar el registro. Código: REG-" + authStage.replace(/[^a-z0-9_]/gi, "").toUpperCase() + "."
+              : "No se pudo completar el acceso. Código: AUTH-" + authStage.replace(/[^a-z0-9_]/gi, "").toUpperCase() + "."
           }, 503);
         }
       }
