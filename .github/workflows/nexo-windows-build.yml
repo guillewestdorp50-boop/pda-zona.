@@ -18,35 +18,29 @@ permissions:
 
 jobs:
   build-windows:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
-      - name: Obtener código
-        uses: actions/checkout@v4
+      - name: Clonar en una carpeta compatible con Windows
+        working-directory: D:\\a
+        run: git clone --depth 1 --branch nexo-windows-desktop https://github.com/guillewestdorp50-boop/pda-zona..git source
 
       - name: Preparar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Instalar Wine y pantalla virtual para empaquetado Windows
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y wine64 xvfb
-
       - name: Instalar dependencias
-        working-directory: nexo-windows
+        working-directory: D:\\a\\source\\nexo-windows
         run: npm install
 
       - name: Compilar instalador Windows x64
-        working-directory: nexo-windows
-        env:
-          WINEDEBUG: "-all"
-        run: xvfb-run -a npm run dist:win
+        working-directory: D:\\a\\source\\nexo-windows
+        run: npm run dist:win
 
       - name: Publicar instalador como artefacto de prueba
         uses: actions/upload-artifact@v4
         with:
           name: NEXO-Windows-Setup
-          path: nexo-windows/dist/*.exe
+          path: D:\\a\\source\\nexo-windows\\dist\\*.exe
           if-no-files-found: error
           retention-days: 14
