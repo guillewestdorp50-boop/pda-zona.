@@ -144,6 +144,7 @@ function createWindow() {
 
 
 ipcMain.on("nexo:get-app-version", event => { event.returnValue = app.getVersion(); });
+ipcMain.on("nexo:open-voice-settings", () => { shell.openExternal("ms-settings:speech").catch(() => {}); });
 
 // Actualizador Windows independiente: solo acepta assets de la release estable de NEXO Windows.
 ipcMain.handle("nexo:windows-fetch-releases", async () => {
