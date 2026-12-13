@@ -1,4 +1,5 @@
 name: Secure export of legacy NEXO D1
+# Trigger migration export using the pre-existing legacy Cloudflare credentials.
 
 on:
   push:
