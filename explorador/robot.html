@@ -617,7 +617,58 @@ async function importNexoBackup(file){
 window.onNexoBackupSaved=function(ok,message){
  addMessage(ok?'Respaldo JSON guardado correctamente: '+message:'No se guardó el respaldo JSON: '+message,'bot');
 };
+
+async function recoverSavedAndroidChats(){
+ const button=document.getElementById('recoverSavedChatsBtn');
+ const status=document.getElementById('savedChatsStatus');
+ if(!window.AndroidApp||typeof window.AndroidApp.readSavedConversationFiles!=='function'){
+  status.textContent='Esta instalación no dispone del lector local de conversaciones. No se modificó el historial.';
+  return;
+ }
+ button.disabled=true;button.textContent='RECUPERANDO…';status.textContent='Buscando los archivos originales guardados en este teléfono…';
+ try{
+  const result=JSON.parse(window.AndroidApp.readSavedConversationFiles()||'{}');
+  if(result.error)throw new Error(result.error);
+  if(result.truncated)throw new Error('Hay demasiados archivos para una única recuperación segura. No se modificó el historial.');
+  const records=Array.isArray(result.files)?result.files:[];
+  const imported=[];
+  for(const record of records){
+   const payload=record&&record.payload;
+   if(!payload||payload.format!=='NEXO_CONVERSATION_V1'||!Array.isArray(payload.messages))continue;
+   const stamp=Date.parse(payload.savedAt||'');
+   payload.messages.forEach((message,index)=>{
+    if(!message||!['user','assistant'].includes(message.role)||typeof message.content!=='string')return;
+    imported.push({role:message.role,content:sanitizeNexoText(message.content),timestamp:Number.isFinite(stamp)?stamp+index:0,androidConversationFile:String(record.filename||''),androidMessageIndex:index});
+   });
+  }
+  if(!imported.length){
+   status.textContent=records.length?'Se encontraron '+records.length+' archivos, pero ninguno contenía mensajes compatibles. No se modificó el historial.':'No se encontraron conversaciones guardadas en Documentos/NEXO/Conversaciones. El historial no fue modificado.';
+   return;
+  }
+  imported.sort((a,b)=>(a.timestamp||0)-(b.timestamp||0));
+  const key=item=>JSON.stringify([item.role||'',String(item.content||'')]);
+  const counts=new Map();
+  imported.forEach(item=>counts.set(key(item),(counts.get(key(item))||0)+1));
+  const extras=[];
+  for(const item of history){
+   const k=key(item),count=counts.get(k)||0;
+   if(count>0)counts.set(k,count-1);else extras.push(item);
+  }
+  history.splice(0,history.length,...imported,...extras);
+  saveNexoState();
+  restoreConversation();
+  const total=imported.length;
+  status.textContent='Recuperación completada: '+total+' mensajes originales incorporados desde '+records.length+' archivos. Se conservaron los mensajes locales que no estaban en esos archivos.';
+  connection.textContent='HISTORIAL LOCAL · '+total+' MENSAJES RECUPERADOS';
+ }catch(error){
+  status.textContent='No se pudo recuperar el historial: '+(error.message||'error de lectura')+'. No se borró ningún mensaje.';
+ }finally{
+  button.disabled=false;button.textContent='↻ RECUPERAR CHATS GUARDADOS EN ESTE TELÉFONO';
+ }
+}
+
 document.getElementById('backupBtn').addEventListener('click',exportNexoBackup);
+document.getElementById('recoverSavedChatsBtn').addEventListener('click',recoverSavedAndroidChats);
 document.getElementById('restoreBtn').addEventListener('click',()=>document.getElementById('restoreFile').click());
 document.getElementById('restoreFile').addEventListener('change',async event=>{
  const file=event.target.files&&event.target.files[0];if(!file)return;
@@ -1472,6 +1523,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
     <div class="ency-card"><strong>Almacenamiento separado</strong><small>Clave local: nexo.encyclopedia.v1. No modifica nexo.memory.v1 ni el historial de chat.</small></div>
     <div class="ency-card" style="margin-top:8px"><strong>Exportación verificable</strong><small>El respaldo incluye la fecha de creación, el plan de observación, los antecedentes, las observaciones y los informes.</small></div>
     <div class="ency-card" style="margin-top:8px"><strong>Guardado automático de conversaciones</strong><small>Al terminar cada intercambio, NEXO guarda un archivo JSON independiente en Documentos/NEXO/Conversaciones del almacenamiento del teléfono. Es local: no se envía a servidores.</small><small id="encyAutoSaveStatus">El próximo intercambio completo se guardará automáticamente.</small></div>
+    <div class="ency-actions" style="margin-top:10px"><button class="ency-action" id="recoverSavedChatsBtn" type="button">↻ RECUPERAR CHATS GUARDADOS EN ESTE TELÉFONO</button></div><div id="savedChatsStatus" class="ency-muted" aria-live="polite">Recupera los intercambios originales guardados automáticamente en este Android y los incorpora al chat sin borrar los mensajes actuales.</div>
    </section>
   </div>
  </div>
