@@ -190,6 +190,49 @@ test("NEXO archive imports memory, individual conversations and encyclopedia JSO
   assert.doesNotMatch(html, /content:String\(item\.content\|\|''\)\.slice\(0,2200\)/);
 });
 
+test("large NEXO_MEMORY_BACKUP v1 with rawState imports every message", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const match = html.match(/function normalizeNexoBackupState\(backup\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(match, "normalizeNexoBackupState should exist");
+  const normalize = vm.runInNewContext("(" + match[0] + ")", {});
+  const messages = Array.from({length:687}, (_,i) => ({
+    role: i % 2 ? "assistant" : "user",
+    content: "Mensaje histórico " + (i+1),
+    timestamp: new Date(2026,0,1,0,i).toISOString()
+  }));
+  const backup = {
+    format: "NEXO_MEMORY_BACKUP",
+    schemaVersion: 1,
+    rawState: JSON.stringify({
+      history: messages,
+      profile: {name:"Guille"},
+      memorySummary: "Continuidad histórica completa",
+      memoryMessageCount: 687,
+      recoveryBootstrapVersion: 1,
+      updatedAt: "2026-12-13T07:00:00.000Z"
+    })
+  };
+  const incoming = normalize(backup);
+  assert.equal(incoming.history.length, 687);
+  assert.equal(incoming.history[0].content, "Mensaje histórico 1");
+  assert.equal(incoming.history[686].content, "Mensaje histórico 687");
+  assert.equal(incoming.profile.name, "Guille");
+  assert.equal(incoming.memoryMessageCount, 687);
+  assert.match(incoming.memorySummary, /Continuidad histórica completa/);
+});
+
+test("NEXO_MEMORY_BACKUP v1 remains compatible with legacy state payloads", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const match = html.match(/function normalizeNexoBackupState\(backup\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(match, "normalizeNexoBackupState should exist");
+  const normalize = vm.runInNewContext("(" + match[0] + ")", {});
+  const incoming = normalize({format:"NEXO_MEMORY_BACKUP",schemaVersion:1,state:{
+    history:[{role:"user",content:"legacy"}],profile:{name:"Legacy"},memorySummary:"old",memoryMessageCount:1
+  }});
+  assert.equal(incoming.history[0].content, "legacy");
+  assert.equal(incoming.profile.name, "Legacy");
+});
+
 test("voice core receives encyclopedia archive records for semantic recall", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("./worker.js", import.meta.url), "utf8");
