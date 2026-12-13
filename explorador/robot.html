@@ -57,6 +57,7 @@ header{display:flex;align-items:center;justify-content:space-between;border-bott
 .statusline{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font:10px ui-monospace,monospace;letter-spacing:1px;padding:0 4px}
 .chat{flex:1;min-height:0;border:1px solid #1a85aa66;border-radius:17px;background:linear-gradient(145deg,#081a2bdf,#040d1b);display:flex;flex-direction:column;overflow:hidden;box-shadow:inset 0 0 30px #00aaff0b}
 .chat-head{padding:11px 13px;border-bottom:1px solid #1e719055;display:flex;justify-content:space-between;align-items:center}.chat-head strong{font-size:12px;letter-spacing:2px}.chat-head span{font:9px ui-monospace,monospace;color:#69dfff}
+.history-recovery-marker{align-self:stretch;text-align:center;padding:9px 7px;margin:4px 0 8px;border:1px dashed #43cde977;border-radius:9px;color:#8ceeff;font:10px ui-monospace,monospace;letter-spacing:1px;background:#06243a}
 #messages{flex:1;overflow:auto;padding:13px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
 .msg{max-width:88%;padding:10px 12px;border-radius:13px;font-size:14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.bot{align-self:flex-start;background:#0b2b43;border:1px solid #27bfe855;color:#d8f8ff;border-bottom-left-radius:3px}
@@ -700,11 +701,23 @@ async function recoverSavedAndroidChats(){
   history.splice(0,history.length,...imported,...extras);
   saveNexoState();
   restoreConversation();
+  // Confirmar que los mensajes recuperados existen en el DOM del canal conversacional.
+  let rendered=messagesEl.querySelectorAll('.msg').length;
+  if(rendered!==history.length){
+   messagesEl.replaceChildren();
+   history.forEach(m=>addMessage(m.content,m.role==='assistant'?'bot':'user',m));
+   rendered=messagesEl.querySelectorAll('.msg').length;
+  }
+  const marker=document.createElement('div');
+  marker.className='history-recovery-marker';
+  marker.textContent='INICIO DEL HISTORIAL RECUPERADO · '+imported.length+' MENSAJES';
+  messagesEl.insertBefore(marker,messagesEl.firstChild);
+  messagesEl.scrollTop=0;
   const total=imported.length;
   const dated=imported.map(x=>x.timestamp).filter(x=>x>0).sort((a,b)=>a-b);
   const range=dated.length?' · fechas '+new Date(dated[0]).toLocaleDateString('es-AR')+' a '+new Date(dated[dated.length-1]).toLocaleDateString('es-AR'):'';
   const diagnostics=' · archivos detectados '+Number(result.foundFiles||records.length)+', inválidos '+Number(result.invalidFiles||0)+', vacíos '+Number(result.emptyFiles||0)+', mayores a 5 MB '+Number(result.oversizedFiles||0);
-  status.textContent='Recuperación completada: '+total+' mensajes originales incorporados desde '+records.length+' archivos'+range+'. Se conservaron los mensajes locales que no estaban en esos archivos.'+diagnostics;
+  status.textContent='Recuperación completada: '+total+' mensajes incorporados y '+rendered+' burbujas comprobadas dentro del chat principal, desde '+records.length+' archivos'+range+'.'+diagnostics;
   connection.textContent='HISTORIAL LOCAL · '+total+' MENSAJES RECUPERADOS';
  }catch(error){
   status.textContent='No se pudo recuperar el historial: '+(error.message||'error de lectura')+'. No se borró ningún mensaje.';

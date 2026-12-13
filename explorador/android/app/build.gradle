@@ -15,7 +15,7 @@
 // NEXO 1.0.222: recuperación contextual del historial JSON completo por palabras y frases.
 // NEXO 1.0.224: importar respaldo histórico RAW y mostrarlo en el canal principal.
 // NEXO 1.0.225: cargar automáticamente todos los chats Android guardados en el canal principal.
-// NEXO 1.0.225: carga automática de todos los chats guardados. [publish]
+// NEXO 1.0.226: mostrar y verificar historial recuperado en el chat principal. [publish]
 plugins { id 'com.android.application' }
 
 android {
@@ -26,8 +26,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 226
-        versionName '1.0.225'
+        versionCode 227
+        versionName '1.0.226'
     }
 
     signingConfigs {
