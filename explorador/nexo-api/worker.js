@@ -609,7 +609,7 @@ export default {
         const raw = await request.text();
         const body = JSON.parse(raw || "{}");
         const messages = cleanMessages(body.messages);
-        const currentMemory = typeof body.currentMemory === "string" ? sanitizeNexoReply(body.currentMemory).slice(0, 5000) : "";
+        const currentMemory = typeof body.currentMemory === "string" ? sanitizeNexoReply(body.currentMemory) : "";
         const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
         const memoryInput = [
           "Nombre del operador: " + String(profile.name || "todavía no indicado"),
@@ -630,7 +630,7 @@ export default {
         });
         const memory = sanitizeNexoReply(extractAnswer(result));
         if (!memory) return json({ error: "No se pudo actualizar la memoria." }, 502);
-        return json({ ok: true, memory: memory.slice(0, 9000) });
+        return json({ ok: true, memory });
       } catch (error) {
         console.error("NEXO memory error:", String(error?.message || error).slice(0, 500));
         return json({ error: "No se pudo actualizar la memoria por ahora." }, 502);
@@ -678,7 +678,7 @@ export default {
         let profile = {};
         try { profile = JSON.parse(String(form.get("profile") || "{}")); } catch {}
         profile = profile && typeof profile === "object" ? profile : {};
-        const memorySummary = sanitizeNexoReply(String(form.get("memorySummary") || "")).slice(0, 5000);
+        const memorySummary = sanitizeNexoReply(String(form.get("memorySummary") || ""));
         let memoryArchive = [];
         try {
           const rawArchive = String(form.get("memoryArchive") || "");
@@ -732,7 +732,7 @@ export default {
       const body = JSON.parse(raw || "{}");
       const conversation = cleanMessages(body.messages);
       const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
-      const memorySummary = typeof body.memorySummary === "string" ? body.memorySummary.slice(0, 5000) : "";
+      const memorySummary = typeof body.memorySummary === "string" ? body.memorySummary : "";
       const memoryRecall = getMemoryRecallContext(body.memoryMatches);
       const installId = typeof body.installId === "string" ? body.installId.trim() : "";
       const simulationMode = body.simulationMode === true && SIMULACRO_INSTALL_IDS.has(installId);
