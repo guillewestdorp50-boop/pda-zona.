@@ -1,3 +1,4 @@
+// NEXO 1.0.219: validaciones de recuperación y compatibilidad de versión.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
