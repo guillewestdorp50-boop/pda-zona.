@@ -592,11 +592,30 @@ async function exportNexoBackup(){
 }
 async function importNexoBackup(file){
  const raw=await file.text(),backup=JSON.parse(raw);
- if(!backup||backup.format!=='NEXO_MEMORY_BACKUP'||backup.schemaVersion!==1)throw new Error('El archivo no es un respaldo NEXO compatible.');
- const incoming=backup.state;
- if(!incoming||!Array.isArray(incoming.history)||!incoming.profile||typeof incoming.profile!=='object'||typeof incoming.memorySummary!=='string')throw new Error('El respaldo no contiene una memoria válida.');
- if(!Array.isArray(backup.audioMessages))throw new Error('El respaldo no contiene la sección de audios.');
- const decoded=backup.audioMessages.map(item=>{
+ if(!backup||typeof backup!=='object')throw new Error('El archivo JSON no contiene un respaldo válido.');
+ let incoming=null;
+ let audioSource=[];
+ if(backup.format==='NEXO_MEMORY_BACKUP'&&backup.schemaVersion===1){
+  incoming=backup.state;
+  audioSource=Array.isArray(backup.audioMessages)?backup.audioMessages:[];
+ }else if(backup.format==='NEXO_HISTORY_RAW_EXPORT_V1'){
+  let rawState=backup.rawState;
+  if(typeof rawState==='string'&&rawState.trim()){
+   try{rawState=JSON.parse(rawState);}catch(e){rawState=null;}
+  }
+  if(!rawState||typeof rawState!=='object')rawState={};
+  incoming={
+   ...rawState,
+   history:Array.isArray(backup.history)?backup.history:(Array.isArray(rawState.history)?rawState.history:[]),
+   profile:rawState.profile&&typeof rawState.profile==='object'?rawState.profile:{},
+   memorySummary:typeof rawState.memorySummary==='string'?rawState.memorySummary:'',
+   memoryMessageCount:Number(rawState.memoryMessageCount)||0
+  };
+ }else throw new Error('Formato no compatible. Se admite NEXO_MEMORY_BACKUP y NEXO_HISTORY_RAW_EXPORT_V1.');
+ if(!incoming||!Array.isArray(incoming.history)||!incoming.history.length)throw new Error('El respaldo no contiene mensajes de conversación.');
+ if(!incoming.profile||typeof incoming.profile!=='object')incoming.profile={};
+ if(typeof incoming.memorySummary!=='string')incoming.memorySummary='';
+ const decoded=audioSource.map(item=>{
   if(!item||typeof item.id!=='string'||typeof item.base64!=='string')throw new Error('Hay un registro de audio inválido.');
   return {id:item.id,blob:nexoBase64ToBlob(item.base64,item.mimeType),savedAt:Number(item.savedAt)||Date.now()};
  });
@@ -627,7 +646,7 @@ async function importNexoBackup(file){
   decoded.forEach(row=>store.put(row));
   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('No se pudieron combinar los audios.'));
  });
- const settings=backup.localSettings||{};
+ const settings=backup.localSettings&&typeof backup.localSettings==='object'?backup.localSettings:{};
  if(localStorage.getItem('nexo.pet.chispa')===null&&typeof settings.chispaActive==='boolean')localStorage.setItem('nexo.pet.chispa',settings.chispaActive?'1':'0');
  if(localStorage.getItem('nexo.pet.chispa.barkMuted')===null&&typeof settings.chispaBarkMuted==='boolean')localStorage.setItem('nexo.pet.chispa.barkMuted',settings.chispaBarkMuted?'1':'0');
  saveNexoState();restoreConversation();
