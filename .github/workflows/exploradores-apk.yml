@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - exploradores-robot-lab
+      - nexo-exportar-historial-solo-lectura-20261213
     paths:
       - "explorador/**"
       - ".github/workflows/exploradores-apk.yml"
@@ -82,6 +83,15 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep -F "Signer #1 certificate SHA-256 digest: aba2cc66555fe4f54e816467dd77cf8f3ec354765ce902c7a0661ec6758a5322"
           mkdir -p "$RUNNER_TEMP/release"
           cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-${{ steps.version.outputs.name }}.apk"
+
+      - name: Entregar APK de prueba del extractor sin publicar una versión
+        if: success() && github.ref == 'refs/heads/nexo-exportar-historial-solo-lectura-20261213'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXO-extractor-solo-lectura-${{ steps.version.outputs.name }}
+          path: ${{ runner.temp }}/release/Exploradores-NEXO-${{ steps.version.outputs.name }}.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Publicar APK de prueba
         if: success() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish]')))
         uses: softprops/action-gh-release@v2
