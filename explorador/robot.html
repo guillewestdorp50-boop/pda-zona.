@@ -451,6 +451,7 @@ const connection=document.getElementById('connection');
 const localModelBtn=document.getElementById('localModelBtn');
 const localAiWaiters=new Map();
 let localAiSequence=0,localConversationStarted=false;
+if(localModelBtn&&!window.AndroidLocalAI)localModelBtn.hidden=true;
 window.onNexoLocalAiResult=function(id,ok,message){
  const waiter=localAiWaiters.get(id);if(!waiter)return;
  localAiWaiters.delete(id);ok?waiter.resolve(String(message||'')):waiter.reject(new Error(String(message||'Falló la IA local.')));
@@ -490,8 +491,8 @@ if(localModelBtn){
 async function generateNexoLocally(latestText,chispaAction){
  const recent=history.slice(-16).map(item=>(item.role==='user'?'OPERADOR':'NEXO')+': '+String(item.content||'').slice(0,1800)).join('\n');
  const pet=getActivePetContext();
- const memory=String(memorySummary||'').slice(0,5000);
- const recall=buildNexoMemoryRecall(latestText);
+ const memory=String(memorySummary||'').slice(0,1800);
+ const recall=buildNexoMemoryRecall(latestText).slice(0,2500);
  const actions=chispaAction==='mute'?'El operador pidió que Chispa deje de ladrar. Ejecutá el silencio local de Chispa antes de responder.':
   chispaAction==='unmute'?'El operador pidió que Chispa pueda volver a ladrar. Habilitá el ladrido local antes de responder.':'';
  if(chispaAction==='mute'){
