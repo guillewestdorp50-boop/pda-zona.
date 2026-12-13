@@ -668,7 +668,15 @@ async function recoverSavedAndroidChats(){
 }
 
 document.getElementById('backupBtn').addEventListener('click',exportNexoBackup);
-document.getElementById('recoverSavedChatsBtn').addEventListener('click',recoverSavedAndroidChats);
+function bindRecoverSavedChatsButton(){
+ const button=document.getElementById('recoverSavedChatsBtn');
+ if(button&&!button.dataset.recoveryBound){
+  button.dataset.recoveryBound='1';
+  button.addEventListener('click',recoverSavedAndroidChats);
+ }
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindRecoverSavedChatsButton,{once:true});
+else bindRecoverSavedChatsButton();
 document.getElementById('restoreBtn').addEventListener('click',()=>document.getElementById('restoreFile').click());
 document.getElementById('restoreFile').addEventListener('change',async event=>{
  const file=event.target.files&&event.target.files[0];if(!file)return;
