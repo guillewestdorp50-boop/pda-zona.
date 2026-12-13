@@ -1321,6 +1321,8 @@ public class MainActivity extends Activity {
         if (nexoLocalAiBridge != null) { nexoLocalAiBridge.close(); nexoLocalAiBridge = null; }
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidSpeech");
+            webView.removeJavascriptInterface("AndroidApp");
+            webView.removeJavascriptInterface("AndroidLocalAI");
             webView.removeJavascriptInterface("AndroidAudio");
             webView.removeJavascriptInterface("AndroidUpdater");
             webView.removeJavascriptInterface("AndroidControl");
