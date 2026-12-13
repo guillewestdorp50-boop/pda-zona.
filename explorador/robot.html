@@ -455,7 +455,7 @@ function sanitizeNexoText(value){return String(value||'').replace(/\bp[\s._-]*e[
  function nexoSpeechText(value){return sanitizeNexoText(value).replace(/\bperros?\b/gi,word=>word.toLowerCase()==='perros'?'perritos':'perrito');}
 const STORAGE_KEY='nexo.memory.v1';
 const savedState=loadNexoState();
-const history=Array.isArray(savedState.history)?savedState.history.slice(-300).map(item=>{const clean={...item};const original=String(clean.content||'');clean.content=sanitizeNexoText(original);if((clean.content!==original||(clean.role==='assistant'&&/\bperros?\b/i.test(clean.content)))&&clean.replyAudioId)delete clean.replyAudioId;return clean;}):[];
+const history=Array.isArray(savedState.history)?savedState.history.slice(-2000).map(item=>{const clean={...item};const original=String(clean.content||'');clean.content=sanitizeNexoText(original);if((clean.content!==original||(clean.role==='assistant'&&/\bperros?\b/i.test(clean.content)))&&clean.replyAudioId)delete clean.replyAudioId;return clean;}):[];
 const profile=savedState.profile&&typeof savedState.profile==='object'?savedState.profile:{name:'',onboardingDone:false,awaitingName:false};
 let memorySummary=typeof savedState.memorySummary==='string'?sanitizeNexoText(savedState.memorySummary):'';
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
@@ -492,7 +492,7 @@ function loadNexoState(){
  };
 }
 function saveNexoState(){
- try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-300),profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));}
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-2000),profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));}
  catch(e){connection.textContent='MEMORIA LOCAL · SIN ESPACIO';}
 }
  // Si este dispositivo ya conserva una conversación, nunca iniciar el interrogatorio de bienvenida.
@@ -1676,7 +1676,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   const summary=[...new Set(summaries)].join(marker).slice(-9000);
   const dates=[a.updatedAt,b.updatedAt].filter(x=>typeof x==='string'&&x.trim()).sort((x,y)=>(Date.parse(x)||0)-(Date.parse(y)||0));
   const updatedAt=dates[dates.length-1]||new Date().toISOString();
-  return {...b,...a,profile:{...(b.profile||{}),...(a.profile||{})},history:history.slice(-300),memorySummary:summary,memoryMessageCount:Math.max(Number(a.memoryMessageCount)||0,Number(b.memoryMessageCount)||0),updatedAt};
+  return {...b,...a,profile:{...(b.profile||{}),...(a.profile||{})},history:history.slice(-2000),memorySummary:summary,memoryMessageCount:Math.max(Number(a.memoryMessageCount)||0,Number(b.memoryMessageCount)||0),updatedAt};
  }
  function mergeEncyclopedia(local,remote){
   const a=parseJson(local,{entries:[],reports:[]}),b=parseJson(remote,{entries:[],reports:[]});
@@ -1732,7 +1732,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   if(localChanged){
    const mergedMemory=parseJson(localStorage.getItem('nexo.memory.v1')||'{}',{});
    if(Array.isArray(mergedMemory.history)){
-    history.splice(0,history.length,...mergedMemory.history.slice(-300));
+    history.splice(0,history.length,...mergedMemory.history.slice(-2000));
     if(mergedMemory.profile&&typeof mergedMemory.profile==='object')Object.assign(profile,mergedMemory.profile);
     memorySummary=typeof mergedMemory.memorySummary==='string'?mergedMemory.memorySummary:memorySummary;
     memoryMessageCount=Number(mergedMemory.memoryMessageCount)||memoryMessageCount;
