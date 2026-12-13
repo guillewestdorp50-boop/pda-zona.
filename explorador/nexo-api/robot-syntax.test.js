@@ -27,7 +27,7 @@ test("typed chat client searches the imported full history before sending a mess
     {role:"assistant",content:"Entiendo, lo llevás a Villa María y regresás solo."},
     {role:"user",content:"Estoy llegando al domicilio del pasajero."}
   ];
-  const recall = vm.runInNewContext("(" + match[0] + ")", {history})("Qué te pareció el viaje a Villa María?");
+  const recall = vm.runInNewContext("(" + match[0] + ")", {history,window:{NexoEncyclopediaRecall:()=>""}})("Qué te pareció el viaje a Villa María?");
   assert.match(recall, /Lo llevo para Villa María/i);
   assert.match(recall, /me vuelvo solo/i);
   assert.match(recall, /domicilio del pasajero/i);
@@ -176,11 +176,78 @@ test("recovered Android history is visibly rendered in the primary chat and star
  assert.match(recovery,/burbujas comprobadas dentro del chat principal/);
 });
 
-test("typed chat sends bounded recent turns plus retrieval from the complete local archive", async () => {
+test("NEXO archive imports memory, individual conversations and encyclopedia JSON formats", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  assert.match(html, /backup\.format==='NEXO_MEMORY_BACKUP'/);
+  assert.match(html, /backup\.format==='NEXO_CONVERSATION_V1'/);
+  assert.match(html, /backup\.format==='NEXO_HISTORY_RAW_EXPORT_V1'/);
+  assert.match(html, /backup\.format==='NEXO_ENCYCLOPEDIA_V1'/);
+  assert.match(html, /window\.NexoEncyclopediaImportData/);
+  assert.match(html, /window\.NexoEncyclopediaRecall/);
+  assert.match(html, /await importNexoBackup\(file\)/);
+  assert.doesNotMatch(html, /history:history\.slice\(-2000\)/);
+  assert.doesNotMatch(html, /content:String\(m\.content\|\|""\)\.slice\(0,2500\)/);
+  assert.doesNotMatch(html, /content:String\(item\.content\|\|''\)\.slice\(0,2200\)/);
+});
+
+test("large NEXO_MEMORY_BACKUP v1 with rawState imports every message", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const match = html.match(/function normalizeNexoBackupState\(backup\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(match, "normalizeNexoBackupState should exist");
+  const normalize = vm.runInNewContext("(" + match[0] + ")", {});
+  const messages = Array.from({length:687}, (_,i) => ({
+    role: i % 2 ? "assistant" : "user",
+    content: "Mensaje histórico " + (i+1),
+    timestamp: new Date(2026,0,1,0,i).toISOString()
+  }));
+  const backup = {
+    format: "NEXO_MEMORY_BACKUP",
+    schemaVersion: 1,
+    rawState: JSON.stringify({
+      history: messages,
+      profile: {name:"Guille"},
+      memorySummary: "Continuidad histórica completa",
+      memoryMessageCount: 687,
+      recoveryBootstrapVersion: 1,
+      updatedAt: "2026-12-13T07:00:00.000Z"
+    })
+  };
+  const incoming = normalize(backup);
+  assert.equal(incoming.history.length, 687);
+  assert.equal(incoming.history[0].content, "Mensaje histórico 1");
+  assert.equal(incoming.history[686].content, "Mensaje histórico 687");
+  assert.equal(incoming.profile.name, "Guille");
+  assert.equal(incoming.memoryMessageCount, 687);
+  assert.match(incoming.memorySummary, /Continuidad histórica completa/);
+});
+
+test("NEXO_MEMORY_BACKUP v1 remains compatible with legacy state payloads", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const match = html.match(/function normalizeNexoBackupState\(backup\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(match, "normalizeNexoBackupState should exist");
+  const normalize = vm.runInNewContext("(" + match[0] + ")", {});
+  const incoming = normalize({format:"NEXO_MEMORY_BACKUP",schemaVersion:1,state:{
+    history:[{role:"user",content:"legacy"}],profile:{name:"Legacy"},memorySummary:"old",memoryMessageCount:1
+  }});
+  assert.equal(incoming.history[0].content, "legacy");
+  assert.equal(incoming.profile.name, "Legacy");
+});
+
+test("voice core receives encyclopedia archive records for semantic recall", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("./worker.js", import.meta.url), "utf8");
+  assert.match(html, /NexoEncyclopediaGetRecallArchive/);
+  assert.match(html, /encyclopediaArchive/);
+  assert.match(worker, /form\.get\("encyclopediaArchive"\)/);
+  assert.match(worker, /retrieveMemoryContext\(transcript, \[\.\.\.\(Array\.isArray\(memoryArchive\)/);
+});
+
+test("typed chat sends the complete local history and retrieval from the complete local archive", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   assert.match(html, /memoryMatches:buildNexoMemoryRecall\(text\)/);
-  assert.match(html, /messages:history\.slice\(-16\)\.map/);
-  assert.match(html, /rows\.slice\(0,12\)/);
+  assert.match(html, /messages:history\.map/);
+  assert.doesNotMatch(html, /history\.slice\(-16\)/);
+  assert.doesNotMatch(html, /rows\.slice\(0,12\)/);
   assert.match(html, /history\.length-4/);
   assert.match(html, /ARCHIVO HISTÓRICO COMPLETO CONSULTADO/);
 });
