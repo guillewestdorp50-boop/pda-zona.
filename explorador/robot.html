@@ -1811,29 +1811,49 @@ setTimeout(() => checkNexoUpdate(false), 5000);
 (()=>{
  const button=document.getElementById('nexoRawHistoryExportBtn');
  if(!button)return;
+ const bar=document.getElementById('nexoRawExportBar');
+ const status=document.createElement('div');
+ status.id='nexoRawExportStatus';
+ status.setAttribute('role','status');
+ status.style.cssText='width:100%;padding:8px 12px;color:#9af5ff;font:11px ui-monospace,monospace;overflow-wrap:anywhere';
+ if(bar)bar.insertAdjacentElement('afterend',status);
+ const report=message=>{status.textContent=message;};
  button.addEventListener('click',()=>{
-  const raw=window.__NEXO_RAW_MEMORY_EXPORT__;
-  if(typeof raw!=='string'||!raw.length){
-   alert('No se encontró la clave nexo.memory.v1 al iniciar esta pantalla. No se modificó ningún dato.');
-   return;
-  }
-  let parsed=null,historyRows=null,parseError=null;
-  try{parsed=JSON.parse(raw);historyRows=Array.isArray(parsed?.history)?parsed.history:null;}
-  catch(error){parseError=String(error&&error.message||error);}
-  const payload={
-   format:'NEXO_HISTORY_RAW_EXPORT_V1',
-   exportedAt:new Date().toISOString(),
-   sourceKey:'nexo.memory.v1',
-   capture:'raw localStorage value captured before NEXO startup scripts',
-   history:historyRows,
-   rawState:raw,
-   parseError
-  };
-  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
-  const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-  anchor.href=url;anchor.download='NEXO_HISTORIAL_ORIGINAL_'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
-  document.body.appendChild(anchor);anchor.click();anchor.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  try{
+   button.disabled=true;
+   report('LEYENDO MEMORIA ORIGINAL…');
+   const raw=window.__NEXO_RAW_MEMORY_EXPORT__;
+   if(typeof raw!=='string'||!raw.length){
+    report('No se capturó la memoria al iniciar. No se modificó ningún dato.');
+    return;
+   }
+   let parsed=null,historyRows=null,parseError=null;
+   try{parsed=JSON.parse(raw);historyRows=Array.isArray(parsed?.history)?parsed.history:null;}
+   catch(error){parseError=String(error&&error.message||error);}
+   const payload={
+    format:'NEXO_HISTORY_RAW_EXPORT_V1',
+    exportedAt:new Date().toISOString(),
+    sourceKey:'nexo.memory.v1',
+    capture:'raw localStorage value captured before NEXO startup scripts',
+    history:historyRows,
+    rawState:raw,
+    parseError
+   };
+   const json=JSON.stringify(payload,null,2);
+   const filename='NEXO-respaldo-HISTORIAL-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+   if(window.AndroidApp&&typeof window.AndroidApp.saveBackup==='function'){
+    const accepted=window.AndroidApp.saveBackup(json,filename);
+    if(!accepted)throw new Error('Android no pudo abrir el selector de guardado.');
+    report('Elegí dónde guardar el JSON en la ventana de Android.');
+   }else{
+    const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+    const url=URL.createObjectURL(blob),anchor=document.createElement('a');
+    anchor.href=url;anchor.download=filename;document.body.appendChild(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    report('Se inició la descarga del JSON. Comprobá que se haya guardado.');
+   }
+  }catch(error){report('ERROR AL EXPORTAR: '+String(error&&error.message||error));}
+  finally{button.disabled=false;}
  });
 })();
 </script>
