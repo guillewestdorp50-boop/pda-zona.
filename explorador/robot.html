@@ -403,7 +403,7 @@ body.nexo-auth-locked #shell{visibility:hidden!important;pointer-events:none!imp
 </script>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
-<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span><button id="localModelBtn" type="button">INSTALAR IA LOCAL</button></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
+<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span><button id="localModelBtn" type="button">DESCARGAR IA LOCAL · 920 MB</button></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div id="voicePicker" role="dialog" aria-modal="true" aria-label="Selector de voz de NEXO">
  <div id="voicePanel">
   <h2>SELECCIÓN DE VOZ · NEXO</h2>
@@ -476,6 +476,8 @@ if(localModelBtn){
  localModelBtn.addEventListener('click',async()=>{
   const current=localModelStatus();
   if(current&&current.ready){localModelBtn.textContent='IA LOCAL LISTA';addMessage('El modelo local ya está instalado. NEXO puede usarlo sin conexión.','bot');return;}
+  if(current&&!current.compatibleNow)addMessage('Aviso: este teléfono no tiene ahora los 1,9 GB de RAM libre que NEXO exige para intentar iniciar el modelo. Podés instalarlo, pero quizá no pueda ejecutarlo.','bot');
+  addMessage('La descarga inicial ocupa aproximadamente 920 MB. Conviene usar Wi-Fi.','bot');
   localModelBtn.disabled=true;localModelBtn.textContent='PREPARANDO…';
   try{
    await callNexoLocalAi('downloadModel');
@@ -483,7 +485,7 @@ if(localModelBtn){
    connection.textContent='NÚCLEO IA · LOCAL LISTO';
    addMessage('Modelo local descargado y verificado. NEXO ya tiene un motor de conversación en este teléfono.','bot');
   }catch(error){
-   localModelBtn.textContent='REINTENTAR IA LOCAL';
+   localModelBtn.textContent='REINTENTAR · 920 MB';
    addMessage('No se pudo instalar la IA local: '+(error.message||'error de descarga.'),'bot');
   }finally{localModelBtn.disabled=false;}
  });
