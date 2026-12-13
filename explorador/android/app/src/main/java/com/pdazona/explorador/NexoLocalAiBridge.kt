@@ -173,15 +173,18 @@ Respondé de forma conversacional, preferentemente breve, y sin cerrar con pregu
             conversation = null
             try { engine?.close() } catch (_: Exception) {}
             engine = null
+            executor.shutdown()
         }
     }
 
     private fun progress(name: String, bytes: Long) {
         val safeName = JSONObject.quote(name)
         activity.runOnUiThread {
-            webView.evaluateJavascript(
-                "if(window.onNexoLocalAiProgress){window.onNexoLocalAiProgress($safeName,$bytes,$MODEL_BYTES);}", null
-            )
+            try {
+                webView.evaluateJavascript(
+                    "if(window.onNexoLocalAiProgress){window.onNexoLocalAiProgress($safeName,$bytes,$MODEL_BYTES);}", null
+                )
+            } catch (_: Exception) {}
         }
     }
 
@@ -190,9 +193,11 @@ Respondé de forma conversacional, preferentemente breve, y sin cerrar con pregu
         val safeName = JSONObject.quote(name)
         val safeMessage = JSONObject.quote(message)
         activity.runOnUiThread {
-            webView.evaluateJavascript(
-                "if(window.onNexoLocalAiResult){window.onNexoLocalAiResult($safeName,$ok,$safeMessage);}", null
-            )
+            try {
+                webView.evaluateJavascript(
+                    "if(window.onNexoLocalAiResult){window.onNexoLocalAiResult($safeName,$ok,$safeMessage);}", null
+                )
+            } catch (_: Exception) {}
         }
     }
 }
