@@ -187,7 +187,7 @@ test("NEXO archive imports memory, individual conversations and encyclopedia JSO
   assert.match(html, /await importNexoBackup\(file\)/);
   assert.doesNotMatch(html, /history:history\.slice\(-2000\)/);
   assert.doesNotMatch(html, /content:String\(m\.content\|\|""\)\.slice\(0,2500\)/);
-  assert.doesNotMatch(html, /content:String\(item\.content\|\|'\'\)\.slice\(0,2200\)/);
+  assert.doesNotMatch(html, /content:String\\(item\\.content\\|\\|''\\)\\.slice\\(0,2200\\)/);
 });
 
 test("typed chat sends the complete local history and retrieval from the complete local archive", async () => {
