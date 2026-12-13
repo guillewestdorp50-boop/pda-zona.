@@ -1,0 +1,4 @@
+NEXO Windows 1.0.219
+
+Release channel: Windows x64 only.
+Android branch and Android releases are independent and unchanged.
