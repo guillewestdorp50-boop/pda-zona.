@@ -296,3 +296,24 @@ test("historical retrieval reaches old records, returns broad context and preser
   assert.match(recall, /ARCHIVO HISTÓRICO COMPLETO CONSULTADO/);
   assert.ok(recall.length <= 10500);
 });
+
+
+test("chat endpoint forwards every supplied conversation message instead of truncating to the last 16", async () => {
+  let received = [];
+  const history = Array.from({length: 30}, (_, index) => ({
+    role: index % 2 === 0 ? "user" : "assistant",
+    content: index === 0 ? "MENSAJE INICIAL QUE DEBE LLEGAR AL NÚCLEO" : "Conversación número " + index
+  }));
+  history[history.length - 1] = user("¿Qué recordás de todo esto?");
+  const response = await worker.fetch(new Request("https://nexo.test/api/chat", {
+    method: "POST",
+    headers: {"Content-Type":"application/json","CF-Connecting-IP":"test-full-history-chat"},
+    body: JSON.stringify({messages:history, profile:{name:"Guille",onboardingDone:true}, memorySummary:"", memoryMatches:""})
+  }), {AI:{run:async (_model, input) => { received = input.messages; return {response:"Recibí el historial completo."}; }}});
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.reply, "Recibí el historial completo.");
+  assert.equal(received.length, 31);
+  assert.match(received[1].content, /MENSAJE INICIAL QUE DEBE LLEGAR AL NÚCLEO/);
+  assert.match(received[30].content, /¿Qué recordás de todo esto/);
+});
