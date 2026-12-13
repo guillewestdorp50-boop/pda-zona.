@@ -1212,7 +1212,7 @@ public class MainActivity extends Activity {
                 HttpURLConnection connection = null;
                 JSONObject result = new JSONObject();
                 try {
-                    URL url = new URL("https://api.github.com/repos/guillewestdorp50-boop/pda-zona./contents/explorador/update-manifest.json?ref=exploradores-robot-lab&nocache=" + System.currentTimeMillis());
+                    URL url = new URL("https://raw.githubusercontent.com/guillewestdorp50-boop/pda-zona./exploradores-robot-lab/explorador/update-manifest.json?nocache=" + System.currentTimeMillis());
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setRequestMethod("GET");
                     connection.setConnectTimeout(8000);
@@ -1221,7 +1221,7 @@ public class MainActivity extends Activity {
                     connection.setRequestProperty("Cache-Control", "no-cache");
                     connection.setRequestProperty("Pragma", "no-cache");
                     connection.setRequestProperty("If-Modified-Since", "0");
-                    connection.setRequestProperty("Accept", "application/vnd.github.raw");
+                    connection.setRequestProperty("Accept", "application/json");
                     connection.setRequestProperty("User-Agent", "Exploradores-Android-Updater");
                     int code = connection.getResponseCode();
                     if (code != HttpURLConnection.HTTP_OK) {
@@ -1241,14 +1241,6 @@ public class MainActivity extends Activity {
                         while ((line = reader.readLine()) != null) body.append(line);
                     }
                     String manifestText = body.toString();
-                    // GitHub puede responder el contenido raw o el sobre JSON de Contents API.
-                    if (manifestText.trim().startsWith("{")) {
-                        JSONObject apiEnvelope = new JSONObject(manifestText);
-                        if (apiEnvelope.has("content") && "base64".equalsIgnoreCase(apiEnvelope.optString("encoding", ""))) {
-                            byte[] decoded = Base64.decode(apiEnvelope.getString("content").replaceAll("\\s", ""), Base64.DEFAULT);
-                            manifestText = new String(decoded, StandardCharsets.UTF_8);
-                        }
-                    }
                     JSONObject manifest = new JSONObject(manifestText);
                     JSONArray source = manifest.optJSONArray("releases");
                     if (source == null) throw new Exception("El manifiesto de actualizaciones no contiene versiones.");
