@@ -20,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verificar sintaxis del servicio visual
+        working-directory: nexo-windows/vision-worker
+        run: node --check worker.js
       - name: Deploy isolated NEXO Windows vision Worker
         uses: cloudflare/wrangler-action@v4
         with:
