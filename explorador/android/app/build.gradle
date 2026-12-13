@@ -17,7 +17,10 @@
 // NEXO 1.0.224: importar respaldo histórico RAW y mostrarlo en el canal principal.
 // NEXO 1.0.225: cargar automáticamente todos los chats Android guardados en el canal principal.
 // NEXO 1.0.226: mostrar y verificar historial recuperado en el chat principal. [publish]
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
 
 android {
     namespace 'com.pdazona.explorador'
@@ -29,6 +32,16 @@ android {
         targetSdk 35
         versionCode 229
         versionName '1.0.228'
+        manifestPlaceholders = [appLabel: 'NEXO']
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
     }
 
     signingConfigs {
@@ -50,6 +63,13 @@ android {
     }
 
     buildTypes {
+        localAiDebug {
+            initWith debug
+            applicationIdSuffix '.localai'
+            versionNameSuffix '-localai'
+            manifestPlaceholders = [appLabel: 'NEXO LOCAL IA']
+            matchingFallbacks = ['debug']
+        }
         release {
             minifyEnabled false
             if (System.getenv('EXPLORER_KEYSTORE_PATH')) {
@@ -78,6 +98,7 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.78.1'
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.19.1'
 }
 // [publish] Compatibilidad de importación de respaldos JSON NEXO.
 // Marcador de publicación estable: importación de respaldos JSON NEXO.

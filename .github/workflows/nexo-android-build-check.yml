@@ -39,4 +39,11 @@ jobs:
           gradle-version: "8.9"
       - name: Compilar APK de verificación
         working-directory: explorador/android
-        run: gradle --no-daemon --build-cache --console=plain :app:assembleDebug
+        run: gradle --no-daemon --build-cache --console=plain :app:assembleDebug :app:assembleLocalAiDebug
+      - name: Publicar APK experimental como artefacto de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexo-local-ai-side-by-side
+          path: explorador/android/app/build/outputs/apk/localAiDebug/app-localAiDebug.apk
+          if-no-files-found: error
+          retention-days: 7

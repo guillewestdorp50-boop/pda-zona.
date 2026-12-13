@@ -59,6 +59,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
+    private NexoLocalAiBridge nexoLocalAiBridge;
     private static final int REQUEST_CREATE_NEXO_BACKUP = 9402;
     private static final int REQUEST_OPEN_NEXO_BACKUP = 9403;
     private ValueCallback<Uri[]> pendingNexoBackupPicker;
@@ -272,6 +273,8 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new SpeechBridge(), "AndroidSpeech");
         webView.addJavascriptInterface(new AudioBridge(), "AndroidAudio");
         webView.addJavascriptInterface(new AppBridge(), "AndroidApp");
+        nexoLocalAiBridge = new NexoLocalAiBridge(this, webView);
+        webView.addJavascriptInterface(nexoLocalAiBridge, "AndroidLocalAI");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
         webView.addJavascriptInterface(new ControlBridge(), "AndroidControl");
         webView.setWebChromeClient(new WebChromeClient() {
@@ -1315,8 +1318,11 @@ public class MainActivity extends Activity {
         if (downloadReceiver != null) {
             try { unregisterReceiver(downloadReceiver); } catch (Exception ignored) {}
         }
+        if (nexoLocalAiBridge != null) { nexoLocalAiBridge.close(); nexoLocalAiBridge = null; }
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidSpeech");
+            webView.removeJavascriptInterface("AndroidApp");
+            webView.removeJavascriptInterface("AndroidLocalAI");
             webView.removeJavascriptInterface("AndroidAudio");
             webView.removeJavascriptInterface("AndroidUpdater");
             webView.removeJavascriptInterface("AndroidControl");
