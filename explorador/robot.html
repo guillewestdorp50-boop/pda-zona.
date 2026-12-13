@@ -1203,7 +1203,7 @@ async function sendToNexo(text){
  pendingConversationFile='';history.push({role:'user',content:text});saveNexoState();pendingConversationFile=saveConversationFile(text,'');
  try{
   const localStatus=localModelStatus();
-  const controlIntent=isNexoTvControlReady()&&/(\\b(tv|tele|televisor|canal|youtube|netflix|pluto|spotify)\\b|volumen|sub[ií]r? el volumen|baj[aá]r? el volumen|silenci[aá]|encend[eé]|apag[aá]|cambi[aá]r? de canal|abr[ií]r? (youtube|netflix|pluto|spotify)|busc[aá]r? en (youtube|netflix|pluto)|pon[eé]r? (youtube|netflix|pluto|spotify))/i.test(text);
+  const controlIntent=isNexoTvControlReady()&&/(\b(tv|tele|televisor|canal|youtube|netflix|pluto|spotify)\b|volumen|sub[ií]r? el volumen|baj[aá]r? el volumen|silenci[aá]|encend[eé]|apag[aá]|cambi[aá]r? de canal|abr[ií]r? (youtube|netflix|pluto|spotify)|busc[aá]r? en (youtube|netflix|pluto)|pon[eé]r? (youtube|netflix|pluto|spotify))/i.test(text);
   if(localStatus&&localStatus.ready&&!controlIntent){
    try{
     const localStarted=performance.now();
