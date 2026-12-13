@@ -40,3 +40,21 @@ jobs:
           CODE=$(curl -sS -o chispa.glb -w "%{http_code}" "$URL")
           test "$CODE" = "200"
           test "$(wc -c < chispa.glb)" -gt 10000
+      - name: Verify complete voice transcription and reply
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak
+          espeak -v es -w voice.wav "Hola, esta es una prueba de voz de NEXO."
+          test "$(wc -c < voice.wav)" -gt 1500
+          URL="https://nexo-api-core.guillewestdorp50.workers.dev/api/voice"
+          curl -fsS -X POST \
+            -F "audio=@voice.wav;type=audio/wav" \
+            -F "installId=00000000-0000-0000-0000-000000000000" \
+            -F 'messages=[]' -F 'profile={}' -F 'memorySummary=' \
+            -F 'memoryArchive=[]' -F 'encyclopediaArchive=[]' -F 'pet={}' \
+            -F 'simulationMode=false' -F 'controlAvailable=false' \
+            -F 'controlCapabilities=[]' -F 'controlVolume=null' -F 'activeTvApp=' \
+            "$URL" -o voice.json
+          jq -e '.ok == true and (.transcript | type == "string" and length > 0) and (.reply | type == "string" and length > 0)' voice.json
