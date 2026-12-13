@@ -619,7 +619,7 @@ async function importNexoBackup(file){
   if(profile[key]===undefined||profile[key]===null||profile[key]==='')profile[key]=incoming.profile[key];
  });
  const summaries=[incoming.memorySummary,memorySummary].map(x=>String(x||'').trim()).filter(Boolean);
- memorySummary=[...new Set(summaries)].join('\\n\\n[CONTINUIDAD IMPORTADA]\\n\\n');
+ memorySummary=[...new Set(summaries)].join('\n\n[CONTINUIDAD IMPORTADA]\n\n');
  memoryMessageCount=Math.max(memoryMessageCount,Number(incoming.memoryMessageCount)||0);
  const db=await openAudioDatabase();
  await new Promise((resolve,reject)=>{
