@@ -591,19 +591,38 @@ async function exportNexoBackup(){
   addMessage('No se pudo crear el respaldo: '+(error.message||'error de almacenamiento local')+'.','bot');
  }finally{button.disabled=false;button.textContent='RESPALDAR JSON';}
 }
+function normalizeNexoBackupState(backup){
+ const parseObject=value=>{
+  if(typeof value==='string'&&value.trim()){try{value=JSON.parse(value);}catch(e){return null;}}
+  return value&&typeof value==='object'&&!Array.isArray(value)?value:null;
+ };
+ const defaults={profile:{},memorySummary:'',memoryMessageCount:0};
+ if(backup.format==='NEXO_MEMORY_BACKUP'&&backup.schemaVersion===1){
+  // Restauraciones oficiales antiguas guardan el estado bajo "state";
+  // el respaldo grande compatible guarda ese mismo estado bajo "rawState".
+  const state=parseObject(backup.rawState)||parseObject(backup.state)||{};
+  const history=Array.isArray(backup.history)?backup.history:(Array.isArray(state.history)?state.history:[]);
+  return {...state,...defaults,profile:parseObject(state.profile)||{},memorySummary:typeof state.memorySummary==='string'?state.memorySummary:'',memoryMessageCount:Number(state.memoryMessageCount)||0,history};
+ }
+ if(backup.format==='NEXO_HISTORY_RAW_EXPORT_V1'){
+  const state=parseObject(backup.rawState)||{};
+  return {...state,...defaults,profile:parseObject(state.profile)||{},memorySummary:typeof state.memorySummary==='string'?state.memorySummary:'',memoryMessageCount:Number(state.memoryMessageCount)||0,history:Array.isArray(backup.history)?backup.history:(Array.isArray(state.history)?state.history:[])};
+ }
+ if(backup.format==='NEXO_CONVERSATION_V1'&&Array.isArray(backup.messages))return {...defaults,history:backup.messages};
+ if(Array.isArray(backup.history))return {...defaults,...backup,profile:parseObject(backup.profile)||{},memorySummary:typeof backup.memorySummary==='string'?backup.memorySummary:'',memoryMessageCount:Number(backup.memoryMessageCount)||0};
+ return null;
+}
 async function importNexoBackup(file){
  const raw=await file.text(),backup=JSON.parse(raw);
  if(!backup||typeof backup!=='object')throw new Error('El archivo JSON no contiene un respaldo válido.');
  let incoming=null;
  let audioSource=[];
  if(backup.format==='NEXO_ENCYCLOPEDIA_V1'&&backup.data&&window.NexoEncyclopediaImportData){const result=window.NexoEncyclopediaImportData(backup.data);addMessage('Enciclopedia incorporada: '+result.entries+' registros y '+result.reports+' informes. NEXO ya puede consultarlos.','bot');return;
- }else if(backup.format==='NEXO_CONVERSATION_V1'&&Array.isArray(backup.messages)){incoming={history:backup.messages,profile:{},memorySummary:'',memoryMessageCount:0};
- }else if(backup.format==='NEXO_MEMORY_BACKUP'&&backup.schemaVersion===1){incoming=backup.state;audioSource=Array.isArray(backup.audioMessages)?backup.audioMessages:[];
- }else if(backup.format==='NEXO_HISTORY_RAW_EXPORT_V1'){
-  let rawState=backup.rawState;if(typeof rawState==='string'&&rawState.trim()){try{rawState=JSON.parse(rawState);}catch(e){rawState=null;}}
-  if(!rawState||typeof rawState!=='object')rawState={};incoming={...rawState,history:Array.isArray(backup.history)?backup.history:(Array.isArray(rawState.history)?rawState.history:[]),profile:rawState.profile&&typeof rawState.profile==='object'?rawState.profile:{},memorySummary:typeof rawState.memorySummary==='string'?rawState.memorySummary:'',memoryMessageCount:Number(rawState.memoryMessageCount)||0};
- }else if(Array.isArray(backup.history)){incoming={history:backup.history,profile:backup.profile&&typeof backup.profile==='object'?backup.profile:{},memorySummary:typeof backup.memorySummary==='string'?backup.memorySummary:'',memoryMessageCount:Number(backup.memoryMessageCount)||0};
- }else throw new Error('Formato no reconocido. Se admiten respaldos de memoria, conversaciones individuales, exportaciones históricas y Enciclopedia NEXO.');
+ }else if(backup.format==='NEXO_MEMORY_BACKUP'&&backup.schemaVersion===1){incoming=normalizeNexoBackupState(backup);audioSource=Array.isArray(backup.audioMessages)?backup.audioMessages:[];
+ }else{
+  incoming=normalizeNexoBackupState(backup);
+ }
+ if(!incoming)throw new Error('Formato no reconocido. Se admiten respaldos NEXO_MEMORY_BACKUP (state o rawState), conversaciones individuales, exportaciones históricas y Enciclopedia NEXO.');
  if(!incoming||!Array.isArray(incoming.history)||!incoming.history.length)throw new Error('El respaldo no contiene mensajes de conversación.');
  if(!incoming.profile||typeof incoming.profile!=='object')incoming.profile={};
  if(typeof incoming.memorySummary!=='string')incoming.memorySummary='';
