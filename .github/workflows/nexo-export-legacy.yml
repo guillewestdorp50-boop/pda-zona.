@@ -13,6 +13,78 @@ permissions:
 jobs:
   export:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Confirm migration runner
-        run: echo "Legacy D1 export runner ready"
+      - name: Export legacy D1 without exposing user data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database"
+          DBS=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API?per_page=100")
+          DB_ID=$(jq -er '.result[] | select(.name=="nexo-accounts") | .uuid' <<< "$DBS" | head -n1)
+          test -n "$DB_ID"
+          EXPORT_URL="$API/$DB_ID/export"
+          AUTH=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+          RESPONSE=$(curl -fsS -X POST "${AUTH[@]}" -d '{"output_format":"polling","dump_options":{"compatibility":"d1","no_schema":true}}' "$EXPORT_URL")
+          STATUS=$(jq -r '.result.status // empty' <<< "$RESPONSE")
+          BOOKMARK=$(jq -r '.result.at_bookmark // empty' <<< "$RESPONSE")
+          for attempt in $(seq 1 120); do
+            if [ "$STATUS" = "complete" ]; then break; fi
+            if [ "$STATUS" = "error" ]; then jq -r '.result.error // "D1 export failed"' <<< "$RESPONSE"; exit 1; fi
+            test -n "$BOOKMARK"
+            sleep 3
+            RESPONSE=$(curl -fsS -X POST "${AUTH[@]}" -d "$(jq -nc --arg b "$BOOKMARK" '{output_format:"polling",current_bookmark:$b}')" "$EXPORT_URL")
+            STATUS=$(jq -r '.result.status // empty' <<< "$RESPONSE")
+          done
+          test "$STATUS" = "complete"
+          SIGNED_URL=$(jq -er '.result.result.signed_url' <<< "$RESPONSE")
+          curl -fsS "$SIGNED_URL" -o nexo-legacy-data.sql
+          test -s nexo-legacy-data.sql
+          python3 -m pip install --quiet cryptography
+          cat > migration_public.pem <<'PUBKEY'
+-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwycg1bGBoHGNOLQ49VdK
+y2zE9UOUvJXXsKrGyGlJQor0uIgjQCxal+4q9290a6Qsr2bN9zFAc6g0ZGhX5j71
+yE77L3Kfb7v7LBHavdFDMgRKElUZ4En/AR13n3xJBq/GUVLo7Fxy412OKfmQVJfv
+NZJV0Zh1xOEc86GCmy1ah2JIS7ug3gcgxTumw0NXsVzca6xctCf3NvTNmO+noGZT
+3Ma/Gdx/9Y5V2/62fNC62QKzgbktbxIHaH5VsWUrdHYgnu3/DuHICSgXLZzIR2TI
+XYX3bSlAI9d59vm+ip8C8XvgEyZpBiXPg2D742MW+O63mK66MJpQzvpHA3Z/kJG3
+QHOKuTQxBS7jtztMYVQiuXHu5HihJ9RBfoj+E++Zbl+jok2RqfDeiupxSc/e0UtE
+oQJByHcWjqlr1pnRx21zE2TAMY26Gj+gSeF7xVAlwhS87r5JO5+Dovtd9PWdhxg7
+r5W+ECkJ4UrxMLA1bJd2DRlnFDIQDpmq9YPzyBtwarcvAgMBAAE=
+-----END PUBLIC KEY-----
+PUBKEY
+          python3 - <<'PY'
+          import os, pathlib, hashlib
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          from cryptography.hazmat.primitives import hashes, serialization
+          from cryptography.hazmat.primitives.asymmetric import padding
+          data = pathlib.Path("nexo-legacy-data.sql").read_bytes()
+          key = AESGCM.generate_key(bit_length=256)
+          nonce = os.urandom(12)
+          encrypted = nonce + AESGCM(key).encrypt(nonce, data, b"NEXO-legacy-D1-export-v1")
+          public = serialization.load_pem_public_key(pathlib.Path("migration_public.pem").read_bytes())
+          wrapped = public.encrypt(key, padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA256()), algorithm=hashes.SHA256(), label=b"NEXO-legacy-D1-key-v1"))
+          pathlib.Path("nexo-legacy-data.sql.enc").write_bytes(encrypted)
+          pathlib.Path("nexo-legacy-key.bin.enc").write_bytes(wrapped)
+          pathlib.Path("SHA256SUMS").write_text(hashlib.sha256(encrypted).hexdigest()+"  nexo-legacy-data.sql.enc\n"+hashlib.sha256(wrapped).hexdigest()+"  nexo-legacy-key.bin.enc\n")
+          pathlib.Path("export-info.txt").write_text("Encrypted D1 data export; schema omitted; database=nexo-accounts.\n")
+          pathlib.Path("nexo-legacy-data.sql").unlink()
+          pathlib.Path("migration_public.pem").unlink()
+          PY
+      - name: Publish encrypted transfer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexo-legacy-d1-encrypted
+          path: |
+            nexo-legacy-data.sql.enc
+            nexo-legacy-key.bin.enc
+            SHA256SUMS
+            export-info.txt
+          if-no-files-found: error
+          retention-days: 1
