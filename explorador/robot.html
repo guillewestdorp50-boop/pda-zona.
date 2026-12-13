@@ -872,9 +872,9 @@ function buildNexoMemoryRecall(query){
  const phrase=normalize(query),terms=[...new Set(phrase.split(' ').filter(word=>word.length>=3&&!stop.has(word)))];if(!terms.length)return '';
  const rows=[];(Array.isArray(history)?history:[]).forEach((item,index)=>{if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;const source=normalize(item.content),tokens=new Set(source.split(' '));let score=phrase.length>=5&&source.includes(phrase)?20:0;for(const term of terms)score+=tokens.has(term)?4:source.includes(term)?1:0;if(terms.length>1&&terms.every(term=>source.includes(term)))score+=8;if(item.role==='user')score+=2;if(score>0)rows.push({index,score,role:item.role});});
  rows.sort((a,b)=>b.score-a.score||(b.role==='user'?1:0)-(a.role==='user'?1:0)||a.index-b.index);const indexes=new Set();rows.slice(0,18).forEach(row=>{for(let i=Math.max(0,row.index-2);i<=Math.min(history.length-1,row.index+2);i++)indexes.add(i);});for(let i=Math.max(0,history.length-4);i<history.length;i++)indexes.add(i);
- let output='ARCHIVO HISTÓRICO COMPLETO CONSULTADO · conversaciones locales y coincidencias relevantes. No inventes recuerdos que no figuren aquí:\\n';
+ let output='ARCHIVO HISTÓRICO COMPLETO CONSULTADO · conversaciones locales y coincidencias relevantes. No inventes recuerdos que no figuren aquí:\n';
  [...indexes].sort((a,b)=>a-b).forEach(index=>{const item=history[index];if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;const line='['+index+' · '+(item.role==='user'?'OPERADOR':'NEXO')+'] '+item.content.replace(/\s+/g,' ').trim();if(output.length+line.length+1<=10500)output+=line+'\n';});
- if(typeof window.NexoEncyclopediaRecall==='function'){const encyclopedia=window.NexoEncyclopediaRecall(query);if(encyclopedia)output+='\\nARCHIVO DE ENCICLOPEDIA NEXO (registros e informes):\\n'+encyclopedia;}
+ if(typeof window.NexoEncyclopediaRecall==='function'){const encyclopedia=window.NexoEncyclopediaRecall(query);if(encyclopedia)output+='\nARCHIVO DE ENCICLOPEDIA NEXO (registros e informes):\n'+encyclopedia;}
  return output.trim();
 }
 async function updateLongTermMemory(){
