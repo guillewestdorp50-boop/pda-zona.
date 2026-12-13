@@ -190,6 +190,15 @@ test("NEXO archive imports memory, individual conversations and encyclopedia JSO
   assert.doesNotMatch(html, /content:String\(item\.content\|\|''\)\.slice\(0,2200\)/);
 });
 
+test("voice core receives encyclopedia archive records for semantic recall", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("./worker.js", import.meta.url), "utf8");
+  assert.match(html, /NexoEncyclopediaGetRecallArchive/);
+  assert.match(html, /encyclopediaArchive/);
+  assert.match(worker, /form\.get\("encyclopediaArchive"\)/);
+  assert.match(worker, /retrieveMemoryContext\(transcript, \[\.\.\.\(Array\.isArray\(memoryArchive\)/);
+});
+
 test("typed chat sends the complete local history and retrieval from the complete local archive", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   assert.match(html, /memoryMatches:buildNexoMemoryRecall\(text\)/);
