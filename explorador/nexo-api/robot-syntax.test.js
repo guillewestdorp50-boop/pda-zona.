@@ -111,8 +111,8 @@ test("same visible version can receive a newer signed Android build revision", a
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../../.github/workflows/exploradores-apk.yml", import.meta.url), "utf8");
-  assert.match(gradle, /versionCode 227/);
-  assert.match(gradle, /versionName '1.0.226'/);
+  assert.match(gradle, /versionCode 228/);
+  assert.match(gradle, /versionName '1.0.227'/);
   assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
   assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
   assert.match(java, /content\.getBytes\(StandardCharsets\.UTF_8\)\.length > 100L \* 1024L \* 1024L/);
@@ -168,10 +168,19 @@ test("all saved Android conversations are automatically loaded into the primary 
 
 test("recovered Android history is visibly rendered in the primary chat and starts at the history marker", async () => {
  const html=await readFile(new URL("../robot.html",import.meta.url),"utf8");
- const recovery=html.slice(html.indexOf("async function recoverSavedAndroidChats"),html.indexOf("document.getElementById('backupBtn')"));
+ const recovery=html.slice(html.indexOf("async function recoverSavedAndroidChats"),html.indexOf("function bindRecoverSavedChatsButton"));
  assert.match(recovery,/messagesEl\.querySelectorAll\('\.msg'\)/);
  assert.match(recovery,/className='history-recovery-marker'/);
  assert.match(recovery,/messagesEl\.insertBefore\(marker,messagesEl\.firstChild\)/);
  assert.match(recovery,/messagesEl\.scrollTop=0/);
  assert.match(recovery,/burbujas comprobadas dentro del chat principal/);
+});
+
+test("typed chat sends bounded recent turns plus retrieval from the complete local archive", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  assert.match(html, /memoryMatches:buildNexoMemoryRecall\(text\)/);
+  assert.match(html, /messages:history\.slice\(-16\)\.map/);
+  assert.match(html, /rows\.slice\(0,12\)/);
+  assert.match(html, /history\.length-4/);
+  assert.match(html, /ARCHIVO HISTÓRICO COMPLETO CONSULTADO/);
 });

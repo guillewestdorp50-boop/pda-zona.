@@ -884,21 +884,22 @@ function buildNexoMemoryRecall(query){
  history.forEach((item,index)=>{
   if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;
   const source=normalize(item.content),tokens=new Set(source.split(' '));
-  let score=phrase.length>=5&&source.includes(phrase)?16:0;
-  for(const term of terms)score+=tokens.has(term)?3:source.includes(term)?1:0;
-  if(terms.length>1&&terms.every(term=>source.includes(term)))score+=6;
+  let score=phrase.length>=5&&source.includes(phrase)?20:0;
+  for(const term of terms)score+=tokens.has(term)?4:source.includes(term)?1:0;
+  if(terms.length>1&&terms.every(term=>source.includes(term)))score+=8;
   if(item.role==='user')score+=2;
   if(score>0)rows.push({index,score,role:item.role});
  });
  if(!rows.length)return '';
- rows.sort((a,b)=>b.score-a.score||((b.role==='user'?1:0)-(a.role==='user'?1:0))||b.index-a.index);
+ rows.sort((a,b)=>b.score-a.score||(b.role==='user'?1:0)-(a.role==='user'?1:0)||a.index-b.index);
  const indexes=new Set();
- rows.slice(0,5).forEach(row=>{for(let i=Math.max(0,row.index-1);i<=Math.min(history.length-1,row.index+1);i++)indexes.add(i);});
- let output='MEMORIA HISTÓRICA RECUPERADA · mensajes originales en orden cronológico:\n';
- [...indexes].sort((a,b)=>a-b).slice(0,15).forEach(index=>{
+ rows.slice(0,12).forEach(row=>{for(let i=Math.max(0,row.index-2);i<=Math.min(history.length-1,row.index+2);i++)indexes.add(i);});
+ for(let i=Math.max(0,history.length-4);i<history.length;i++)indexes.add(i);
+ let output='ARCHIVO HISTÓRICO COMPLETO CONSULTADO · coincidencias relevantes recuperadas del historial íntegro, en orden cronológico. Los índices identifican la posición original; OPERADOR y NEXO distinguen quién escribió cada mensaje. Usá estos recuerdos junto con la conversación reciente y no inventes lo que no figure aquí:\n';
+ [...indexes].sort((a,b)=>a-b).forEach(index=>{
   const item=history[index];if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;
-  const line='['+index+' · '+(item.role==='user'?'OPERADOR':'NEXO')+'] '+item.content.slice(0,1100).replace(/\s+/g,' ').trim();
-  if(output.length+line.length+1<=5000)output+=line+'\n';
+  const line='['+index+' · '+(item.role==='user'?'OPERADOR':'NEXO')+'] '+item.content.slice(0,1400).replace(/\s+/g,' ').trim();
+  if(output.length+line.length+1<=10500)output+=line+'\n';
  });
  return output.trim();
 }
@@ -1143,7 +1144,7 @@ async function sendToNexo(text){
   const requestStartedAt=performance.now();
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,memoryMatches:buildNexoMemoryRecall(text),pet:getActivePetContext(),petActionRequest:chispaAction,activeTvApp:(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})(),simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities(),controlVolume:getNexoControlVolumeInfo()})
+   body:JSON.stringify({messages:history.slice(-16).map(m=>({role:m.role,content:String(m.content||"").slice(0,2500)})),profile,memorySummary,memoryMatches:buildNexoMemoryRecall(text),pet:getActivePetContext(),petActionRequest:chispaAction,activeTvApp:(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})(),simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities(),controlVolume:getNexoControlVolumeInfo()})
   });
   const data=await response.json().catch(()=>({}));
   pending.remove();
