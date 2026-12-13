@@ -1,13 +1,14 @@
 {
   "name": "nexo-windows",
-  "version": "1.0.219",
+  "version": "1.0.220",
   "private": true,
   "description": "NEXO desktop para Windows 10",
   "main": "main.cjs",
   "scripts": {
     "prepare:renderer": "node scripts/stage-renderer.cjs",
     "start": "npm run prepare:renderer && electron .",
-    "dist:win": "npm run prepare:renderer && electron-builder --win nsis --publish never"
+    "dist:win": "npm run prepare:renderer && electron-builder --win nsis --publish never",
+    "check:renderer": "node scripts/check-renderer.cjs"
   },
   "devDependencies": {
     "electron": "^35.0.0",
