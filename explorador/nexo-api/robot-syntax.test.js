@@ -176,6 +176,20 @@ test("recovered Android history is visibly rendered in the primary chat and star
  assert.match(recovery,/burbujas comprobadas dentro del chat principal/);
 });
 
+test("NEXO archive imports memory, individual conversations and encyclopedia JSON formats", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  assert.match(html, /backup\.format==='NEXO_MEMORY_BACKUP'/);
+  assert.match(html, /backup\.format==='NEXO_CONVERSATION_V1'/);
+  assert.match(html, /backup\.format==='NEXO_HISTORY_RAW_EXPORT_V1'/);
+  assert.match(html, /backup\.format==='NEXO_ENCYCLOPEDIA_V1'/);
+  assert.match(html, /window\.NexoEncyclopediaImportData/);
+  assert.match(html, /window\.NexoEncyclopediaRecall/);
+  assert.match(html, /await importNexoBackup\(file\)/);
+  assert.doesNotMatch(html, /history:history\.slice\(-2000\)/);
+  assert.doesNotMatch(html, /content:String\(m\.content\|\|""\)\.slice\(0,2500\)/);
+  assert.doesNotMatch(html, /content:String\(item\.content\|\|'\'\)\.slice\(0,2200\)/);
+});
+
 test("typed chat sends the complete local history and retrieval from the complete local archive", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   assert.match(html, /memoryMatches:buildNexoMemoryRecall\(text\)/);
