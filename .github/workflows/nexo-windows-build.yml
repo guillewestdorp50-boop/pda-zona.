@@ -51,6 +51,7 @@ jobs:
         run: |
           node --check main.cjs
           node --check preload.cjs
+          npm run check:renderer
 
       - name: Compilar instalador Windows x64
         working-directory: D:\\a\\source\\nexo-windows
