@@ -97,7 +97,7 @@ export function retrieveMemoryContext(query, archive) {
     if (score > 0) rows.push({index,score,role:item.role});
   });
   if (!rows.length) return "";
-  rows.sort((a,b) => b.score-a.score || (a.role === "user" ? -1 : 1) || b.index-a.index);
+  rows.sort((a,b) => b.score-a.score || (b.role === "user" ? 1 : 0) - (a.role === "user" ? 1 : 0) || b.index-a.index);
   const indexes = new Set();
   for (const row of rows.slice(0,5)) for (let i=Math.max(0,row.index-1); i<=Math.min(archive.length-1,row.index+1); i++) indexes.add(i);
   let output = "MEMORIA HISTÓRICA RECUPERADA · fuente prioritaria para preguntas sobre el pasado (mensajes en orden original):\n";
