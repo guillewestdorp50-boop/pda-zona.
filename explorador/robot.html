@@ -1072,7 +1072,7 @@ async function sendToNexo(text){
    saveNexoState();
   }
  }
- history.push({role:'user',content:text});saveNexoState();pendingConversationFile=saveConversationFile(text,'');
+ pendingConversationFile='';history.push({role:'user',content:text});saveNexoState();pendingConversationFile=saveConversationFile(text,'');
  try{
   const requestStartedAt=performance.now();
   const response=await fetch(API_BASE+'/api/chat',{
