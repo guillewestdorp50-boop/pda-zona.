@@ -7,8 +7,8 @@ Que NEXO pueda responder sin cuotas de proveedor ni cobros por consulta, ejecuta
 - Integración experimental de LiteRT-LM añadida en esta rama.
 - Puente Android NexoLocalAiBridge.kt: descarga en almacenamiento privado, validación de tamaño y SHA-256, inicialización e inferencia en un executor de fondo.
 - robot.html: botón de instalación del modelo y fallback local cuando falla el Worker remoto.
-- Dependencia fijada: LiteRT-LM Android 0.20.2.
-- Modelo fijado: Qwen3.5-0.8B mixed 4/8-bit, 486.539.264 bytes, SHA-256 61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35, revisión HF 7c656dc9e84b135df6b702e54fbe14a05c67abb8.
+- Dependencia fijada: LiteRT-LM Android 0.19.1.
+- Modelo fijado: Qwen3.5-0.8B int8, 964.657.152 bytes, SHA-256 d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4, revisión HF 7c656dc9e84b135df6b702e54fbe14a05c67abb8.
 - Modelo con licencia Apache-2.0; no se incluye dentro del APK.
 - Aún no hay validación de compilación/inferencia confirmada en un teléfono real. No declarar terminado ni publicar.
 
@@ -22,7 +22,7 @@ Que NEXO pueda responder sin cuotas de proveedor ni cobros por consulta, ejecuta
 7. No enviar conversaciones a proveedores alternativos ni agregar telemetría.
 
 ## Límites de hardware y uso
-- El modelo pesa aproximadamente 464 MiB. La descarga inicial usa datos y requiere espacio libre suficiente.
+- El modelo pesa aproximadamente 920 MiB. La descarga inicial usa datos y requiere espacio libre suficiente.
 - El consumo RAM de inferencia es mayor que el tamaño del archivo. No se puede prometer compatibilidad en todos los teléfonos de 3–4 GB.
 - Se comprueba RAM disponible antes de inicializar; el sistema informa incompatibilidad en vez de forzar una carga con riesgo de cierre.
 - La ejecución consume CPU, batería y puede calentar el teléfono. No tiene límite diario del proveedor, pero no significa recursos físicos infinitos.
