@@ -21,11 +21,11 @@ import java.util.concurrent.Executors
 /** Motor local experimental. Engine y Conversation tienen un único propietario en un executor. */
 class NexoLocalAiBridge(private val activity: Activity, private val webView: WebView) {
     companion object {
-        private const val MODEL_NAME = "Qwen3.5-0.8B_mixed48_h1024.litertlm"
-        private const val MODEL_BYTES = 486539264L
-        private const val MODEL_SHA256 = "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35"
-        private const val MODEL_URL = "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/7c656dc9e84b135df6b702e54fbe14a05c67abb8/Qwen3.5-0.8B_mixed48_h1024.litertlm"
-        private const val MIN_AVAILABLE_RAM = 1500L * 1024L * 1024L
+        private const val MODEL_NAME = "Qwen3.5-0.8B_int8.litertlm"
+        private const val MODEL_BYTES = 964657152L
+        private const val MODEL_SHA256 = "d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4"
+        private const val MODEL_URL = "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/7c656dc9e84b135df6b702e54fbe14a05c67abb8/Qwen3.5-0.8B_int8.litertlm"
+        private const val MIN_AVAILABLE_RAM = 1900L * 1024L * 1024L
         private const val SYSTEM_PROMPT = """
 Sos NEXO, el compañero virtual del operador. Hablás español rioplatense natural, cálido, cercano y directo. Tu identidad es la de un compañero amable, nunca agresivo ni grosero. No inventes recuerdos, acciones ni capacidades.
 Usá el nombre del operador si aparece en el contexto, sin repetirlo en cada respuesta. Chispa es el perro compañero de NEXO; respetá su identidad y no lo presentes como una mascota nueva.
@@ -55,7 +55,7 @@ Respondé de forma conversacional, preferentemente breve, y sin cerrar con pregu
             put("requiredBytes", MODEL_BYTES)
             put("availableRamBytes", info.availMem)
             put("compatibleNow", info.availMem >= MIN_AVAILABLE_RAM)
-            put("runtime", "LiteRT-LM 0.20.2")
+            put("runtime", "LiteRT-LM 0.19.1")
             put("model", MODEL_NAME)
         }.toString()
     }
@@ -69,7 +69,7 @@ Respondé de forma conversacional, preferentemente breve, y sin cerrar con pregu
                 val directory = modelFile.parentFile ?: throw IllegalStateException("No se pudo preparar el almacenamiento privado.")
                 if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("No se pudo crear la carpeta privada del modelo.")
                 if (directory.usableSpace < MODEL_BYTES + 700L * 1024L * 1024L) {
-                    throw IllegalStateException("Se necesitan al menos 1,2 GB libres para descargar y preparar el modelo.")
+                    throw IllegalStateException("Se necesitan al menos 1,6 GB libres para descargar y preparar el modelo.")
                 }
                 val partial = File(directory, MODEL_NAME + ".part")
                 partial.delete()
