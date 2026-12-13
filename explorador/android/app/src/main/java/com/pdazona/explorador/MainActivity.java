@@ -725,6 +725,54 @@ public class MainActivity extends Activity {
                 return target.isFile() && target.length() > 0;
             } catch (Exception error) { return false; }
         }
+
+        @JavascriptInterface public String readSavedConversationFiles() {
+            JSONObject result = new JSONObject();
+            JSONArray files = new JSONArray();
+            int totalFiles = 0;
+            long totalBytes = 0L;
+            boolean truncated = false;
+            try {
+                File base = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                if (base == null) base = new File(getFilesDir(), "Documents");
+                File folder = new File(base, "NEXO/Conversaciones");
+                File[] entries = folder.listFiles((dir, name) -> name != null && name.matches("NEXO_[A-Za-z0-9_-]{1,80}\\\\.json"));
+                if (entries == null) entries = new File[0];
+                java.util.Arrays.sort(entries, Comparator.comparing(File::getName));
+                for (File entry : entries) {
+                    if (!entry.isFile()) continue;
+                    long length = entry.length();
+                    if (length <= 0L || length > 1024L * 1024L) continue;
+                    if (totalFiles >= 5000 || totalBytes + length > 30L * 1024L * 1024L) {
+                        truncated = true;
+                        break;
+                    }
+                    ByteArrayOutputStream buffer = new ByteArrayOutputStream((int) length);
+                    try (FileInputStream input = new FileInputStream(entry)) {
+                        byte[] chunk = new byte[8192];
+                        int read;
+                        while ((read = input.read(chunk)) != -1) buffer.write(chunk, 0, read);
+                    }
+                    JSONObject payload = new JSONObject(buffer.toString("UTF-8"));
+                    if (!"NEXO_CONVERSATION_V1".equals(payload.optString("format")) || !(payload.opt("messages") instanceof JSONArray)) continue;
+                    JSONObject record = new JSONObject();
+                    record.put("filename", entry.getName());
+                    record.put("payload", payload);
+                    files.put(record);
+                    totalFiles++;
+                    totalBytes += length;
+                }
+                result.put("files", files);
+                result.put("totalFiles", totalFiles);
+                result.put("totalBytes", totalBytes);
+                result.put("truncated", truncated);
+            } catch (Exception error) {
+                try { result.put("error", error.getMessage() == null ? "No se pudieron leer las conversaciones guardadas." : error.getMessage()); }
+                catch (Exception ignored) {}
+            }
+            return result.toString();
+        }
+
         @JavascriptInterface public boolean saveBackup(String content, String filename) {
             if (content == null || content.isEmpty()) {
                 return false;
