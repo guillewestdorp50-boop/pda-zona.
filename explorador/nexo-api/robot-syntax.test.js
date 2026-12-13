@@ -86,7 +86,9 @@ test("same visible version can receive a newer signed Android build revision", a
   assert.match(gradle, /versionCode 221/);
   assert.match(gradle, /versionName '1.0.220'/);
   assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
-  assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);\n  assert.match(java, /content\.getBytes\(StandardCharsets\.UTF_8\)\.length > 100L \* 1024L \* 1024L/);\n  assert.match(java, /length > 100L \* 1024L \* 1024L/);
+  assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
+  assert.match(java, /content\.getBytes\(StandardCharsets\.UTF_8\)\.length > 100L \* 1024L \* 1024L/);
+  assert.match(java, /length > 100L \* 1024L \* 1024L/);
   assert.match(html, /getVersionCode\(\)/);
   assert.match(html, /publishedCode > installedCode/);
   assert.match(workflow, /exploradores-v1.0.215-r2/);
