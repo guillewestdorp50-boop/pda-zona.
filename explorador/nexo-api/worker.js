@@ -675,7 +675,7 @@ export default {
 
         const priorMessages = cleanMessages(
           (() => { try { return JSON.parse(String(form.get("messages") || "[]")); } catch { return []; } })(),
-          15,
+          Number.MAX_SAFE_INTEGER,
           3000
         );
         let profile = {};
@@ -685,7 +685,7 @@ export default {
         let memoryArchive = [];
         try {
           const rawArchive = String(form.get("memoryArchive") || "");
-          if (rawArchive.length <= 1_200_000) memoryArchive = JSON.parse(rawArchive);
+          if (rawArchive.length <= 8_000_000) memoryArchive = JSON.parse(rawArchive);
         } catch {}
         const memoryRecall = retrieveMemoryContext(transcript, memoryArchive);
         const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
@@ -732,9 +732,9 @@ export default {
 
     try {
       const raw = await request.text();
-      if (raw.length > 64_000) return json({ error: "El mensaje y su contexto histórico superan el límite seguro." }, 413);
+      if (raw.length > 2_000_000) return json({ error: "El contexto supera el máximo técnico de tamaño de una solicitud." }, 413);
       const body = JSON.parse(raw || "{}");
-      const conversation = cleanMessages(body.messages, 16, 4000);
+      const conversation = cleanMessages(body.messages, Number.MAX_SAFE_INTEGER, 4000);
       const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
       const memorySummary = typeof body.memorySummary === "string" ? body.memorySummary.slice(0, 5000) : "";
       const memoryRecall = getMemoryRecallContext(body.memoryMatches);
