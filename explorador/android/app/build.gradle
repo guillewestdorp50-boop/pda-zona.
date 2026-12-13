@@ -10,7 +10,7 @@
 // NEXO 1.0.215: bloquear la interfaz hasta volver a iniciar sesión.
 // NEXO 1.0.216: recuperación local de todas las conversaciones guardadas en Android.
 // NEXO 1.0.217: reparar activación del botón y lectura de conversaciones guardadas.
-// Publicación de NEXO 1.0.217 [publish]
+// NEXO 1.0.218: selector Android para importar respaldos JSON y combinación no destructiva. [publish]
 plugins { id 'com.android.application' }
 
 android {
@@ -21,8 +21,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 218
-        versionName '1.0.217'
+        versionCode 219
+        versionName '1.0.218'
     }
 
     signingConfigs {
