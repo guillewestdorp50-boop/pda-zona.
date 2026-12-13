@@ -14,7 +14,8 @@
 // NEXO 1.0.220: límite individual de conversaciones elevado a 100 MB. [publish]
 // NEXO 1.0.222: recuperación contextual del historial JSON completo por palabras y frases.
 // NEXO 1.0.224: importar respaldo histórico RAW y mostrarlo en el canal principal.
-// NEXO 1.0.224: publicación estable y verificación final del APK. [publish]
+// NEXO 1.0.225: cargar automáticamente todos los chats Android guardados en el canal principal.
+// NEXO 1.0.225: carga automática de todos los chats guardados. [publish]
 plugins { id 'com.android.application' }
 
 android {
@@ -25,8 +26,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 225
-        versionName '1.0.224'
+        versionCode 226
+        versionName '1.0.225'
     }
 
     signingConfigs {
