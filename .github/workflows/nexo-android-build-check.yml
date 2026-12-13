@@ -40,3 +40,10 @@ jobs:
       - name: Compilar APK de verificación
         working-directory: explorador/android
         run: gradle --no-daemon --build-cache --console=plain :app:assembleDebug
+      - name: Publicar APK experimental como artefacto de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexo-local-ai-debug
+          path: explorador/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
