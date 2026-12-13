@@ -47,5 +47,11 @@ jobs:
       - name: Transfer directly to the new Cloudflare D1
         run: |
           set -euo pipefail
-          curl -fsS -X POST -H "Content-Type: text/plain" --data-binary @nexo-legacy-data.sql "https://nexo-transfer-7f5d3b9a.guillewestdorp50.workers.dev/run"
-          rm -f nexo-legacy-data.sql
+          TRANSFER_URL="https://nexo-transfer-7f5d3b9a.guillewestdorp50.workers.dev/run"
+          for attempt in $(seq 1 30); do
+            CODE=$(curl -sS -o transfer-result.json -w "%{http_code}" -X POST -H "Content-Type: text/plain" --data-binary @nexo-legacy-data.sql "$TRANSFER_URL" || true)
+            if [ "$CODE" = "200" ]; then cat transfer-result.json; rm -f nexo-legacy-data.sql transfer-result.json; exit 0; fi
+            sleep 5
+          done
+          cat transfer-result.json
+          exit 1
