@@ -428,7 +428,7 @@ body.nexo-auth-locked #shell{visibility:hidden!important;pointer-events:none!imp
 (()=>{const overlay=document.getElementById('nexoControlOverlay'),open=document.getElementById('controlOpenBtn'),close=document.getElementById('controlCloseBtn');if(!overlay||!open||!close)return;open.addEventListener('click',()=>{overlay.hidden=false;});close.addEventListener('click',()=>{overlay.hidden=true;});overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.hidden=true;});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!overlay.hidden)overlay.hidden=true;});})();
 </script>
 <script>
-const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
+const API_BASE='https://nexo-api-core.guillewestdorp50.workers.dev';
 const messagesEl=document.getElementById('messages');
 const isMessageTextTarget=target=>!!(target&&target.closest('.msg')&&!target.closest('button,input,img,svg,video,audio'));
 ['contextmenu','selectstart','copy','cut','paste'].forEach(type=>messagesEl.addEventListener(type,event=>{if(isMessageTextTarget(event.target))event.preventDefault();},true));
