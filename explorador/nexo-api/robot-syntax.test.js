@@ -18,7 +18,7 @@ test("all classic inline scripts in robot.html parse without syntax errors", asy
 
 test("typed chat client searches the imported full history before sending a message", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  const match = html.match(/function buildNexoMemoryRecall\\(query\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+  const match = html.match(/function buildNexoMemoryRecall\(query\)\s*\{[\s\S]*?\n\}/);
   assert.ok(match, "buildNexoMemoryRecall should exist");
   const history = [
     {role:"user",content:"Nexo salió otro viaje de 60 kilómetros."},
