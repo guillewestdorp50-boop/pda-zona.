@@ -655,7 +655,11 @@ async function recoverSavedAndroidChats(){
   for(const record of records){
    const payload=record&&record.payload;
    if(!payload||payload.format!=='NEXO_CONVERSATION_V1'||!Array.isArray(payload.messages))continue;
-   const stamp=Date.parse(payload.savedAt||'');
+   let stamp=Date.parse(payload.savedAt||'');
+   if(!Number.isFinite(stamp)){
+    const match=String(record.filename||'').match(/^NEXO_(\\d{4})(\\d{2})(\\d{2})_(\\d{2})(\\d{2})(\\d{2})_/);
+    if(match)stamp=Date.parse(match[1]+'-'+match[2]+'-'+match[3]+'T'+match[4]+':'+match[5]+':'+match[6]);
+   }
    payload.messages.forEach((message,index)=>{
     if(!message||!['user','assistant'].includes(message.role)||typeof message.content!=='string')return;
     imported.push({role:message.role,content:sanitizeNexoText(message.content),timestamp:Number.isFinite(stamp)?stamp+index:0,androidConversationFile:String(record.filename||''),androidMessageIndex:index});
@@ -678,7 +682,10 @@ async function recoverSavedAndroidChats(){
   saveNexoState();
   restoreConversation();
   const total=imported.length;
-  status.textContent='Recuperación completada: '+total+' mensajes originales incorporados desde '+records.length+' archivos. Se conservaron los mensajes locales que no estaban en esos archivos.';
+  const dated=imported.map(x=>x.timestamp).filter(x=>x>0).sort((a,b)=>a-b);
+  const range=dated.length?' · fechas '+new Date(dated[0]).toLocaleDateString('es-AR')+' a '+new Date(dated[dated.length-1]).toLocaleDateString('es-AR'):'';
+  const diagnostics=' · archivos detectados '+Number(result.foundFiles||records.length)+', inválidos '+Number(result.invalidFiles||0)+', vacíos '+Number(result.emptyFiles||0)+', mayores a 5 MB '+Number(result.oversizedFiles||0);
+  status.textContent='Recuperación completada: '+total+' mensajes originales incorporados desde '+records.length+' archivos'+range+'. Se conservaron los mensajes locales que no estaban en esos archivos.'+diagnostics;
   connection.textContent='HISTORIAL LOCAL · '+total+' MENSAJES RECUPERADOS';
  }catch(error){
   status.textContent='No se pudo recuperar el historial: '+(error.message||'error de lectura')+'. No se borró ningún mensaje.';
