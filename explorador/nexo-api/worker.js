@@ -122,10 +122,10 @@ function getMemoryRecallContext(value) {
   return ["", "REGLA PRIORITARIA DE MEMORIA: estos mensajes provienen del historial real guardado del operador. Si contienen datos que responden a la pregunta actual, DEBÉS usarlos como recuerdo factual. No digas que no recordás, que tu memoria no lo menciona ni pidas que te lo repitan cuando el dato aparece aquí. Diferenciá lo que dijo el operador de lo que respondiste vos. No inventes detalles ausentes.", recall, "Respondé primero al tema recordado con naturalidad y continuidad. No cierres con una pregunta innecesaria."].join("\n");
 }
 
-function cleanMessages(input, contentLimit) {
+function cleanMessages(input) {
   return (Array.isArray(input) ? input : [])
     .filter(m => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string")
-    .map(m => ({ role: m.role, content: m.content.slice(0, contentLimit) }));
+    .map(m => ({ role: m.role, content: m.content }));
 }
 
 function detectVoicePetAction(transcript) {
@@ -610,7 +610,7 @@ export default {
         const raw = await request.text();
         if (raw.length > 32_000) return json({ error: "La memoria enviada es demasiado extensa." }, 413);
         const body = JSON.parse(raw || "{}");
-        const messages = cleanMessages(body.messages, 900);
+        const messages = cleanMessages(body.messages);
         const currentMemory = typeof body.currentMemory === "string" ? sanitizeNexoReply(body.currentMemory).slice(0, 5000) : "";
         const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
         const memoryInput = [
@@ -676,7 +676,6 @@ export default {
 
         const priorMessages = cleanMessages(
           (() => { try { return JSON.parse(String(form.get("messages") || "[]")); } catch { return []; } })(),
-          3000
         );
         let profile = {};
         try { profile = JSON.parse(String(form.get("profile") || "{}")); } catch {}
@@ -685,7 +684,7 @@ export default {
         let memoryArchive = [];
         try {
           const rawArchive = String(form.get("memoryArchive") || "");
-          if (rawArchive.length <= 8_000_000) memoryArchive = JSON.parse(rawArchive);
+          memoryArchive = JSON.parse(rawArchive);
         } catch {}
         const memoryRecall = retrieveMemoryContext(transcript, memoryArchive);
         const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
@@ -734,7 +733,7 @@ export default {
       const raw = await request.text();
       if (raw.length > 2_000_000) return json({ error: "El contexto supera el máximo técnico de tamaño de una solicitud." }, 413);
       const body = JSON.parse(raw || "{}");
-      const conversation = cleanMessages(body.messages, 4000);
+      const conversation = cleanMessages(body.messages);
       const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
       const memorySummary = typeof body.memorySummary === "string" ? body.memorySummary.slice(0, 5000) : "";
       const memoryRecall = getMemoryRecallContext(body.memoryMatches);
