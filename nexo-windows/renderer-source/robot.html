@@ -1125,6 +1125,7 @@ async function sendImageToNexo(prompt){
   if(!response.ok||!data.reply)throw new Error(data.error||'No se pudo analizar la fotografía.');
   const reply=sanitizeNexoText(data.reply);
   history.push({role:'user',content:userText},{role:'assistant',content:reply});
+  saveConversationFile(userText,reply);
   saveNexoState();
   pending.remove();
   const elapsed=((performance.now()-started)/1000).toFixed(1).replace('.',',');
