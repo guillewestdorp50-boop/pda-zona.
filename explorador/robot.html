@@ -489,7 +489,7 @@ if(localModelBtn){
  });
 }
 async function generateNexoLocally(latestText,chispaAction){
- const recent=history.slice(-16).map(item=>(item.role==='user'?'OPERADOR':'NEXO')+': '+String(item.content||'').slice(0,1800)).join('\n');
+ const recent=history.slice(-8).map(item=>(item.role==='user'?'OPERADOR':'NEXO')+': '+String(item.content||'').slice(0,650)).join('\n');
  const pet=getActivePetContext();
  const memory=String(memorySummary||'').slice(0,1800);
  const recall=buildNexoMemoryRecall(latestText).slice(0,2500);
