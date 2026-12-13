@@ -16,6 +16,23 @@ test("all classic inline scripts in robot.html parse without syntax errors", asy
   });
 });
 
+test("typed chat client searches the imported full history before sending a message", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const match = html.match(/function buildNexoMemoryRecall\(query\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(match, "buildNexoMemoryRecall should exist");
+  const history = [
+    {role:"user",content:"Nexo salió otro viaje de 60 kilómetros."},
+    {role:"assistant",content:"Estoy listo para acompañarte."},
+    {role:"user",content:"Es un viaje con pasajeros. Lo llevo para Villa María y después me vuelvo solo."},
+    {role:"assistant",content:"Entiendo, lo llevás a Villa María y regresás solo."},
+    {role:"user",content:"Estoy llegando al domicilio del pasajero."}
+  ];
+  const recall = vm.runInNewContext("(" + match[0] + ")", {history})("Qué te pareció el viaje a Villa María?");
+  assert.match(recall, /Lo llevo para Villa María/i);
+  assert.match(recall, /me vuelvo solo/i);
+  assert.match(recall, /domicilio del pasajero/i);
+});
+
 test("encyclopedia merge preserves metadata from both devices and merges records by id", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   const match = html.match(/function mergeEncyclopedia\(local,remote\)\s*\{[\s\S]*?\n \}/);
@@ -83,8 +100,8 @@ test("same visible version can receive a newer signed Android build revision", a
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../../.github/workflows/exploradores-apk.yml", import.meta.url), "utf8");
-  assert.match(gradle, /versionCode 223/);
-  assert.match(gradle, /versionName '1.0.222'/);
+  assert.match(gradle, /versionCode 224/);
+  assert.match(gradle, /versionName '1.0.223'/);
   assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
   assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
   assert.match(java, /content\.getBytes\(StandardCharsets\.UTF_8\)\.length > 100L \* 1024L \* 1024L/);

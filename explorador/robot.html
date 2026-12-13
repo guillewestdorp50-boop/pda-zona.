@@ -846,25 +846,27 @@ function extractName(value){
 function buildNexoMemoryRecall(query){
  const normalize=value=>String(value||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
  const stop=new Set(['que','cual','cuales','como','cuando','donde','quien','quienes','por','para','con','sin','una','uno','unos','unas','los','las','del','desde','hasta','sobre','entre','este','esta','eso','esa','ese','fue','era','son','ser','hay','tenes','tengo','tiene','tienen','me','te','se','lo','la','le','mi','tu','su','yo','vos','el','de','a','y','o','en','un']);
- const terms=[...new Set(normalize(query).split(' ').filter(word=>word.length>=3&&!stop.has(word)))];
+ const phrase=normalize(query),terms=[...new Set(phrase.split(' ').filter(word=>word.length>=3&&!stop.has(word)))];
  if(!terms.length||!Array.isArray(history)||!history.length)return '';
- const phrase=normalize(query),rows=[];
+ const rows=[];
  history.forEach((item,index)=>{
   if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;
-  const source=normalize(item.content),tokens=new Set(source.split(' '));let score=phrase.length>=5&&source.includes(phrase)?12:0;
-  for(const term of terms)if(tokens.has(term))score+=3;else if(source.includes(term))score+=1;
-  if(terms.length>1&&terms.every(term=>source.includes(term)))score+=5;
-  if(score>0)rows.push({index,score});
+  const source=normalize(item.content),tokens=new Set(source.split(' '));
+  let score=phrase.length>=5&&source.includes(phrase)?16:0;
+  for(const term of terms)score+=tokens.has(term)?3:source.includes(term)?1:0;
+  if(terms.length>1&&terms.every(term=>source.includes(term)))score+=6;
+  if(item.role==='user')score+=2;
+  if(score>0)rows.push({index,score,role:item.role});
  });
  if(!rows.length)return '';
- rows.sort((a,b)=>b.score-a.score||b.index-a.index);
+ rows.sort((a,b)=>b.score-a.score||((b.role==='user'?1:0)-(a.role==='user'?1:0))||b.index-a.index);
  const indexes=new Set();
- rows.slice(0,6).forEach(row=>{for(let i=Math.max(0,row.index-2);i<=Math.min(history.length-1,row.index+2);i++)indexes.add(i);});
- let output='RECUERDOS RECUPERADOS DEL HISTORIAL COMPLETO IMPORTADO (orden original):\n';
- [...indexes].sort((a,b)=>a-b).slice(0,18).forEach(index=>{
+ rows.slice(0,5).forEach(row=>{for(let i=Math.max(0,row.index-1);i<=Math.min(history.length-1,row.index+1);i++)indexes.add(i);});
+ let output='MEMORIA HISTÓRICA RECUPERADA · mensajes originales en orden cronológico:\n';
+ [...indexes].sort((a,b)=>a-b).slice(0,15).forEach(index=>{
   const item=history[index];if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;
-  const line='['+index+' · '+(item.role==='user'?'operador':'NEXO')+'] '+item.content.slice(0,1500).replace(/\s+/g,' ').trim();
-  if(output.length+line.length+1<=7600)output+=line+'\n';
+  const line='['+index+' · '+(item.role==='user'?'OPERADOR':'NEXO')+'] '+item.content.slice(0,1100).replace(/\s+/g,' ').trim();
+  if(output.length+line.length+1<=5000)output+=line+'\n';
  });
  return output.trim();
 }

@@ -30,6 +30,14 @@ test("full imported history retrieval finds the Villa María trip and its surrou
   assert.match(recall, /domicilio del pasajero/i);
 });
 
+test("Villa María query prioritizes real operator messages and nearby context", () => {
+  const archive = [user("nexo salió otro viaje de 60 kilómetros así que bueno vamos"),{role:"assistant",content:"¡Genial! Me alegra que hayas organizado otro viaje."},user("Es un viaje con pasajeros. Lo llevo para Villa María, que queda a 60 kilómetros, y después me vuelvo solo."),{role:"assistant",content:"Entiendo, llevás un pasajero a Villa María y después regresás solo."},user("Estoy llegando al domicilio del pasajero."),{role:"assistant",content:"Me alegra que hayas llegado."},user("Te pareció bueno el viaje?"),{role:"assistant",content:"Me pareció interesante conversar sobre el viaje."}];
+  const recall = retrieveMemoryContext("Que te pareció el viaje a Villa María?", archive);
+  assert.match(recall,/Lo llevo para Villa María/i);
+  assert.match(recall,/me vuelvo solo/i);
+  assert.match(recall,/domicilio del pasajero/i);
+});
+
 test("volume commands accept exact numeric point counts", () => {
   assert.deepEqual(detectDirectTvAction([user("Bajalo 50 puntos")]), { action: "volume_down", steps: 50 });
   assert.deepEqual(detectDirectTvAction([user("Subí el volumen 4 puntos")]), { action: "volume_up", steps: 4 });
