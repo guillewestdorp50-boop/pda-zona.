@@ -731,7 +731,6 @@ export default {
 
     try {
       const raw = await request.text();
-      if (raw.length > 2_000_000) return json({ error: "El contexto supera el máximo técnico de tamaño de una solicitud." }, 413);
       const body = JSON.parse(raw || "{}");
       const conversation = cleanMessages(body.messages);
       const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
