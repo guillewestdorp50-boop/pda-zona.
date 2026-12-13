@@ -63,6 +63,13 @@ header{display:flex;align-items:center;justify-content:space-between;border-bott
 .msg.user{align-self:flex-end;background:#103f66;border:1px solid #48bfff88;color:#fff;border-bottom-right-radius:3px}
 .msg small{display:block;font:9px ui-monospace,monospace;color:#65cce5;margin-bottom:4px;letter-spacing:1px}.voice-reply{display:flex;align-items:center;gap:10px;width:min(290px,72vw);margin-top:8px;padding:9px 10px;border:1px solid #45d9f477;border-radius:13px;background:linear-gradient(135deg,#0b3b54,#09283d);box-shadow:inset 0 0 16px #23dfff0d}.msg.user .voice-reply{background:linear-gradient(135deg,#10466c,#0b2d4a);border-color:#5abfff88}.voice-play{flex:0 0 36px;border:1px solid #64eaff!important;border-radius:50%;width:36px;height:36px;background:#0c4b67!important;color:#c8faff;font-size:15px;box-shadow:0 0 12px #20dfff22}.voice-track{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.voice-track input{width:100%;min-width:60px;margin:0;accent-color:#61eaf7;height:15px}.voice-track time{font:9px ui-monospace,monospace;color:#a9e7f1;white-space:nowrap}.voice-transcript{display:block;margin:7px 0 0 2px;border:0;background:transparent;color:#78d7e8;font:9px ui-monospace,monospace;padding:2px 0;text-decoration:none;letter-spacing:1px}.voice-transcript-text{display:none;margin:7px 2px 1px;color:#c3e8ef;font-size:12px;line-height:1.45;white-space:pre-wrap;border-left:2px solid #4bdff477;padding-left:9px}.voice-transcript-text.open{display:block}
 .composer{display:flex;gap:7px;padding:10px;border-top:1px solid #1e719055;background:#061322}
+#imageAttach{font-size:20px;min-width:42px;padding:0 8px}
+#visionPreview{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#071a2b;border-top:1px solid #1e719055;color:#bdebf4;font:11px system-ui}
+#visionPreview[hidden]{display:none}
+#visionPreview img{width:64px;height:64px;object-fit:cover;border-radius:9px;border:1px solid #3bbdd888}
+#visionPreview span{flex:1;min-width:0;overflow-wrap:anywhere}
+#visionRemove{min-width:34px;padding:7px;border:1px solid #53869b;border-radius:9px;background:#10283a;color:#c8f8ff}
+
 #entry{flex:1;min-width:0;border:1px solid #267da0;border-radius:12px;background:#020b16;color:#e6fbff;padding:12px;font:14px system-ui;outline:none}
 #entry:focus{border-color:var(--cyan);box-shadow:0 0 12px #00bfff33}
 .control{border:1px solid #2b9ec5;border-radius:12px;background:linear-gradient(145deg,#123c5c,#071b30);color:#8ff4ff;min-width:46px;font-size:17px;font-weight:800}
@@ -401,7 +408,7 @@ html,body,body *{-webkit-user-select:none!important;user-select:none!important;-
 </script>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
-<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
+<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="imageAttach" type="button" title="Adjuntar una fotografía" aria-label="Adjuntar una fotografía">▧</button><input id="visionFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form><div id="visionPreview" hidden><img id="visionPreviewImage" alt="Vista previa de la fotografía adjunta"><span id="visionPreviewName"></span><button id="visionRemove" type="button" aria-label="Quitar fotografía">✕</button></div></section>
 <div id="voicePicker" role="dialog" aria-modal="true" aria-label="Selector de voz de NEXO">
  <div id="voicePanel">
   <h2>SELECCIÓN DE VOZ · NEXO</h2>
@@ -427,6 +434,7 @@ html,body,body *{-webkit-user-select:none!important;user-select:none!important;-
 </script>
 <script>
 const API_BASE='https://nexo-api-core.chazoncba.workers.dev';
+const VISION_API_BASE='https://nexo-windows-vision.chazoncba.workers.dev';
 const messagesEl=document.getElementById('messages');
 const isMessageTextTarget=target=>!!(target&&target.closest('.msg')&&!target.closest('button,input,img,svg,video,audio'));
 ['contextmenu','selectstart','copy','cut','paste'].forEach(type=>messagesEl.addEventListener(type,event=>{if(isMessageTextTarget(event.target))event.preventDefault();},true));
@@ -1055,8 +1063,87 @@ async function sendToNexo(text){
   busy=false;document.getElementById('send').disabled=false;
  }
 }
+let selectedVisionFile=null, selectedVisionUrl="";
+const visionFile=document.getElementById('visionFile');
+const visionPreview=document.getElementById('visionPreview');
+const visionPreviewImage=document.getElementById('visionPreviewImage');
+const visionPreviewName=document.getElementById('visionPreviewName');
+function clearVisionAttachment(){
+ selectedVisionFile=null;
+ if(selectedVisionUrl)URL.revokeObjectURL(selectedVisionUrl);
+ selectedVisionUrl="";
+ visionPreviewImage.removeAttribute('src');
+ visionPreviewName.textContent="";
+ visionPreview.hidden=true;
+ visionFile.value="";
+}
+document.getElementById('imageAttach').addEventListener('click',()=>visionFile.click());
+document.getElementById('visionRemove').addEventListener('click',clearVisionAttachment);
+visionFile.addEventListener('change',()=>{
+ const file=visionFile.files&&visionFile.files[0];
+ if(!file)return;
+ if(!/^image\/(jpeg|png|webp)$/i.test(file.type)){addMessage('Elegí una imagen JPG, PNG o WEBP.','bot');clearVisionAttachment();return;}
+ if(file.size>15*1024*1024){addMessage('La fotografía supera los 15 MB. Elegí una versión más liviana.','bot');clearVisionAttachment();return;}
+ clearVisionAttachment();
+ selectedVisionFile=file;
+ selectedVisionUrl=URL.createObjectURL(file);
+ visionPreviewImage.src=selectedVisionUrl;
+ visionPreviewName.textContent=file.name+' · lista para analizar';
+ visionPreview.hidden=false;
+});
+async function prepareVisionImage(file){
+ const bitmap=await createImageBitmap(file);
+ const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+ const canvas=document.createElement('canvas');
+ canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+ canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+ const context=canvas.getContext('2d',{alpha:false});
+ context.fillStyle='#101820';context.fillRect(0,0,canvas.width,canvas.height);
+ context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+ bitmap.close&&bitmap.close();
+ const dataUrl=canvas.toDataURL('image/jpeg',0.82);
+ if(dataUrl.length>5_300_000)throw new Error('La fotografía sigue siendo demasiado pesada. Probá reducir su tamaño.');
+ return dataUrl;
+}
+async function sendImageToNexo(prompt){
+ if(busy||!selectedVisionFile)return;
+ const file=selectedVisionFile;
+ const question=String(prompt||'Describime esta fotografía y conversemos sobre ella.').trim();
+ const userText='📷 Foto adjunta: '+file.name+'\n'+question;
+ busy=true;document.getElementById('send').disabled=true;
+ connection.textContent='NEXO · ANALIZANDO FOTOGRAFÍA';
+ const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está observando la fotografía…';messagesEl.appendChild(pending);messagesEl.scrollTop=messagesEl.scrollHeight;
+ addMessage(userText,'user');
+ try{
+  const started=performance.now();
+  const image=await prepareVisionImage(file);
+  const response=await fetch(VISION_API_BASE+'/api/vision',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({image,prompt:question})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.reply)throw new Error(data.error||'No se pudo analizar la fotografía.');
+  const reply=sanitizeNexoText(data.reply);
+  history.push({role:'user',content:userText},{role:'assistant',content:reply});
+  saveNexoState();
+  pending.remove();
+  const elapsed=((performance.now()-started)/1000).toFixed(1).replace('.',',');
+  connection.textContent='VISIÓN · EN LÍNEA';
+  queueNexoVoiceReply(reply,elapsed+' s · VISIÓN');
+  updateLongTermMemory();
+  clearVisionAttachment();
+ }catch(error){
+  pending.remove();
+  addMessage(error.message||'No se pudo analizar la fotografía.','bot');
+  connection.textContent='VISIÓN · REVISAR CONEXIÓN';
+ }finally{
+  busy=false;document.getElementById('send').disabled=false;
+ }
+}
 document.getElementById('form').addEventListener('submit',e=>{
- e.preventDefault();const text=entry.value.trim();if(!text||busy)return;
+ e.preventDefault();const text=entry.value.trim();if(busy)return;
+ if(selectedVisionFile){entry.value='';sendImageToNexo(text);return;}
+ if(!text)return;
  addMessage(text,'user');entry.value='';sendToNexo(text);
 });
 restoreConversation();
