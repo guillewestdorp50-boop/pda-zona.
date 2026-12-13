@@ -79,3 +79,4 @@ dependencies {
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.78.1'
 }
 // [publish] Compatibilidad de importación de respaldos JSON NEXO.
+// Marcador de publicación estable: importación de respaldos JSON NEXO.
