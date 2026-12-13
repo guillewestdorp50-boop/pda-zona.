@@ -10,7 +10,7 @@ Que NEXO pueda responder sin cuotas de proveedor ni cobros por consulta, ejecuta
 - Dependencia fijada: LiteRT-LM Android 0.19.1.
 - Modelo fijado: Qwen3.5-0.8B int8, 964.657.152 bytes (aprox. 920 MiB), SHA-256 d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4, revisión HF 7c656dc9e84b135df6b702e54fbe14a05c67abb8.
 - Modelo con licencia Apache-2.0; no se incluye dentro del APK.
-- CI de prueba de comandos/Worker y compilación Android Java/recursos completados correctamente en el commit a5180fdc406c47fd68ba09d9b10f5865357ccb44. Los cambios posteriores de presentación/artefacto requieren su propio CI.
+- CI completo correcto en el commit 3617955dee60659e1add37b12c08b27da21a25e9: pruebas de comandos/Worker, compilación Android Java/recursos y compilación de las variantes debug + localAiDebug. APK separada generada y subida como artefacto de CI por 7 días.
 - No hay todavía inferencia validada en un teléfono real. No declarar terminado ni publicar.
 
 ## Arquitectura
