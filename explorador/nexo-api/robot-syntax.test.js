@@ -175,3 +175,12 @@ test("recovered Android history is visibly rendered in the primary chat and star
  assert.match(recovery,/messagesEl\.scrollTop=0/);
  assert.match(recovery,/burbujas comprobadas dentro del chat principal/);
 });
+
+test("typed chat sends bounded recent turns plus retrieval from the complete local archive", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  assert.match(html, /memoryMatches:buildNexoMemoryRecall\(text\)/);
+  assert.match(html, /messages:history\.slice\(-16\)\.map/);
+  assert.match(html, /rows\.slice\(0,12\)/);
+  assert.match(html, /history\.length-4/);
+  assert.match(html, /ARCHIVO HISTÓRICO COMPLETO CONSULTADO/);
+});
