@@ -98,9 +98,10 @@ export function retrieveMemoryContext(query, archive) {
   });
   if (!rows.length) return "";
   rows.sort((a,b) => b.score-a.score || (b.role === "user" ? 1 : 0) - (a.role === "user" ? 1 : 0) || a.index-b.index);
-  // Busca en todo el archivo: 12 coincidencias y dos turnos de contexto a cada lado.
+  // Recorre todas las coincidencias del archivo completo; no hay un máximo de mensajes recuperables.
+  // El presupuesto de texto de la inferencia sigue siendo finito, pero no se descartan registros por su número.
   const indexes = new Set();
-  for (const row of rows.slice(0,12)) {
+  for (const row of rows) {
     for (let i=Math.max(0,row.index-2); i<=Math.min(archive.length-1,row.index+2); i++) indexes.add(i);
   }
   // También conserva el tramo reciente para resolver referencias como "eso" o "lo anterior".
@@ -121,8 +122,8 @@ function getMemoryRecallContext(value) {
   return ["", "REGLA PRIORITARIA DE MEMORIA: estos mensajes provienen del historial real guardado del operador. Si contienen datos que responden a la pregunta actual, DEBÉS usarlos como recuerdo factual. No digas que no recordás, que tu memoria no lo menciona ni pidas que te lo repitan cuando el dato aparece aquí. Diferenciá lo que dijo el operador de lo que respondiste vos. No inventes detalles ausentes.", recall, "Respondé primero al tema recordado con naturalidad y continuidad. No cierres con una pregunta innecesaria."].join("\n");
 }
 
-function cleanMessages(input, limit, contentLimit) {
-  return (Array.isArray(input) ? input.slice(-limit) : [])
+function cleanMessages(input, contentLimit) {
+  return (Array.isArray(input) ? input : [])
     .filter(m => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string")
     .map(m => ({ role: m.role, content: m.content.slice(0, contentLimit) }));
 }
@@ -609,7 +610,7 @@ export default {
         const raw = await request.text();
         if (raw.length > 32_000) return json({ error: "La memoria enviada es demasiado extensa." }, 413);
         const body = JSON.parse(raw || "{}");
-        const messages = cleanMessages(body.messages, 40, 900);
+        const messages = cleanMessages(body.messages, 900);
         const currentMemory = typeof body.currentMemory === "string" ? sanitizeNexoReply(body.currentMemory).slice(0, 5000) : "";
         const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
         const memoryInput = [
@@ -675,7 +676,6 @@ export default {
 
         const priorMessages = cleanMessages(
           (() => { try { return JSON.parse(String(form.get("messages") || "[]")); } catch { return []; } })(),
-          Number.MAX_SAFE_INTEGER,
           3000
         );
         let profile = {};
@@ -734,7 +734,7 @@ export default {
       const raw = await request.text();
       if (raw.length > 2_000_000) return json({ error: "El contexto supera el máximo técnico de tamaño de una solicitud." }, 413);
       const body = JSON.parse(raw || "{}");
-      const conversation = cleanMessages(body.messages, Number.MAX_SAFE_INTEGER, 4000);
+      const conversation = cleanMessages(body.messages, 4000);
       const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
       const memorySummary = typeof body.memorySummary === "string" ? body.memorySummary.slice(0, 5000) : "";
       const memoryRecall = getMemoryRecallContext(body.memoryMatches);
