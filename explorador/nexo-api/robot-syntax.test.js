@@ -83,14 +83,16 @@ test("same visible version can receive a newer signed Android build revision", a
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../../.github/workflows/exploradores-apk.yml", import.meta.url), "utf8");
-  assert.match(gradle, /versionCode 221/);
-  assert.match(gradle, /versionName '1.0.220'/);
+  assert.match(gradle, /versionCode 222/);
+  assert.match(gradle, /versionName '1.0.221'/);
   assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
   assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
   assert.match(java, /content\.getBytes\(StandardCharsets\.UTF_8\)\.length > 100L \* 1024L \* 1024L/);
   assert.match(java, /length > 100L \* 1024L \* 1024L/);
   assert.match(html, /getVersionCode\(\)/);
   assert.match(html, /publishedCode > installedCode/);
+  assert.match(html, /file\.size>1024\*1024\*1024/);
+  assert.match(html, /El archivo supera el límite de 1 GB/);
   assert.match(workflow, /exploradores-v1.0.215-r2/);
   assert.match(workflow, /version_code: Number/);
 });
