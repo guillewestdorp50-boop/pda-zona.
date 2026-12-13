@@ -84,7 +84,7 @@ test("same visible version can receive a newer signed Android build revision", a
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../../.github/workflows/exploradores-apk.yml", import.meta.url), "utf8");
   assert.match(gradle, /versionCode 220/);
-  assert.match(gradle, /versionName '1.0.218'/);
+  assert.match(gradle, /versionName '1.0.219'/);
   assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
   assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
   assert.match(html, /getVersionCode\(\)/);
