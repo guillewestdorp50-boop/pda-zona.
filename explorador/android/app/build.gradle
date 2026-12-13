@@ -11,7 +11,7 @@
 // NEXO 1.0.216: recuperación local de todas las conversaciones guardadas en Android.
 // NEXO 1.0.217: reparar activación del botón y lectura de conversaciones guardadas.
 // NEXO 1.0.218: selector Android para importar respaldos JSON y combinación no destructiva.
-// NEXO 1.0.220: límite individual de conversaciones elevado a 100 MB.
+// NEXO 1.0.220: límite individual de conversaciones elevado a 100 MB. [publish]
 plugins { id 'com.android.application' }
 
 android {
