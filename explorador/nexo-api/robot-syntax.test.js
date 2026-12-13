@@ -92,6 +92,7 @@ test("account synchronization updates the running interface without reloading th
   assert.doesNotMatch(syncSource, /location\.reload\s*\(/);
   assert.match(syncSource, /window\.NexoEncyclopediaRefresh\(\)/);
   assert.match(syncSource, /restoreConversation\(\)/);
+  assert.match(syncSource, /await recoverSavedAndroidChats\(\)/);
   assert.match(syncSource, /if\(remoteDiff\)/);
 });
 
