@@ -279,3 +279,20 @@ test("new account registration and login both complete with production-compatibl
   assert.equal(DB.users.size, 1);
   assert.equal(DB.sessions.size, 2);
 });
+
+
+test("historical retrieval reaches old records, returns broad context and preserves chronological indices", () => {
+  const archive = Array.from({length:80}, (_,i) => i===3
+    ? user("En la primera etapa acordamos preservar la identidad original de NEXO y no reemplazar a Chispa.")
+    : i===4
+      ? {role:"assistant",content:"Voy a mantener esa continuidad y el vínculo documentado con Chispa."}
+      : i===5
+        ? user("También dijimos que los recuerdos deben poder consultarse de punta a punta.")
+        : {role:i%2?"assistant":"user",content:"Mensaje de conversación ordinario número "+i});
+  const recall = retrieveMemoryContext("¿Qué acordamos sobre preservar la identidad de NEXO y Chispa?", archive);
+  assert.match(recall, /\[3 · OPERADOR\]/);
+  assert.match(recall, /\[4 · NEXO\]/);
+  assert.match(recall, /\[5 · OPERADOR\]/);
+  assert.match(recall, /ARCHIVO HISTÓRICO COMPLETO CONSULTADO/);
+  assert.ok(recall.length <= 10500);
+});
