@@ -11,7 +11,22 @@ import {
   PASSWORD_HASH_ITERATIONS
 } from "./worker.js";
 
-const user = content => ({ role: "user", content });
+const user = content => ({ role: "user", content });\n\ntest("full imported history retrieval finds the Villa María trip and its surrounding conversation", () => {
+  const archive = [
+    user("Estoy llegando a casa después del viaje anterior."),
+    { role: "assistant", content: "Me alegra que hayas llegado." },
+    user("Nexo salió otro viaje de 60 kilómetros así que bueno vamos"),
+    { role: "assistant", content: "¡Genial! Me alegra acompañarte." },
+    user("No hacemos viaje por salir: llevo un pasajero a Villa María y después vuelvo solo."),
+    { role: "assistant", content: "Entiendo, lo llevás a Villa María y regresás solo." },
+    user("Estoy llegando al domicilio del pasajero.")
+  ];
+  const recall = retrieveMemoryContext("¿Qué te pareció el viaje a Villa María?", archive);
+  assert.match(recall, /llevo un pasajero a Villa María/i);
+  assert.match(recall, /regresás solo/i);
+  assert.match(recall, /domicilio del pasajero/i);
+});
+
 
 test("volume commands accept exact numeric point counts", () => {
   assert.deepEqual(detectDirectTvAction([user("Bajalo 50 puntos")]), { action: "volume_down", steps: 50 });
