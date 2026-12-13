@@ -13,9 +13,8 @@ permissions:
 jobs:
   export_and_transfer:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
-      - name: Export legacy D1 data
+      - name: Read legacy account rows
         env:
           LEGACY_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           LEGACY_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -27,31 +26,18 @@ jobs:
           API="https://api.cloudflare.com/client/v4/accounts/$LEGACY_ACCOUNT/d1/database"
           DB_ID=$(curl -fsS -H "Authorization: Bearer $LEGACY_TOKEN" "$API?per_page=100" | jq -er '.result[] | select(.name=="nexo-accounts") | .uuid' | head -n1)
           test -n "$DB_ID"
-          EXPORT_URL="$API/$DB_ID/export"
-          RESPONSE=$(curl -fsS -X POST -H "Authorization: Bearer $LEGACY_TOKEN" -H "Content-Type: application/json" -d '{"output_format":"polling","dump_options":{"compatibility":"d1","no_schema":true}}' "$EXPORT_URL")
-          STATUS=$(jq -r '.result.status // empty' <<< "$RESPONSE")
-          BOOKMARK=$(jq -r '.result.at_bookmark // empty' <<< "$RESPONSE")
-          for attempt in $(seq 1 120); do
-            if [ "$STATUS" = "complete" ]; then break; fi
-            if [ "$STATUS" = "error" ]; then echo "D1 export reported an error"; exit 1; fi
-            test -n "$BOOKMARK"
-            sleep 3
-            RESPONSE=$(curl -fsS -X POST -H "Authorization: Bearer $LEGACY_TOKEN" -H "Content-Type: application/json" -d "$(jq -nc --arg b "$BOOKMARK" '{output_format:"polling",current_bookmark:$b}')" "$EXPORT_URL")
-            STATUS=$(jq -r '.result.status // empty' <<< "$RESPONSE")
-          done
-          test "$STATUS" = "complete"
-          SIGNED_URL=$(jq -er '.result.result.signed_url' <<< "$RESPONSE")
-          curl -fsS "$SIGNED_URL" -o nexo-legacy-data.sql
-          test -s nexo-legacy-data.sql
-          echo "Legacy export ready; bytes: $(wc -c < nexo-legacy-data.sql)"
-      - name: Transfer directly to the new Cloudflare D1
+          query_rows() {
+            local SQL="$1"
+            curl -fsS -X POST -H "Authorization: Bearer $LEGACY_TOKEN" -H "Content-Type: application/json" -d "$(jq -nc --arg sql "$SQL" '{sql:$sql}')" "$API/$DB_ID/query" | jq -ce '.result[0].results'
+          }
+          USERS=$(query_rows "SELECT * FROM nexo_users ORDER BY rowid")
+          SESSIONS=$(query_rows "SELECT * FROM nexo_sessions ORDER BY rowid")
+          DOCUMENTS=$(query_rows "SELECT * FROM nexo_sync_documents ORDER BY rowid")
+          jq -n --argjson users "$USERS" --argjson sessions "$SESSIONS" --argjson documents "$DOCUMENTS" '{users:$users,sessions:$sessions,documents:$documents}' > nexo-legacy-data.json
+          test -s nexo-legacy-data.json
+          echo "Legacy rows read: users=$(jq '.users|length' nexo-legacy-data.json), sessions=$(jq '.sessions|length' nexo-legacy-data.json), sync_documents=$(jq '.documents|length' nexo-legacy-data.json)"
+      - name: Transfer accounts and encrypted sync data to new D1
         run: |
           set -euo pipefail
-          TRANSFER_URL="https://nexo-transfer-7f5d3b9a.guillewestdorp50.workers.dev/run"
-          for attempt in $(seq 1 30); do
-            CODE=$(curl -sS -o transfer-result.json -w "%{http_code}" -X POST -H "Content-Type: text/plain" --data-binary @nexo-legacy-data.sql "$TRANSFER_URL" || true)
-            if [ "$CODE" = "200" ]; then cat transfer-result.json; rm -f nexo-legacy-data.sql transfer-result.json; exit 0; fi
-            sleep 5
-          done
-          cat transfer-result.json
-          exit 1
+          curl -fsS -X POST -H "Content-Type: application/json" --data-binary @nexo-legacy-data.json "https://nexo-transfer-7f5d3b9a.guillewestdorp50.workers.dev/run"
+          rm -f nexo-legacy-data.json
