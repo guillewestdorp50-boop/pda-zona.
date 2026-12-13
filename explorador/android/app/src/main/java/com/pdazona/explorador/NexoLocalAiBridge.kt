@@ -96,7 +96,7 @@ Respondé de forma conversacional, preferentemente breve, y sin cerrar con pregu
                                 total += count
                                 if (total > MODEL_BYTES) throw IllegalStateException("La descarga superó el tamaño esperado.")
                                 output.write(buffer, 0, count)
-                                if (total % (8L * 1024L * 1024L) < count) callback(callbackName, true, "DESCARGANDO:" + total)
+                                if (total % (8L * 1024L * 1024L) < count) progress(callbackName, total)
                             }
                             output.fd.sync()
                         }
@@ -168,6 +168,15 @@ Respondé de forma conversacional, preferentemente breve, y sin cerrar con pregu
             conversation = null
             try { engine?.close() } catch (_: Exception) {}
             engine = null
+        }
+    }
+
+    private fun progress(name: String, bytes: Long) {
+        val safeName = JSONObject.quote(name)
+        activity.runOnUiThread {
+            webView.evaluateJavascript(
+                "if(window.onNexoLocalAiProgress){window.onNexoLocalAiProgress($safeName,$bytes,$MODEL_BYTES);}", null
+            )
         }
     }
 
