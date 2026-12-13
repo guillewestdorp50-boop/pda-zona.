@@ -92,6 +92,7 @@ test("account synchronization updates the running interface without reloading th
   assert.doesNotMatch(syncSource, /location\.reload\s*\(/);
   assert.match(syncSource, /window\.NexoEncyclopediaRefresh\(\)/);
   assert.match(syncSource, /restoreConversation\(\)/);
+  assert.match(syncSource, /await recoverSavedAndroidChats\(\)/);
   assert.match(syncSource, /if\(remoteDiff\)/);
 });
 
@@ -100,9 +101,9 @@ test("raw historical JSON backup imports all original messages into the main con
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   assert.match(html, /backup\.format==='NEXO_HISTORY_RAW_EXPORT_V1'/);
   assert.match(html, /history:Array\.isArray\(backup\.history\)\?backup\.history/);
-  assert.match(html, /history\.splice\(0,history\.length,\.\.\.combined\.slice\(-2000\)\)/);
+  assert.match(html, /history\.splice\(0,history\.length,\.\.\.combined\)/);
   assert.match(html, /saveNexoState\(\);restoreConversation\(\)/);
-  assert.match(html, /history\.slice\(-2000\)\.forEach\(m=>addMessage/);
+  assert.match(html, /history\.forEach\(m=>addMessage/);
 });
 
 test("same visible version can receive a newer signed Android build revision", async () => {
@@ -110,8 +111,8 @@ test("same visible version can receive a newer signed Android build revision", a
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../../.github/workflows/exploradores-apk.yml", import.meta.url), "utf8");
-  assert.match(gradle, /versionCode 225/);
-  assert.match(gradle, /versionName '1.0.224'/);
+  assert.match(gradle, /versionCode 226/);
+  assert.match(gradle, /versionName '1.0.225'/);
   assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
   assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
   assert.match(java, /content\.getBytes\(StandardCharsets\.UTF_8\)\.length > 100L \* 1024L \* 1024L/);
@@ -153,3 +154,13 @@ test("Android WebView exposes a native JSON document picker and import preserves
 });
 
 // Publicación Android NEXO 1.0.221: importador de respaldos de hasta 1 GB. [publish]
+
+
+test("all saved Android conversations are automatically loaded into the primary chat at startup", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const startup = html.slice(html.indexOf("restoreConversation();\n// NEXO 1.0.225"), html.indexOf("function setNexoMode(mode)"));
+  assert.match(startup, /readSavedConversationFiles/);
+  assert.match(startup, /recoverSavedAndroidChats\(\)/);
+  assert.match(html, /history\.forEach\(m=>addMessage/);
+  assert.match(html, /history\.splice\(0,history\.length,\.\.\.imported,\.\.\.extras\)/);
+});

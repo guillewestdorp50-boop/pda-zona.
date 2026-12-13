@@ -455,7 +455,7 @@ function sanitizeNexoText(value){return String(value||'').replace(/\bp[\s._-]*e[
  function nexoSpeechText(value){return sanitizeNexoText(value).replace(/\bperros?\b/gi,word=>word.toLowerCase()==='perros'?'perritos':'perrito');}
 const STORAGE_KEY='nexo.memory.v1';
 const savedState=loadNexoState();
-const history=Array.isArray(savedState.history)?savedState.history.slice(-2000).map(item=>{const clean={...item};const original=String(clean.content||'');clean.content=sanitizeNexoText(original);if((clean.content!==original||(clean.role==='assistant'&&/\bperros?\b/i.test(clean.content)))&&clean.replyAudioId)delete clean.replyAudioId;return clean;}):[];
+const history=Array.isArray(savedState.history)?savedState.history.map(item=>{const clean={...item};const original=String(clean.content||'');clean.content=sanitizeNexoText(original);if((clean.content!==original||(clean.role==='assistant'&&/\bperros?\b/i.test(clean.content)))&&clean.replyAudioId)delete clean.replyAudioId;return clean;}):[];
 const profile=savedState.profile&&typeof savedState.profile==='object'?savedState.profile:{name:'',onboardingDone:false,awaitingName:false};
 let memorySummary=typeof savedState.memorySummary==='string'?sanitizeNexoText(savedState.memorySummary):'';
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
@@ -633,7 +633,7 @@ async function importNexoBackup(file){
   const tb=Date.parse(b.timestamp||b.createdAt||'')||0;
   return ta&&tb?ta-tb:0;
  });
- history.splice(0,history.length,...combined.slice(-2000));
+ history.splice(0,history.length,...combined);
  Object.keys(incoming.profile).forEach(key=>{
   if(profile[key]===undefined||profile[key]===null||profile[key]==='')profile[key]=incoming.profile[key];
  });
@@ -848,7 +848,7 @@ window.onNexoConversationSaved=function(ok,detail){
 function restoreConversation(){
  if(history.length){
   messagesEl.replaceChildren();
-  history.slice(-2000).forEach(m=>addMessage(m.content,m.role==='assistant'?'bot':'user',m));
+  history.forEach(m=>addMessage(m.content,m.role==='assistant'?'bot':'user',m));
   connection.textContent='MEMORIA LOCAL · RECUPERADA';
  }
 }
@@ -1160,6 +1160,8 @@ document.getElementById('form').addEventListener('submit',e=>{
  addMessage(text,'user');entry.value='';sendToNexo(text);
 });
 restoreConversation();
+// NEXO 1.0.225: incorporar automáticamente todos los chats locales guardados al canal conversacional principal.
+if(window.AndroidApp&&typeof window.AndroidApp.readSavedConversationFiles==='function')recoverSavedAndroidChats();
 function setNexoMode(mode){
  const hero=document.querySelector('.hero');
  if(window.NexoMotion)window.NexoMotion.setMode(mode);
@@ -1760,7 +1762,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   const summary=[...new Set(summaries)].join(marker).slice(-9000);
   const dates=[a.updatedAt,b.updatedAt].filter(x=>typeof x==='string'&&x.trim()).sort((x,y)=>(Date.parse(x)||0)-(Date.parse(y)||0));
   const updatedAt=dates[dates.length-1]||new Date().toISOString();
-  return {...b,...a,profile:{...(b.profile||{}),...(a.profile||{})},history:history.slice(-2000),memorySummary:summary,memoryMessageCount:Math.max(Number(a.memoryMessageCount)||0,Number(b.memoryMessageCount)||0),updatedAt};
+  return {...b,...a,profile:{...(b.profile||{}),...(a.profile||{})},history:history,memorySummary:summary,memoryMessageCount:Math.max(Number(a.memoryMessageCount)||0,Number(b.memoryMessageCount)||0),updatedAt};
  }
  function mergeEncyclopedia(local,remote){
   const a=parseJson(local,{entries:[],reports:[]}),b=parseJson(remote,{entries:[],reports:[]});
@@ -1816,7 +1818,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   if(localChanged){
    const mergedMemory=parseJson(localStorage.getItem('nexo.memory.v1')||'{}',{});
    if(Array.isArray(mergedMemory.history)){
-    history.splice(0,history.length,...mergedMemory.history.slice(-2000));
+    history.splice(0,history.length,...mergedMemory.history);
     if(mergedMemory.profile&&typeof mergedMemory.profile==='object')Object.assign(profile,mergedMemory.profile);
     memorySummary=typeof mergedMemory.memorySummary==='string'?mergedMemory.memorySummary:memorySummary;
     memoryMessageCount=Number(mergedMemory.memoryMessageCount)||memoryMessageCount;
@@ -1824,6 +1826,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
    }
    if(typeof window.NexoEncyclopediaRefresh==='function')window.NexoEncyclopediaRefresh();
   }
+  if(window.AndroidApp&&typeof window.AndroidApp.readSavedConversationFiles==='function')await recoverSavedAndroidChats();
   setBusy(false,uploads.length
    ?'Sincronización completada. Memoria, conversaciones y enciclopedia combinadas sin reiniciar NEXO.'
    :'Sin cambios nuevos. Los datos ya estaban sincronizados; NEXO continúa sin reiniciarse.');
