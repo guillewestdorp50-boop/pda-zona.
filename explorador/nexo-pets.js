@@ -76,7 +76,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
   // URL versionada: fuerza la descarga del Beagle nuevo y evita reutilizar respuestas HTTP del cuerpo anterior.
-  const petModelUrl='https://nexo-api-core.chazoncba.workers.dev/api/pet-model?v=1.0.157';
+  const petModelUrl='https://nexo-api-core.guillewestdorp50.workers.dev/api/pet-model?v=1.0.157';
   const petLoader=new GLTFLoader();
   let mixer=null,actions={},currentAction=null,modelReady=false;
   // Ladrido breve CC0, sincronizado exclusivamente con el clip Bark.
