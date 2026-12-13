@@ -893,7 +893,7 @@ function buildNexoMemoryRecall(query){
  if(!rows.length)return '';
  rows.sort((a,b)=>b.score-a.score||(b.role==='user'?1:0)-(a.role==='user'?1:0)||a.index-b.index);
  const indexes=new Set();
- rows.slice(0,12).forEach(row=>{for(let i=Math.max(0,row.index-2);i<=Math.min(history.length-1,row.index+2);i++)indexes.add(i);});
+ rows.forEach(row=>{for(let i=Math.max(0,row.index-2);i<=Math.min(history.length-1,row.index+2);i++)indexes.add(i);});
  for(let i=Math.max(0,history.length-4);i<history.length;i++)indexes.add(i);
  let output='ARCHIVO HISTÓRICO COMPLETO CONSULTADO · coincidencias relevantes recuperadas del historial íntegro, en orden cronológico. Los índices identifican la posición original; OPERADOR y NEXO distinguen quién escribió cada mensaje. Usá estos recuerdos junto con la conversación reciente y no inventes lo que no figure aquí:\n';
  [...indexes].sort((a,b)=>a-b).forEach(index=>{
