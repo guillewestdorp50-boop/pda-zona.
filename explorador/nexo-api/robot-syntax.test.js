@@ -111,11 +111,11 @@ test("logout locks the complete interface until the user authenticates again", a
 test("Android WebView exposes a native JSON document picker and import preserves local memory", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
-  assert.match(java, /onShowFileChooser\\(WebView view, ValueCallback<Uri\\[]>/);
-  assert.match(java, /Intent\\.ACTION_OPEN_DOCUMENT/);
+  assert.match(java, /onShowFileChooser\(WebView view, ValueCallback<Uri\[]>/);
+  assert.match(java, /Intent\.ACTION_OPEN_DOCUMENT/);
   assert.match(java, /REQUEST_OPEN_NEXO_BACKUP/);
-  assert.match(html, /async function importNexoBackup\\(file\\)/);
+  assert.match(html, /async function importNexoBackup\(file\)/);
   assert.match(html, /Se combinará el respaldo con la memoria actual/);
-  assert.match(html, /history\\.splice\\(0,history\\.length/);
-  assert.doesNotMatch(html.slice(html.indexOf("async function importNexoBackup(file)"), html.indexOf("window.onNexoBackupSaved")), /store\\.clear\\(\\)/);
+  assert.match(html, /history\.splice\(0,history\.length/);
+  assert.doesNotMatch(html.slice(html.indexOf("async function importNexoBackup(file)"), html.indexOf("window.onNexoBackupSaved")), /store\.clear\(\)/);
 });
