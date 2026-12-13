@@ -90,28 +90,33 @@ export function retrieveMemoryContext(query, archive) {
   archive.forEach((item,index) => {
     if (!item || !["user","assistant"].includes(item.role) || typeof item.content !== "string") return;
     const source = normalize(item.content), tokens = new Set(source.split(" "));
-    let score = phrase.length >= 5 && source.includes(phrase) ? 16 : 0;
-    for (const term of terms) score += tokens.has(term) ? 3 : source.includes(term) ? 1 : 0;
-    if (terms.length > 1 && terms.every(term => source.includes(term))) score += 6;
+    let score = phrase.length >= 5 && source.includes(phrase) ? 20 : 0;
+    for (const term of terms) score += tokens.has(term) ? 4 : source.includes(term) ? 1 : 0;
+    if (terms.length > 1 && terms.every(term => source.includes(term))) score += 8;
     if (item.role === "user") score += 2;
     if (score > 0) rows.push({index,score,role:item.role});
   });
   if (!rows.length) return "";
-  rows.sort((a,b) => b.score-a.score || (b.role === "user" ? 1 : 0) - (a.role === "user" ? 1 : 0) || b.index-a.index);
+  rows.sort((a,b) => b.score-a.score || (b.role === "user" ? 1 : 0) - (a.role === "user" ? 1 : 0) || a.index-b.index);
+  // Busca en todo el archivo: 12 coincidencias y dos turnos de contexto a cada lado.
   const indexes = new Set();
-  for (const row of rows.slice(0,5)) for (let i=Math.max(0,row.index-1); i<=Math.min(archive.length-1,row.index+1); i++) indexes.add(i);
-  let output = "MEMORIA HISTÓRICA RECUPERADA · fuente prioritaria para preguntas sobre el pasado (mensajes en orden original):\n";
-  for (const index of [...indexes].sort((a,b)=>a-b).slice(0,15)) {
+  for (const row of rows.slice(0,12)) {
+    for (let i=Math.max(0,row.index-2); i<=Math.min(archive.length-1,row.index+2); i++) indexes.add(i);
+  }
+  // También conserva el tramo reciente para resolver referencias como "eso" o "lo anterior".
+  for (let i=Math.max(0,archive.length-4); i<archive.length; i++) indexes.add(i);
+  let output = "ARCHIVO HISTÓRICO COMPLETO CONSULTADO · coincidencias relevantes recuperadas del historial íntegro, en orden cronológico. Los índices identifican la posición original; OPERADOR y NEXO distinguen quién escribió cada mensaje. Usá estos recuerdos junto con la conversación reciente y no inventes lo que no figure aquí:\n";
+  for (const index of [...indexes].sort((a,b)=>a-b)) {
     const item = archive[index];
     if (!item || !["user","assistant"].includes(item.role) || typeof item.content !== "string") continue;
-    const line = "["+index+" · "+(item.role==="user"?"OPERADOR":"NEXO")+"] "+item.content.slice(0,1100).replace(/\s+/g," ").trim();
-    if (output.length+line.length+1 > 5000) break;
+    const line = "["+index+" · "+(item.role==="user"?"OPERADOR":"NEXO")+"] "+item.content.slice(0,1400).replace(/\s+/g," ").trim();
+    if (output.length+line.length+1 > 10500) break;
     output += line+"\n";
   }
   return output.trim();
 }
 function getMemoryRecallContext(value) {
-  const recall = typeof value === "string" ? value.trim().slice(0, 5200) : "";
+  const recall = typeof value === "string" ? value.trim().slice(0, 10800) : "";
   if (!recall) return "";
   return ["", "REGLA PRIORITARIA DE MEMORIA: estos mensajes provienen del historial real guardado del operador. Si contienen datos que responden a la pregunta actual, DEBÉS usarlos como recuerdo factual. No digas que no recordás, que tu memoria no lo menciona ni pidas que te lo repitan cuando el dato aparece aquí. Diferenciá lo que dijo el operador de lo que respondiste vos. No inventes detalles ausentes.", recall, "Respondé primero al tema recordado con naturalidad y continuidad. No cierres con una pregunta innecesaria."].join("\n");
 }
@@ -680,7 +685,7 @@ export default {
         let memoryArchive = [];
         try {
           const rawArchive = String(form.get("memoryArchive") || "");
-          if (rawArchive.length <= 600000) memoryArchive = JSON.parse(rawArchive);
+          if (rawArchive.length <= 1_200_000) memoryArchive = JSON.parse(rawArchive);
         } catch {}
         const memoryRecall = retrieveMemoryContext(transcript, memoryArchive);
         const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
@@ -727,7 +732,7 @@ export default {
 
     try {
       const raw = await request.text();
-      if (raw.length > 24_000) return json({ error: "El mensaje es demasiado largo." }, 413);
+      if (raw.length > 64_000) return json({ error: "El mensaje y su contexto histórico superan el límite seguro." }, 413);
       const body = JSON.parse(raw || "{}");
       const conversation = cleanMessages(body.messages, 16, 4000);
       const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
