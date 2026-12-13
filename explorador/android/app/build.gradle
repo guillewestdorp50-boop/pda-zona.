@@ -32,6 +32,7 @@ android {
         targetSdk 35
         versionCode 229
         versionName '1.0.228'
+        manifestPlaceholders = [appLabel: 'NEXO']
     }
 
     compileOptions {
@@ -62,6 +63,13 @@ android {
     }
 
     buildTypes {
+        localAiDebug {
+            initWith debug
+            applicationIdSuffix '.localai'
+            versionNameSuffix '-localai'
+            manifestPlaceholders = [appLabel: 'NEXO LOCAL IA']
+            matchingFallbacks = ['debug']
+        }
         release {
             minifyEnabled false
             if (System.getenv('EXPLORER_KEYSTORE_PATH')) {
