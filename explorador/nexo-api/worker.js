@@ -684,7 +684,23 @@ export default {
           const rawArchive = String(form.get("memoryArchive") || "");
           memoryArchive = JSON.parse(rawArchive);
         } catch {}
-        const memoryRecall = retrieveMemoryContext(transcript, memoryArchive);
+        let encyclopediaArchive = [];
+        try {
+          const rawEncyclopedia = String(form.get("encyclopediaArchive") || "[]");
+          const parsedEncyclopedia = JSON.parse(rawEncyclopedia);
+          if (Array.isArray(parsedEncyclopedia)) {
+            encyclopediaArchive = parsedEncyclopedia.map(item => ({
+              role: "user",
+              content: [
+                item?.kind, item?.date, item?.title, item?.category,
+                item?.fact, item?.response, item?.interpretation, item?.source,
+                item?.summary,
+                ...(Array.isArray(item?.facts) ? item.facts.flatMap(fact => [fact?.title, fact?.fact, fact?.response, fact?.interpretation, fact?.source]) : [])
+              ].filter(value => typeof value === "string" || typeof value === "number").join(" ")
+            }));
+          }
+        } catch {}
+        const memoryRecall = retrieveMemoryContext(transcript, [...(Array.isArray(memoryArchive) ? memoryArchive : []), ...encyclopediaArchive]);
         const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
         const petActionRequest = detectVoicePetAction(transcript);
         const controlAvailable = form.get("controlAvailable") === "true";
