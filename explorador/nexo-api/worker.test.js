@@ -317,3 +317,15 @@ test("chat endpoint forwards every supplied conversation message instead of trun
   assert.match(received[1].content, /MENSAJE INICIAL QUE DEBE LLEGAR AL NÚCLEO/);
   assert.match(received[30].content, /¿Qué recordás de todo esto/);
 });
+
+
+test("historical retrieval evaluates every matching record, not a fixed top-12 subset", () => {
+  const archive = Array.from({length:80}, (_, index) => ({
+    role: index % 2 === 0 ? "user" : "assistant",
+    content: "Proyecto Chispa registro histórico " + index + " con detalles del trabajo."
+  }));
+  const recall = retrieveMemoryContext("¿Qué pasó con el proyecto Chispa?", archive);
+  assert.match(recall, /\[0 · OPERADOR\]/);
+  assert.match(recall, /\[79 · NEXO\]/);
+  assert.match(recall, /registro histórico 79/);
+});
