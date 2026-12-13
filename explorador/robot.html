@@ -1240,7 +1240,7 @@ async function sendToNexo(text){
 
   connection.textContent='NÚCLEO IA · EN LÍNEA';
   queueNexoVoiceReply(data.reply,timingLabel);
-  updateLongTermMemory();
+  if(!localStatus||!localStatus.ready)updateLongTermMemory();
  }catch(error){
   try{
    const status=localModelStatus();
