@@ -744,7 +744,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean saveConversationFile(String filename, String content) {
             try {
                 if (filename == null || !filename.matches("NEXO_[A-Za-z0-9_-]{1,80}\\.json")) return false;
-                if (content == null || content.length() > 5 * 1024 * 1024) return false;
+                if (content == null || content.getBytes(StandardCharsets.UTF_8).length > 100L * 1024L * 1024L) return false;
                 new JSONObject(content);
                 File base = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
                 if (base == null) base = new File(getFilesDir(), "Documents");
@@ -781,7 +781,7 @@ public class MainActivity extends Activity {
                     if (!entry.isFile()) continue;
                     long length = entry.length();
                     if (length <= 0L) { emptyFiles++; continue; }
-                    if (length > 5L * 1024L * 1024L) { oversizedFiles++; continue; }
+                    if (length > 100L * 1024L * 1024L) { oversizedFiles++; continue; }
                     if (totalFiles >= 5000 || totalBytes + length > 100L * 1024L * 1024L) {
                         truncated = true;
                         break;
