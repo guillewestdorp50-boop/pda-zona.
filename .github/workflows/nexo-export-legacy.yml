@@ -1,4 +1,4 @@
-name: Secure export of legacy NEXO D1
+name: Secure NEXO legacy D1 transfer
 
 on:
   push:
@@ -8,11 +8,12 @@ on:
       - ".github/workflows/nexo-export-legacy.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  export_data:
+  export_and_transfer:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Export legacy D1 data
         env:
@@ -42,74 +43,9 @@ jobs:
           SIGNED_URL=$(jq -er '.result.result.signed_url' <<< "$RESPONSE")
           curl -fsS "$SIGNED_URL" -o nexo-legacy-data.sql
           test -s nexo-legacy-data.sql
-          echo "Encrypted transfer source acquired; byte count: $(wc -c < nexo-legacy-data.sql)"
-      - name: Encrypt export for this migration session
+          echo "Legacy export ready; bytes: $(wc -c < nexo-legacy-data.sql)"
+      - name: Transfer directly to the new Cloudflare D1
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet cryptography
-          cat > migration_public.pem <<'PUBKEY'
-          -----BEGIN PUBLIC KEY-----
-          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwycg1bGBoHGNOLQ49VdK
-          y2zE9UOUvJXXsKrGyGlJQor0uIgjQCxal+4q9290a6Qsr2bN9zFAc6g0ZGhX5j71
-          yE77L3Kfb7v7LBHavdFDMgRKElUZ4En/AR13n3xJBq/GUVLo7Fxy412OKfmQVJfv
-          NZJV0Zh1xOEc86GCmy1ah2JIS7ug3gcgxTumw0NXsVzca6xctCf3NvTNmO+noGZT
-          3Ma/Gdx/9Y5V2/62fNC62QKzgbktbxIHaH5VsWUrdHYgnu3/DuHICSgXLZzIR2TI
-          XYX3bSlAI9d59vm+ip8C8XvgEyZpBiXPg2D742MW+O63mK66MJpQzvpHA3Z/kJG3
-          QHOKuTQxBS7jtztMYVQiuXHu5HihJ9RBfoj+E++Zbl+jok2RqfDeiupxSc/e0UtE
-          oQJByHcWjqlr1pnRx21zE2TAMY26Gj+gSeF7xVAlwhS87r5JO5+Dovtd9PWdhxg7
-          r5W+ECkJ4UrxMLA1bJd2DRlnFDIQDpmq9YPzyBtwarcvAgMBAAE=
-          -----END PUBLIC KEY-----
-          PUBKEY
-          python3 - <<'PY'
-          import os, pathlib, hashlib
-          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-          from cryptography.hazmat.primitives import hashes, serialization
-          from cryptography.hazmat.primitives.asymmetric import padding
-          data = pathlib.Path("nexo-legacy-data.sql").read_bytes()
-          key = AESGCM.generate_key(bit_length=256)
-          nonce = os.urandom(12)
-          ciphertext = nonce + AESGCM(key).encrypt(nonce, data, b"NEXO-legacy-D1-export-v1")
-          public = serialization.load_pem_public_key(pathlib.Path("migration_public.pem").read_bytes())
-          wrapped = public.encrypt(key, padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA256()), algorithm=hashes.SHA256(), label=b"NEXO-legacy-D1-key-v1"))
-          pathlib.Path("nexo-legacy-data.sql.enc").write_bytes(ciphertext)
-          pathlib.Path("nexo-legacy-key.bin.enc").write_bytes(wrapped)
-          pathlib.Path("SHA256SUMS").write_text(hashlib.sha256(ciphertext).hexdigest()+"  nexo-legacy-data.sql.enc\n"+hashlib.sha256(wrapped).hexdigest()+"  nexo-legacy-key.bin.enc\n")
-          pathlib.Path("export-info.txt").write_text("Encrypted D1 data export; schema omitted; database=nexo-accounts.\n")
-          pathlib.Path("nexo-legacy-data.sql").unlink()
-          pathlib.Path("migration_public.pem").unlink()
-          PY
-      - name: Publish encrypted transfer files to the migration branch
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const branch = 'migration/cloudflare-guillewestdorp50';
-            for (const name of ['nexo-legacy-data.sql.enc', 'nexo-legacy-key.bin.enc', 'SHA256SUMS']) {
-              const path = 'migration-transfer/' + name;
-              let sha;
-              try {
-                const current = await github.rest.repos.getContent({ owner, repo, path, ref: branch });
-                sha = current.data.sha;
-              } catch (error) {
-                if (error.status !== 404) throw error;
-              }
-              await github.rest.repos.createOrUpdateFileContents({
-                owner, repo, path, branch,
-                message: 'NEXO: guardar paquete de transferencia cifrado',
-                sha,
-                content: fs.readFileSync(name).toString('base64')
-              });
-            }
-      - name: Upload encrypted transfer artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: nexo-legacy-d1-encrypted
-          path: |
-            nexo-legacy-data.sql.enc
-            nexo-legacy-key.bin.enc
-            SHA256SUMS
-            export-info.txt
-          if-no-files-found: error
-          retention-days: 1
+          curl -fsS -X POST -H "Content-Type: text/plain" --data-binary @nexo-legacy-data.sql "https://nexo-transfer-7f5d3b9a.guillewestdorp50.workers.dev/run"
+          rm -f nexo-legacy-data.sql
