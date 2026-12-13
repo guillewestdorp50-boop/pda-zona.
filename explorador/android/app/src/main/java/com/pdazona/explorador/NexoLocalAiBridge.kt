@@ -144,14 +144,19 @@ Respondé de forma conversacional, preferentemente breve, y sin cerrar con pregu
                 }
                 var activeConversation = conversation
                 if (engine == null || activeConversation == null) {
-                    val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU()))
-                    candidate.initialize()
-                    val candidateConversation = candidate.createConversation(
-                        ConversationConfig(systemInstruction = Contents.of(SYSTEM_PROMPT))
-                    )
-                    engine = candidate
-                    conversation = candidateConversation
-                    activeConversation = candidateConversation
+                    val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), maxNumTokens = 2048))
+                    try {
+                        candidate.initialize()
+                        val candidateConversation = candidate.createConversation(
+                            ConversationConfig(systemInstruction = Contents.of(SYSTEM_PROMPT), maxOutputToken = 256)
+                        )
+                        engine = candidate
+                        conversation = candidateConversation
+                        activeConversation = candidateConversation
+                    } catch (error: Exception) {
+                        try { if (candidate.isInitialized()) candidate.close() } catch (_: Exception) {}
+                        throw error
+                    }
                 }
                 val response = activeConversation!!.sendMessage(prompt).toString().trim()
                 if (response.isBlank()) throw IllegalStateException("El modelo local no generó una respuesta.")
