@@ -40,6 +40,7 @@ import java.util.UUID;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
 import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -59,6 +60,8 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
     private static final int REQUEST_CREATE_NEXO_BACKUP = 9402;
+    private static final int REQUEST_OPEN_NEXO_BACKUP = 9403;
+    private ValueCallback<Uri[]> pendingNexoBackupPicker;
     private volatile String pendingNexoBackupContent = null;
     private String pendingNexoBackupFilename = null;
     private ControlDiscovery controlDiscovery;
@@ -134,6 +137,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_OPEN_NEXO_BACKUP) {
+            ValueCallback<Uri[]> callback = pendingNexoBackupPicker;
+            pendingNexoBackupPicker = null;
+            if (callback != null) {
+                Uri selected = resultCode == RESULT_OK && data != null ? data.getData() : null;
+                callback.onReceiveValue(selected == null ? null : new Uri[]{selected});
+            }
+            return;
+        }
         if (requestCode != REQUEST_CREATE_NEXO_BACKUP) return;
         String content = pendingNexoBackupContent;
         pendingNexoBackupContent = null;
@@ -263,6 +275,27 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
         webView.addJavascriptInterface(new ControlBridge(), "AndroidControl");
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                if (pendingNexoBackupPicker != null) {
+                    pendingNexoBackupPicker.onReceiveValue(null);
+                    pendingNexoBackupPicker = null;
+                }
+                pendingNexoBackupPicker = filePathCallback;
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/json", "text/plain"});
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    startActivityForResult(intent, REQUEST_OPEN_NEXO_BACKUP);
+                    return true;
+                } catch (Exception error) {
+                    pendingNexoBackupPicker = null;
+                    filePathCallback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, "No se pudo abrir el selector de archivos.", Toast.LENGTH_LONG).show();
+                    return false;
+                }
+            }
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
                     boolean audioRequested = false;
