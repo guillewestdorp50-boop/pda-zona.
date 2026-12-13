@@ -82,8 +82,8 @@ test("same visible version can receive a newer signed Android build revision", a
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../../.github/workflows/exploradores-apk.yml", import.meta.url), "utf8");
-  assert.match(gradle, /versionCode 218/);
-  assert.match(gradle, /versionName '1.0.217'/);
+  assert.match(gradle, /versionCode 219/);
+  assert.match(gradle, /versionName '1.0.218'/);
   assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
   assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
   assert.match(html, /getVersionCode\(\)/);
@@ -107,3 +107,15 @@ test("logout locks the complete interface until the user authenticates again", a
 });
 
 // Publicación verificada: la prueba acepta la versión vigente y mantiene el ancla histórica 1.0.215-r2.
+
+test("Android WebView exposes a native JSON document picker and import preserves local memory", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
+  assert.match(java, /onShowFileChooser\(WebView view, ValueCallback<Uri\[]>/);
+  assert.match(java, /Intent\.ACTION_OPEN_DOCUMENT/);
+  assert.match(java, /REQUEST_OPEN_NEXO_BACKUP/);
+  assert.match(html, /async function importNexoBackup\(file\)/);
+  assert.match(html, /Se combinará el respaldo con la memoria actual/);
+  assert.match(html, /history\.splice\(0,history\.length/);
+  assert.doesNotMatch(html.slice(html.indexOf("async function importNexoBackup(file)"), html.indexOf("window.onNexoBackupSaved")), /store\.clear\(\)/);
+});

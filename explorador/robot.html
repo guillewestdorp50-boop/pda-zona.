@@ -593,27 +593,47 @@ async function exportNexoBackup(){
 async function importNexoBackup(file){
  const raw=await file.text(),backup=JSON.parse(raw);
  if(!backup||backup.format!=='NEXO_MEMORY_BACKUP'||backup.schemaVersion!==1)throw new Error('El archivo no es un respaldo NEXO compatible.');
- const state=backup.state;
- if(!state||!Array.isArray(state.history)||!state.profile||typeof state.profile!=='object'||typeof state.memorySummary!=='string')throw new Error('El respaldo no contiene una memoria válida.');
+ const incoming=backup.state;
+ if(!incoming||!Array.isArray(incoming.history)||!incoming.profile||typeof incoming.profile!=='object'||typeof incoming.memorySummary!=='string')throw new Error('El respaldo no contiene una memoria válida.');
  if(!Array.isArray(backup.audioMessages))throw new Error('El respaldo no contiene la sección de audios.');
  const decoded=backup.audioMessages.map(item=>{
   if(!item||typeof item.id!=='string'||typeof item.base64!=='string')throw new Error('Hay un registro de audio inválido.');
   return {id:item.id,blob:nexoBase64ToBlob(item.base64,item.mimeType),savedAt:Number(item.savedAt)||Date.now()};
  });
- if(!confirm('Se restaurará la memoria del archivo: perfil, historial, recuerdos, estado de Chispa y '+decoded.length+' audios. La memoria actual de este teléfono será reemplazada. ¿Continuar?'))return;
+ if(!confirm('Se combinará el respaldo con la memoria actual. No se borrarán los mensajes ni audios que ya están en este teléfono. ¿Continuar?'))return;
+ const merged=[...incoming.history,...history],seen=new Set(),combined=[];
+ for(const item of merged){
+  if(!item||typeof item!=='object'||!['user','assistant'].includes(item.role)||typeof item.content!=='string')continue;
+  const stamp=String(item.timestamp||item.createdAt||'');
+  const key=JSON.stringify([item.role,item.content,stamp]);
+  if(seen.has(key))continue;
+  seen.add(key);combined.push({...item,content:sanitizeNexoText(item.content)});
+ }
+ combined.sort((a,b)=>{
+  const ta=Date.parse(a.timestamp||a.createdAt||'')||0;
+  const tb=Date.parse(b.timestamp||b.createdAt||'')||0;
+  return ta&&tb?ta-tb:0;
+ });
+ history.splice(0,history.length,...combined.slice(-2000));
+ Object.keys(incoming.profile).forEach(key=>{
+  if(profile[key]===undefined||profile[key]===null||profile[key]==='')profile[key]=incoming.profile[key];
+ });
+ const summaries=[incoming.memorySummary,memorySummary].map(x=>String(x||'').trim()).filter(Boolean);
+ memorySummary=[...new Set(summaries)].join('\n\n[CONTINUIDAD IMPORTADA]\n\n');
+ memoryMessageCount=Math.max(memoryMessageCount,Number(incoming.memoryMessageCount)||0);
  const db=await openAudioDatabase();
  await new Promise((resolve,reject)=>{
   const tx=db.transaction('messages','readwrite'),store=tx.objectStore('messages');
-  store.clear();decoded.forEach(row=>store.put(row));
-  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('No se pudieron restaurar los audios.'));
+  decoded.forEach(row=>store.put(row));
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('No se pudieron combinar los audios.'));
  });
- localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
  const settings=backup.localSettings||{};
- if(settings.chispaActive)localStorage.setItem('nexo.pet.chispa','1');else localStorage.removeItem('nexo.pet.chispa');
- if(settings.chispaBarkMuted)localStorage.setItem('nexo.pet.chispa.barkMuted','1');else localStorage.removeItem('nexo.pet.chispa.barkMuted');
- alert('Respaldo restaurado. NEXO se reiniciará para cargar la memoria recuperada.');
- window.location.reload();
+ if(localStorage.getItem('nexo.pet.chispa')===null&&typeof settings.chispaActive==='boolean')localStorage.setItem('nexo.pet.chispa',settings.chispaActive?'1':'0');
+ if(localStorage.getItem('nexo.pet.chispa.barkMuted')===null&&typeof settings.chispaBarkMuted==='boolean')localStorage.setItem('nexo.pet.chispa.barkMuted',settings.chispaBarkMuted?'1':'0');
+ saveNexoState();restoreConversation();
+ alert('Respaldo importado y combinado. Se conservaron los datos actuales y se añadieron los mensajes y audios del archivo.');
 }
+
 window.onNexoBackupSaved=function(ok,message){
  addMessage(ok?'Respaldo JSON guardado correctamente: '+message:'No se guardó el respaldo JSON: '+message,'bot');
 };
