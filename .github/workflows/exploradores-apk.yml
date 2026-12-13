@@ -6,6 +6,7 @@ on:
     branches:
       - exploradores-robot-lab
       - nexo-exportar-historial-solo-lectura-20261213
+      - nexo-exportador-guardar-android-20261213
     paths:
       - "explorador/**"
       - ".github/workflows/exploradores-apk.yml"
@@ -85,7 +86,7 @@ jobs:
           cp "$APK" "$RUNNER_TEMP/release/Exploradores-NEXO-${{ steps.version.outputs.name }}.apk"
 
       - name: Entregar APK de prueba del extractor sin publicar una versión
-        if: success() && github.ref == 'refs/heads/nexo-exportar-historial-solo-lectura-20261213'
+        if: success() && (github.ref == 'refs/heads/nexo-exportar-historial-solo-lectura-20261213' || github.ref == 'refs/heads/nexo-exportador-guardar-android-20261213')
         uses: actions/upload-artifact@v4
         with:
           name: NEXO-extractor-solo-lectura-${{ steps.version.outputs.name }}
