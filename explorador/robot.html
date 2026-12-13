@@ -1641,7 +1641,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  $('encyImportBtn').addEventListener('click',()=>$('encyImportFile').click());
  $('encyImportFile').addEventListener('change',()=>{
   const file=$('encyImportFile').files&&$('encyImportFile').files[0];if(!file)return;
-  if(file.size>5*1024*1024){$('encyBackupStatus').textContent='El archivo supera el límite de 5 MB.';return}
+  if(file.size>1024*1024*1024){$('encyBackupStatus').textContent='El archivo supera el límite de 1 GB.';return}
   const reader=new FileReader();reader.onload=()=>{
    try{
     const parsed=JSON.parse(String(reader.result||'')),incoming=parsed&&parsed.format==='NEXO_ENCYCLOPEDIA_V1'?parsed.data:null;
