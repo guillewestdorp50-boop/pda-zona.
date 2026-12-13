@@ -450,7 +450,7 @@ const voiceState=document.getElementById('voiceState');
 const connection=document.getElementById('connection');
 const localModelBtn=document.getElementById('localModelBtn');
 const localAiWaiters=new Map();
-let localAiSequence=0;
+let localAiSequence=0,localConversationStarted=false;
 window.onNexoLocalAiResult=function(id,ok,message){
  const waiter=localAiWaiters.get(id);if(!waiter)return;
  localAiWaiters.delete(id);ok?waiter.resolve(String(message||'')):waiter.reject(new Error(String(message||'Falló la IA local.')));
@@ -499,16 +499,20 @@ async function generateNexoLocally(latestText,chispaAction){
  }else if(chispaAction==='unmute'){
   try{if(window.NexoPet&&typeof window.NexoPet.enableBarking==='function')window.NexoPet.enableBarking();else localStorage.removeItem('nexo.pet.chispa.barkMuted');}catch(_){}
  }
- const prompt=[
-  'CONTEXTO DE CONTINUIDAD Y PERFIL DEL OPERADOR:',JSON.stringify(profile),
-  'MEMORIA DE LARGO PLAZO:',memory,
-  'RECUERDOS RELEVANTES DEL HISTORIAL:',recall,
-  'ESTADO DE CHISPA:',JSON.stringify(pet),
-  actions,
-  'CONVERSACIÓN RECIENTE:',recent,
-  'Respondé al último mensaje del OPERADOR. No repitas el historial. No inventes acciones ni recuerdos.'
- ].filter(Boolean).join('\n\n');
- return await callNexoLocalAi('generate',prompt);
+ const prompt=localConversationStarted
+  ? 'OPERADOR: '+String(latestText||'')
+  : [
+     'CONTEXTO DE CONTINUIDAD Y PERFIL DEL OPERADOR:',JSON.stringify(profile),
+     'MEMORIA DE LARGO PLAZO:',memory,
+     'RECUERDOS RELEVANTES DEL HISTORIAL:',recall,
+     'ESTADO DE CHISPA:',JSON.stringify(pet),
+     actions,
+     'CONVERSACIÓN RECIENTE:',recent,
+     'Respondé al último mensaje del OPERADOR. No repitas el historial. No inventes acciones ni recuerdos.'
+    ].filter(Boolean).join('\n\n');
+ const reply=await callNexoLocalAi('generate',prompt);
+ localConversationStarted=true;
+ return reply;
 }
 
 
