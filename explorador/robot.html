@@ -1144,7 +1144,7 @@ async function sendToNexo(text){
   const requestStartedAt=performance.now();
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,memoryMatches:buildNexoMemoryRecall(text),pet:getActivePetContext(),petActionRequest:chispaAction,activeTvApp:(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})(),simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities(),controlVolume:getNexoControlVolumeInfo()})
+   body:JSON.stringify({messages:history.slice(-16).map(m=>({role:m.role,content:String(m.content||"").slice(0,2500)})),profile,memorySummary,memoryMatches:buildNexoMemoryRecall(text),pet:getActivePetContext(),petActionRequest:chispaAction,activeTvApp:(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})(),simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities(),controlVolume:getNexoControlVolumeInfo()})
   });
   const data=await response.json().catch(()=>({}));
   pending.remove();
