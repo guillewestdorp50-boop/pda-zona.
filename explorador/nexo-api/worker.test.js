@@ -12,7 +12,9 @@ import {
   retrieveMemoryContext
 } from "./worker.js";
 
-const user = content => ({ role: "user", content });\n\ntest("full imported history retrieval finds the Villa María trip and its surrounding conversation", () => {
+const user = content => ({ role: "user", content });
+
+test("full imported history retrieval finds the Villa María trip and its surrounding conversation", () => {
   const archive = [
     user("Estoy llegando a casa después del viaje anterior."),
     { role: "assistant", content: "Me alegra que hayas llegado." },
@@ -28,8 +30,7 @@ const user = content => ({ role: "user", content });\n\ntest("full imported hist
   assert.match(recall, /domicilio del pasajero/i);
 });
 
-
-test("volume commandstest("volume commands accept exact numeric point counts", () => {
+test("volume commands accept exact numeric point counts", () => {
   assert.deepEqual(detectDirectTvAction([user("Bajalo 50 puntos")]), { action: "volume_down", steps: 50 });
   assert.deepEqual(detectDirectTvAction([user("Subí el volumen 4 puntos")]), { action: "volume_up", steps: 4 });
   assert.deepEqual(detectDirectTvAction([user("Subí 4")]), { action: "volume_up", steps: 4 });
