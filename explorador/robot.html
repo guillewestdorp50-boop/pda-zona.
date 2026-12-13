@@ -782,7 +782,7 @@ function formatVoiceTime(ms){
  function queueNexoVoiceReply(reply,timingLabel=null){
   // Las órdenes pronunciadas por NEXO se ejecutan directamente en el control local de Chispa.
   // No dependen del micrófono, de una nueva transcripción ni de otra llamada al Worker.
-  const petCommand=String(reply||'').trim().replace(/^NEXO\\s*[:：-]\\s*/i,'').toLocaleLowerCase('es-AR').replace(/[.,!?¡¿;:…]/g,'').replace(/\s+/g,' ').trim();
+  const petCommand=String(reply||'').trim().replace(/^NEXO\\s*[:：-]\\s*/i,'').toLocaleLowerCase('es-AR').replace(/[.,!?¡¿;:…]/g,'').replace(/\\s+/g,' ').trim();
   try{
    if(petCommand==='silencio chispa'||petCommand==='silencio chispa un ratito'){
     if(window.NexoPet&&typeof window.NexoPet.muteBarking==='function')window.NexoPet.muteBarking();
@@ -906,7 +906,7 @@ function getActivePetContext(){
  }catch(_){return null;}
 }
 function detectChispaRequest(text){
- const t=String(text||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.,!?¡¿;:]/g,' ').replace(/\\s+/g,' ').trim();
+ const t=String(text||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[.,!?¡¿;:]/g,' ').replace(/\\s+/g,' ').trim();
  const addressesChispa=/(chispa|perro|mascota)/.test(t);
  const asksNexo=/(nexo|podrias|podes|puedes|decile|decirle|pedile|pedirle|avisale|ordenale|decile)/.test(t);
  if(!addressesChispa||!asksNexo)return null;
