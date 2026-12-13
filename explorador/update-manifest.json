@@ -2,6 +2,16 @@
   "schema": 1,
   "releases": [
     {
+      "tag_name": "exploradores-v1.0.221-r2",
+      "version_code": 222,
+      "assets": [
+        {
+          "name": "Exploradores-NEXO-1.0.221.apk",
+          "browser_download_url": "https://github.com/guillewestdorp50-boop/pda-zona./releases/download/exploradores-v1.0.221-r2/Exploradores-NEXO-1.0.221.apk"
+        }
+      ]
+    },
+    {
       "tag_name": "exploradores-v1.0.220-r2",
       "version_code": 221,
       "assets": [
@@ -176,15 +186,6 @@
         {
           "name": "Exploradores-NEXO-1.0.203.apk",
           "browser_download_url": "https://github.com/guillewestdorp50-boop/pda-zona./releases/download/exploradores-v1.0.203-r1/Exploradores-NEXO-1.0.203.apk"
-        }
-      ]
-    },
-    {
-      "tag_name": "exploradores-v1.0.202-r1",
-      "assets": [
-        {
-          "name": "Exploradores-NEXO-1.0.202.apk",
-          "browser_download_url": "https://github.com/guillewestdorp50-boop/pda-zona./releases/download/exploradores-v1.0.202-r1/Exploradores-NEXO-1.0.202.apk"
         }
       ]
     }
