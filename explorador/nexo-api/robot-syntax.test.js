@@ -168,7 +168,7 @@ test("all saved Android conversations are automatically loaded into the primary 
 
 test("recovered Android history is visibly rendered in the primary chat and starts at the history marker", async () => {
  const html=await readFile(new URL("../robot.html",import.meta.url),"utf8");
- const recovery=html.slice(html.indexOf("async function recoverSavedAndroidChats"),html.indexOf("document.getElementById('backupBtn')"));
+ const recovery=html.slice(html.indexOf("async function recoverSavedAndroidChats"),html.indexOf("function bindRecoverSavedChatsButton"));
  assert.match(recovery,/messagesEl\.querySelectorAll\('\.msg'\)/);
  assert.match(recovery,/className='history-recovery-marker'/);
  assert.match(recovery,/messagesEl\.insertBefore\(marker,messagesEl\.firstChild\)/);
