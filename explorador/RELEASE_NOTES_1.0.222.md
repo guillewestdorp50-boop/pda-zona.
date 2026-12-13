@@ -5,3 +5,5 @@
 - Los mensajes de voz también buscan la transcripción en el historial completo.
 - La recuperación no borra, reemplaza ni modifica los mensajes originales.
 - Se preservan las funciones existentes de NEXO, Chispa, voz y CONTROL.
+
+Publicación estable de la versión 1.0.222.
