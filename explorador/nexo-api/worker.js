@@ -100,13 +100,13 @@ export function retrieveMemoryContext(query, archive) {
   rows.sort((a,b) => b.score-a.score || (a.role === "user" ? -1 : 1) || b.index-a.index);
   const indexes = new Set();
   for (const row of rows.slice(0,5)) for (let i=Math.max(0,row.index-1); i<=Math.min(archive.length-1,row.index+1); i++) indexes.add(i);
-  let output = "MEMORIA HISTÓRICA RECUPERADA · fuente prioritaria para preguntas sobre el pasado (mensajes en orden original):\\n";
+  let output = "MEMORIA HISTÓRICA RECUPERADA · fuente prioritaria para preguntas sobre el pasado (mensajes en orden original):\n";
   for (const index of [...indexes].sort((a,b)=>a-b).slice(0,15)) {
     const item = archive[index];
     if (!item || !["user","assistant"].includes(item.role) || typeof item.content !== "string") continue;
-    const line = "["+index+" · "+(item.role==="user"?"OPERADOR":"NEXO")+"] "+item.content.slice(0,1100).replace(/\\s+/g," ").trim();
+    const line = "["+index+" · "+(item.role==="user"?"OPERADOR":"NEXO")+"] "+item.content.slice(0,1100).replace(/\s+/g," ").trim();
     if (output.length+line.length+1 > 5000) break;
-    output += line+"\\n";
+    output += line+"\n";
   }
   return output.trim();
 }
