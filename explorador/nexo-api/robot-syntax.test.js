@@ -124,3 +124,5 @@ test("Android WebView exposes a native JSON document picker and import preserves
   assert.match(html, /history\.splice\(0,history\.length/);
   assert.doesNotMatch(html.slice(html.indexOf("async function importNexoBackup(file)"), html.indexOf("window.onNexoBackupSaved")), /store\.clear\(\)/);
 });
+
+// Publicación Android NEXO 1.0.221: importador de respaldos de hasta 1 GB. [publish]
