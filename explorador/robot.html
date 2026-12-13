@@ -843,6 +843,31 @@ function extractName(value){
  if(!/^[\p{L}][\p{L}'’-]*(?:\s+[\p{L}][\p{L}'’-]*){0,2}$/u.test(name))return '';
  return name;
 }
+function buildNexoMemoryRecall(query){
+ const normalize=value=>String(value||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+ const stop=new Set(['que','cual','cuales','como','cuando','donde','quien','quienes','por','para','con','sin','una','uno','unos','unas','los','las','del','desde','hasta','sobre','entre','este','esta','eso','esa','ese','fue','era','son','ser','hay','tenes','tengo','tiene','tienen','me','te','se','lo','la','le','mi','tu','su','yo','vos','el','de','a','y','o','en','un']);
+ const terms=[...new Set(normalize(query).split(' ').filter(word=>word.length>=3&&!stop.has(word)))];
+ if(!terms.length||!Array.isArray(history)||!history.length)return '';
+ const phrase=normalize(query),rows=[];
+ history.forEach((item,index)=>{
+  if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;
+  const source=normalize(item.content),tokens=new Set(source.split(' '));let score=phrase.length>=5&&source.includes(phrase)?12:0;
+  for(const term of terms)if(tokens.has(term))score+=3;else if(source.includes(term))score+=1;
+  if(terms.length>1&&terms.every(term=>source.includes(term)))score+=5;
+  if(score>0)rows.push({index,score});
+ });
+ if(!rows.length)return '';
+ rows.sort((a,b)=>b.score-a.score||b.index-a.index);
+ const indexes=new Set();
+ rows.slice(0,6).forEach(row=>{for(let i=Math.max(0,row.index-2);i<=Math.min(history.length-1,row.index+2);i++)indexes.add(i);});
+ let output='RECUERDOS RECUPERADOS DEL HISTORIAL COMPLETO IMPORTADO (orden original):\n';
+ [...indexes].sort((a,b)=>a-b).slice(0,18).forEach(index=>{
+  const item=history[index];if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;
+  const line='['+index+' · '+(item.role==='user'?'operador':'NEXO')+'] '+item.content.slice(0,1500).replace(/\s+/g,' ').trim();
+  if(output.length+line.length+1<=7600)output+=line+'\n';
+ });
+ return output.trim();
+}
 async function updateLongTermMemory(){
  if(memoryUpdateRunning||history.length-memoryMessageCount<10)return;
  memoryUpdateRunning=true;
@@ -1084,7 +1109,7 @@ async function sendToNexo(text){
   const requestStartedAt=performance.now();
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,pet:getActivePetContext(),petActionRequest:chispaAction,activeTvApp:(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})(),simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities(),controlVolume:getNexoControlVolumeInfo()})
+   body:JSON.stringify({messages:history.slice(-16),profile,memorySummary,memoryMatches:buildNexoMemoryRecall(text),pet:getActivePetContext(),petActionRequest:chispaAction,activeTvApp:(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})(),simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities(),controlVolume:getNexoControlVolumeInfo()})
   });
   const data=await response.json().catch(()=>({}));
   pending.remove();
@@ -1214,7 +1239,7 @@ async function sendVoiceMessage(blob){
  try{
   const requestStartedAt=performance.now();
   const form=new FormData();form.append('audio',blob,'mensaje-voz.'+(blob.type.includes('mp4')?'m4a':'webm'));form.append('installId',installId);
-  form.append('messages',JSON.stringify(history.slice(-15)));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));form.append('controlAvailable',String(isNexoTvControlReady()));form.append('controlCapabilities',JSON.stringify(getNexoControlCapabilities()));form.append('controlVolume',JSON.stringify(getNexoControlVolumeInfo()));form.append('activeTvApp',(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})());
+  form.append('messages',JSON.stringify(history.slice(-15)));form.append('memoryArchive',JSON.stringify(history.slice(-2000).map(item=>({role:item.role,content:String(item.content||'').slice(0,2200)}))));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));form.append('controlAvailable',String(isNexoTvControlReady()));form.append('controlCapabilities',JSON.stringify(getNexoControlCapabilities()));form.append('controlVolume',JSON.stringify(getNexoControlVolumeInfo()));form.append('activeTvApp',(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})());
   const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'No se pudo procesar el audio.');
