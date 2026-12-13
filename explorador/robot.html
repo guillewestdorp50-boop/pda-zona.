@@ -455,7 +455,7 @@ function sanitizeNexoText(value){return String(value||'').replace(/\bp[\s._-]*e[
  function nexoSpeechText(value){return sanitizeNexoText(value).replace(/\bperros?\b/gi,word=>word.toLowerCase()==='perros'?'perritos':'perrito');}
 const STORAGE_KEY='nexo.memory.v1';
 const savedState=loadNexoState();
-const history=Array.isArray(savedState.history)?savedState.history.slice(-300).map(item=>{const clean={...item};const original=String(clean.content||'');clean.content=sanitizeNexoText(original);if((clean.content!==original||(clean.role==='assistant'&&/\bperros?\b/i.test(clean.content)))&&clean.replyAudioId)delete clean.replyAudioId;return clean;}):[];
+const history=Array.isArray(savedState.history)?savedState.history.slice(-2000).map(item=>{const clean={...item};const original=String(clean.content||'');clean.content=sanitizeNexoText(original);if((clean.content!==original||(clean.role==='assistant'&&/\bperros?\b/i.test(clean.content)))&&clean.replyAudioId)delete clean.replyAudioId;return clean;}):[];
 const profile=savedState.profile&&typeof savedState.profile==='object'?savedState.profile:{name:'',onboardingDone:false,awaitingName:false};
 let memorySummary=typeof savedState.memorySummary==='string'?sanitizeNexoText(savedState.memorySummary):'';
 let memoryMessageCount=Number(savedState.memoryMessageCount)||0;
@@ -492,7 +492,7 @@ function loadNexoState(){
  };
 }
 function saveNexoState(){
- try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-300),profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));}
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-2000),profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));}
  catch(e){connection.textContent='MEMORIA LOCAL · SIN ESPACIO';}
 }
  // Si este dispositivo ya conserva una conversación, nunca iniciar el interrogatorio de bienvenida.
@@ -617,7 +617,58 @@ async function importNexoBackup(file){
 window.onNexoBackupSaved=function(ok,message){
  addMessage(ok?'Respaldo JSON guardado correctamente: '+message:'No se guardó el respaldo JSON: '+message,'bot');
 };
+
+async function recoverSavedAndroidChats(){
+ const button=document.getElementById('recoverSavedChatsBtn');
+ const status=document.getElementById('savedChatsStatus');
+ if(!window.AndroidApp||typeof window.AndroidApp.readSavedConversationFiles!=='function'){
+  status.textContent='Esta instalación no dispone del lector local de conversaciones. No se modificó el historial.';
+  return;
+ }
+ button.disabled=true;button.textContent='RECUPERANDO…';status.textContent='Buscando los archivos originales guardados en este teléfono…';
+ try{
+  const result=JSON.parse(window.AndroidApp.readSavedConversationFiles()||'{}');
+  if(result.error)throw new Error(result.error);
+  if(result.truncated)throw new Error('Hay demasiados archivos para una única recuperación segura. No se modificó el historial.');
+  const records=Array.isArray(result.files)?result.files:[];
+  const imported=[];
+  for(const record of records){
+   const payload=record&&record.payload;
+   if(!payload||payload.format!=='NEXO_CONVERSATION_V1'||!Array.isArray(payload.messages))continue;
+   const stamp=Date.parse(payload.savedAt||'');
+   payload.messages.forEach((message,index)=>{
+    if(!message||!['user','assistant'].includes(message.role)||typeof message.content!=='string')return;
+    imported.push({role:message.role,content:sanitizeNexoText(message.content),timestamp:Number.isFinite(stamp)?stamp+index:0,androidConversationFile:String(record.filename||''),androidMessageIndex:index});
+   });
+  }
+  if(!imported.length){
+   status.textContent=records.length?'Se encontraron '+records.length+' archivos, pero ninguno contenía mensajes compatibles. No se modificó el historial.':'No se encontraron conversaciones guardadas en Documentos/NEXO/Conversaciones. El historial no fue modificado.';
+   return;
+  }
+  imported.sort((a,b)=>(a.timestamp||0)-(b.timestamp||0));
+  const key=item=>JSON.stringify([item.role||'',String(item.content||'')]);
+  const counts=new Map();
+  imported.forEach(item=>counts.set(key(item),(counts.get(key(item))||0)+1));
+  const extras=[];
+  for(const item of history){
+   const k=key(item),count=counts.get(k)||0;
+   if(count>0)counts.set(k,count-1);else extras.push(item);
+  }
+  history.splice(0,history.length,...imported,...extras);
+  saveNexoState();
+  restoreConversation();
+  const total=imported.length;
+  status.textContent='Recuperación completada: '+total+' mensajes originales incorporados desde '+records.length+' archivos. Se conservaron los mensajes locales que no estaban en esos archivos.';
+  connection.textContent='HISTORIAL LOCAL · '+total+' MENSAJES RECUPERADOS';
+ }catch(error){
+  status.textContent='No se pudo recuperar el historial: '+(error.message||'error de lectura')+'. No se borró ningún mensaje.';
+ }finally{
+  button.disabled=false;button.textContent='↻ RECUPERAR CHATS GUARDADOS EN ESTE TELÉFONO';
+ }
+}
+
 document.getElementById('backupBtn').addEventListener('click',exportNexoBackup);
+document.getElementById('recoverSavedChatsBtn').addEventListener('click',recoverSavedAndroidChats);
 document.getElementById('restoreBtn').addEventListener('click',()=>document.getElementById('restoreFile').click());
 document.getElementById('restoreFile').addEventListener('change',async event=>{
  const file=event.target.files&&event.target.files[0];if(!file)return;
@@ -740,7 +791,7 @@ window.onNexoConversationSaved=function(ok,detail){
 function restoreConversation(){
  if(history.length){
   messagesEl.replaceChildren();
-  history.slice(-100).forEach(m=>addMessage(m.content,m.role==='assistant'?'bot':'user',m));
+  history.slice(-2000).forEach(m=>addMessage(m.content,m.role==='assistant'?'bot':'user',m));
   connection.textContent='MEMORIA LOCAL · RECUPERADA';
  }
 }
@@ -1472,6 +1523,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
     <div class="ency-card"><strong>Almacenamiento separado</strong><small>Clave local: nexo.encyclopedia.v1. No modifica nexo.memory.v1 ni el historial de chat.</small></div>
     <div class="ency-card" style="margin-top:8px"><strong>Exportación verificable</strong><small>El respaldo incluye la fecha de creación, el plan de observación, los antecedentes, las observaciones y los informes.</small></div>
     <div class="ency-card" style="margin-top:8px"><strong>Guardado automático de conversaciones</strong><small>Al terminar cada intercambio, NEXO guarda un archivo JSON independiente en Documentos/NEXO/Conversaciones del almacenamiento del teléfono. Es local: no se envía a servidores.</small><small id="encyAutoSaveStatus">El próximo intercambio completo se guardará automáticamente.</small></div>
+    <div class="ency-actions" style="margin-top:10px"><button class="ency-action" id="recoverSavedChatsBtn" type="button">↻ RECUPERAR CHATS GUARDADOS EN ESTE TELÉFONO</button></div><div id="savedChatsStatus" class="ency-muted" aria-live="polite">Recupera los intercambios originales guardados automáticamente en este Android y los incorpora al chat sin borrar los mensajes actuales.</div>
    </section>
   </div>
  </div>
@@ -1624,7 +1676,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   const summary=[...new Set(summaries)].join(marker).slice(-9000);
   const dates=[a.updatedAt,b.updatedAt].filter(x=>typeof x==='string'&&x.trim()).sort((x,y)=>(Date.parse(x)||0)-(Date.parse(y)||0));
   const updatedAt=dates[dates.length-1]||new Date().toISOString();
-  return {...b,...a,profile:{...(b.profile||{}),...(a.profile||{})},history:history.slice(-300),memorySummary:summary,memoryMessageCount:Math.max(Number(a.memoryMessageCount)||0,Number(b.memoryMessageCount)||0),updatedAt};
+  return {...b,...a,profile:{...(b.profile||{}),...(a.profile||{})},history:history.slice(-2000),memorySummary:summary,memoryMessageCount:Math.max(Number(a.memoryMessageCount)||0,Number(b.memoryMessageCount)||0),updatedAt};
  }
  function mergeEncyclopedia(local,remote){
   const a=parseJson(local,{entries:[],reports:[]}),b=parseJson(remote,{entries:[],reports:[]});
@@ -1680,7 +1732,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   if(localChanged){
    const mergedMemory=parseJson(localStorage.getItem('nexo.memory.v1')||'{}',{});
    if(Array.isArray(mergedMemory.history)){
-    history.splice(0,history.length,...mergedMemory.history.slice(-300));
+    history.splice(0,history.length,...mergedMemory.history.slice(-2000));
     if(mergedMemory.profile&&typeof mergedMemory.profile==='object')Object.assign(profile,mergedMemory.profile);
     memorySummary=typeof mergedMemory.memorySummary==='string'?mergedMemory.memorySummary:memorySummary;
     memoryMessageCount=Number(mergedMemory.memoryMessageCount)||memoryMessageCount;
