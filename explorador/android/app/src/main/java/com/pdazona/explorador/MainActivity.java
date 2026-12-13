@@ -736,7 +736,7 @@ public class MainActivity extends Activity {
                 File base = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
                 if (base == null) base = new File(getFilesDir(), "Documents");
                 File folder = new File(base, "NEXO/Conversaciones");
-                File[] entries = folder.listFiles((dir, name) -> name != null && name.matches("NEXO_[A-Za-z0-9_-]{1,80}\\\\.json"));
+                File[] entries = folder.listFiles((dir, name) -> name != null && name.matches("NEXO_[A-Za-z0-9_-]{1,80}\\.json"));
                 if (entries == null) entries = new File[0];
                 java.util.Arrays.sort(entries, Comparator.comparing(File::getName));
                 for (File entry : entries) {
