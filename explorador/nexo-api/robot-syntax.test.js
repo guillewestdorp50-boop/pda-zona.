@@ -27,7 +27,7 @@ test("typed chat client searches the imported full history before sending a mess
     {role:"assistant",content:"Entiendo, lo llevás a Villa María y regresás solo."},
     {role:"user",content:"Estoy llegando al domicilio del pasajero."}
   ];
-  const recall = vm.runInNewContext("(" + match[0] + ")", {history})("Qué te pareció el viaje a Villa María?");
+  const recall = vm.runInNewContext("(" + match[0] + ")", {history,window:{NexoEncyclopediaRecall:()=>""}})("Qué te pareció el viaje a Villa María?");
   assert.match(recall, /Lo llevo para Villa María/i);
   assert.match(recall, /me vuelvo solo/i);
   assert.match(recall, /domicilio del pasajero/i);
