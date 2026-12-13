@@ -493,7 +493,7 @@ function loadNexoState(){
  };
 }
 function saveNexoState(){
- try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history:history.slice(-2000),profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));}
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history,profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));}
  catch(e){connection.textContent='MEMORIA LOCAL · SIN ESPACIO';}
 }
  // Si este dispositivo ya conserva una conversación, nunca iniciar el interrogatorio de bienvenida.
@@ -596,23 +596,14 @@ async function importNexoBackup(file){
  if(!backup||typeof backup!=='object')throw new Error('El archivo JSON no contiene un respaldo válido.');
  let incoming=null;
  let audioSource=[];
- if(backup.format==='NEXO_MEMORY_BACKUP'&&backup.schemaVersion===1){
-  incoming=backup.state;
-  audioSource=Array.isArray(backup.audioMessages)?backup.audioMessages:[];
+ if(backup.format==='NEXO_ENCYCLOPEDIA_V1'&&backup.data&&window.NexoEncyclopediaImportData){const result=window.NexoEncyclopediaImportData(backup.data);addMessage('Enciclopedia incorporada: '+result.entries+' registros y '+result.reports+' informes. NEXO ya puede consultarlos.','bot');return;
+ }else if(backup.format==='NEXO_CONVERSATION_V1'&&Array.isArray(backup.messages)){incoming={history:backup.messages,profile:{},memorySummary:'',memoryMessageCount:0};
+ }else if(backup.format==='NEXO_MEMORY_BACKUP'&&backup.schemaVersion===1){incoming=backup.state;audioSource=Array.isArray(backup.audioMessages)?backup.audioMessages:[];
  }else if(backup.format==='NEXO_HISTORY_RAW_EXPORT_V1'){
-  let rawState=backup.rawState;
-  if(typeof rawState==='string'&&rawState.trim()){
-   try{rawState=JSON.parse(rawState);}catch(e){rawState=null;}
-  }
-  if(!rawState||typeof rawState!=='object')rawState={};
-  incoming={
-   ...rawState,
-   history:Array.isArray(backup.history)?backup.history:(Array.isArray(rawState.history)?rawState.history:[]),
-   profile:rawState.profile&&typeof rawState.profile==='object'?rawState.profile:{},
-   memorySummary:typeof rawState.memorySummary==='string'?rawState.memorySummary:'',
-   memoryMessageCount:Number(rawState.memoryMessageCount)||0
-  };
- }else throw new Error('Formato no compatible. Se admite NEXO_MEMORY_BACKUP y NEXO_HISTORY_RAW_EXPORT_V1.');
+  let rawState=backup.rawState;if(typeof rawState==='string'&&rawState.trim()){try{rawState=JSON.parse(rawState);}catch(e){rawState=null;}}
+  if(!rawState||typeof rawState!=='object')rawState={};incoming={...rawState,history:Array.isArray(backup.history)?backup.history:(Array.isArray(rawState.history)?rawState.history:[]),profile:rawState.profile&&typeof rawState.profile==='object'?rawState.profile:{},memorySummary:typeof rawState.memorySummary==='string'?rawState.memorySummary:'',memoryMessageCount:Number(rawState.memoryMessageCount)||0};
+ }else if(Array.isArray(backup.history)){incoming={history:backup.history,profile:backup.profile&&typeof backup.profile==='object'?backup.profile:{},memorySummary:typeof backup.memorySummary==='string'?backup.memorySummary:'',memoryMessageCount:Number(backup.memoryMessageCount)||0};
+ }else throw new Error('Formato no reconocido. Se admiten respaldos de memoria, conversaciones individuales, exportaciones históricas y Enciclopedia NEXO.');
  if(!incoming||!Array.isArray(incoming.history)||!incoming.history.length)throw new Error('El respaldo no contiene mensajes de conversación.');
  if(!incoming.profile||typeof incoming.profile!=='object')incoming.profile={};
  if(typeof incoming.memorySummary!=='string')incoming.memorySummary='';
@@ -876,31 +867,14 @@ function extractName(value){
  return name;
 }
 function buildNexoMemoryRecall(query){
- const normalize=value=>String(value||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+ const normalize=value=>String(value||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();
  const stop=new Set(['que','cual','cuales','como','cuando','donde','quien','quienes','por','para','con','sin','una','uno','unos','unas','los','las','del','desde','hasta','sobre','entre','este','esta','eso','esa','ese','fue','era','son','ser','hay','tenes','tengo','tiene','tienen','me','te','se','lo','la','le','mi','tu','su','yo','vos','el','de','a','y','o','en','un']);
- const phrase=normalize(query),terms=[...new Set(phrase.split(' ').filter(word=>word.length>=3&&!stop.has(word)))];
- if(!terms.length||!Array.isArray(history)||!history.length)return '';
- const rows=[];
- history.forEach((item,index)=>{
-  if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;
-  const source=normalize(item.content),tokens=new Set(source.split(' '));
-  let score=phrase.length>=5&&source.includes(phrase)?20:0;
-  for(const term of terms)score+=tokens.has(term)?4:source.includes(term)?1:0;
-  if(terms.length>1&&terms.every(term=>source.includes(term)))score+=8;
-  if(item.role==='user')score+=2;
-  if(score>0)rows.push({index,score,role:item.role});
- });
- if(!rows.length)return '';
- rows.sort((a,b)=>b.score-a.score||(b.role==='user'?1:0)-(a.role==='user'?1:0)||a.index-b.index);
- const indexes=new Set();
- rows.forEach(row=>{for(let i=Math.max(0,row.index-2);i<=Math.min(history.length-1,row.index+2);i++)indexes.add(i);});
- for(let i=Math.max(0,history.length-4);i<history.length;i++)indexes.add(i);
- let output='ARCHIVO HISTÓRICO COMPLETO CONSULTADO · coincidencias relevantes recuperadas del historial íntegro, en orden cronológico. Los índices identifican la posición original; OPERADOR y NEXO distinguen quién escribió cada mensaje. Usá estos recuerdos junto con la conversación reciente y no inventes lo que no figure aquí:\n';
- [...indexes].sort((a,b)=>a-b).forEach(index=>{
-  const item=history[index];if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;
-  const line='['+index+' · '+(item.role==='user'?'OPERADOR':'NEXO')+'] '+item.content.slice(0,1400).replace(/\s+/g,' ').trim();
-  if(output.length+line.length+1<=10500)output+=line+'\n';
- });
+ const phrase=normalize(query),terms=[...new Set(phrase.split(' ').filter(word=>word.length>=3&&!stop.has(word)))];if(!terms.length)return '';
+ const rows=[];(Array.isArray(history)?history:[]).forEach((item,index)=>{if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;const source=normalize(item.content),tokens=new Set(source.split(' '));let score=phrase.length>=5&&source.includes(phrase)?20:0;for(const term of terms)score+=tokens.has(term)?4:source.includes(term)?1:0;if(terms.length>1&&terms.every(term=>source.includes(term)))score+=8;if(item.role==='user')score+=2;if(score>0)rows.push({index,score,role:item.role});});
+ rows.sort((a,b)=>b.score-a.score||(b.role==='user'?1:0)-(a.role==='user'?1:0)||a.index-b.index);const indexes=new Set();rows.slice(0,18).forEach(row=>{for(let i=Math.max(0,row.index-2);i<=Math.min(history.length-1,row.index+2);i++)indexes.add(i);});for(let i=Math.max(0,history.length-4);i<history.length;i++)indexes.add(i);
+ let output='ARCHIVO HISTÓRICO DE CONVERSACIONES: coincidencias relevantes del historial local. No inventes recuerdos que no figuren aquí:\\n';
+ [...indexes].sort((a,b)=>a-b).forEach(index=>{const item=history[index];if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')return;const line='['+index+' · '+(item.role==='user'?'OPERADOR':'NEXO')+'] '+item.content.replace(/\\s+/g,' ').trim();if(output.length+line.length+1<=10500)output+=line+'\\n';});
+ if(typeof window.NexoEncyclopediaRecall==='function'){const encyclopedia=window.NexoEncyclopediaRecall(query);if(encyclopedia)output+='\\nARCHIVO DE ENCICLOPEDIA NEXO (registros e informes):\\n'+encyclopedia;}
  return output.trim();
 }
 async function updateLongTermMemory(){
@@ -1144,7 +1118,7 @@ async function sendToNexo(text){
   const requestStartedAt=performance.now();
   const response=await fetch(API_BASE+'/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.map(m=>({role:m.role,content:String(m.content||"").slice(0,2500)})),profile,memorySummary,memoryMatches:buildNexoMemoryRecall(text),pet:getActivePetContext(),petActionRequest:chispaAction,activeTvApp:(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})(),simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities(),controlVolume:getNexoControlVolumeInfo()})
+   body:JSON.stringify({messages:history.map(m=>({role:m.role,content:String(m.content||"")})),profile,memorySummary,memoryMatches:buildNexoMemoryRecall(text),pet:getActivePetContext(),petActionRequest:chispaAction,activeTvApp:(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})(),simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities(),controlVolume:getNexoControlVolumeInfo()})
   });
   const data=await response.json().catch(()=>({}));
   pending.remove();
@@ -1276,7 +1250,7 @@ async function sendVoiceMessage(blob){
  try{
   const requestStartedAt=performance.now();
   const form=new FormData();form.append('audio',blob,'mensaje-voz.'+(blob.type.includes('mp4')?'m4a':'webm'));form.append('installId',installId);
-  form.append('messages',JSON.stringify(history));form.append('memoryArchive',JSON.stringify(history.map(item=>({role:item.role,content:String(item.content||'').slice(0,2200)}))));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));form.append('controlAvailable',String(isNexoTvControlReady()));form.append('controlCapabilities',JSON.stringify(getNexoControlCapabilities()));form.append('controlVolume',JSON.stringify(getNexoControlVolumeInfo()));form.append('activeTvApp',(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})());
+  form.append('messages',JSON.stringify(history));form.append('memoryArchive',JSON.stringify(history.map(item=>({role:item.role,content:String(item.content||'')}))));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));form.append('controlAvailable',String(isNexoTvControlReady()));form.append('controlCapabilities',JSON.stringify(getNexoControlCapabilities()));form.append('controlVolume',JSON.stringify(getNexoControlVolumeInfo()));form.append('activeTvApp',(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})());
   const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'No se pudo procesar el audio.');
@@ -1701,20 +1675,25 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   $('encyBackupStatus').textContent='Respaldo exportado. Guardalo fuera del teléfono.';
  });
  $('encyImportBtn').addEventListener('click',()=>$('encyImportFile').click());
- $('encyImportFile').addEventListener('change',()=>{
+ $('encyImportFile').addEventListener('change',async()=>{
   const file=$('encyImportFile').files&&$('encyImportFile').files[0];if(!file)return;
   if(file.size>1024*1024*1024){$('encyBackupStatus').textContent='El archivo supera el límite de 1 GB.';return}
-  const reader=new FileReader();reader.onload=()=>{
-   try{
-    const parsed=JSON.parse(String(reader.result||'')),incoming=parsed&&parsed.format==='NEXO_ENCYCLOPEDIA_V1'?parsed.data:null;
-    if(!incoming||!Array.isArray(incoming.entries)||!Array.isArray(incoming.reports))throw new Error('Formato de respaldo no reconocido.');
-    const entryIds=new Set(data.entries.map(x=>x.id));incoming.entries.forEach(x=>{if(x&&x.id&&!entryIds.has(x.id)){data.entries.push(x);entryIds.add(x.id)}});
-    const reportIds=new Set(data.reports.map(x=>x.id));incoming.reports.forEach(x=>{if(x&&x.id&&!reportIds.has(x.id)){data.reports.push(x);reportIds.add(x.id)}});
-    persist();render();$('encyBackupStatus').textContent='Importación completada: se combinaron registros sin borrar los existentes.';
-   }catch(err){$('encyBackupStatus').textContent=err.message||'No se pudo importar el archivo.'}
-   $('encyImportFile').value='';
-  };reader.onerror=()=>$('encyBackupStatus').textContent='No se pudo leer el archivo.';reader.readAsText(file);
+  try{await importNexoBackup(file);$('encyBackupStatus').textContent='Archivo procesado: los datos compatibles se incorporaron al Archivo NEXO y ya pueden consultarse.';}catch(err){$('encyBackupStatus').textContent=err.message||'No se pudo importar el archivo.'}
+  $('encyImportFile').value='';
  });
+ window.NexoEncyclopediaImportData=function(incoming){
+  if(!incoming||!Array.isArray(incoming.entries)||!Array.isArray(incoming.reports))throw new Error('El JSON no contiene una Enciclopedia NEXO válida.');
+  const entryIds=new Set(data.entries.map(x=>x.id));let entries=0;incoming.entries.forEach(x=>{if(x&&x.id&&!entryIds.has(x.id)){data.entries.push(x);entryIds.add(x.id);entries++;}});
+  const reportIds=new Set(data.reports.map(x=>x.id));let reports=0;incoming.reports.forEach(x=>{if(x&&x.id&&!reportIds.has(x.id)){data.reports.push(x);reportIds.add(x.id);reports++;}});
+  persist();render();return {entries,reports};
+ };
+ window.NexoEncyclopediaRecall=function(query){
+  const norm=value=>String(value||'').toLocaleLowerCase('es-AR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();
+  const terms=[...new Set(norm(query).split(' ').filter(x=>x.length>=3))];if(!terms.length)return '';
+  const records=[];data.entries.forEach(x=>records.push({kind:'REGISTRO',date:x.date,title:x.title,text:[x.category,x.title,x.fact,x.response,x.interpretation,x.source].filter(Boolean).join(' ')}));
+  data.reports.forEach(x=>records.push({kind:'INFORME',date:x.createdAt,title:x.title,text:[x.label,x.title,x.summary,...(Array.isArray(x.facts)?x.facts.map(y=>[y.title,y.fact,y.response,y.interpretation,y.source].join(' ')):[])].filter(Boolean).join(' ')}));
+  return records.map(x=>{const hay=norm(x.text);return {...x,score:terms.reduce((n,t)=>n+(hay.includes(t)?4:0),0)};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,10).map(x=>'['+x.kind+' · '+String(x.date||'fecha no indicada')+' · '+String(x.title||'sin título')+'] '+String(x.text||'').replace(/\\s+/g,' ').slice(0,1200)).join('\\n');
+ };
  persist();render();
  window.NexoEncyclopediaRefresh=function(){
   try{
