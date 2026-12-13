@@ -1,0 +1,36 @@
+name: NEXO new Cloudflare API smoke test
+
+on:
+  push:
+    branches:
+      - migration/cloudflare-guillewestdorp50
+    paths:
+      - ".github/workflows/nexo-api-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify NEXO health and Workers AI binding
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://nexo-api-core.guillewestdorp50.workers.dev"
+          for attempt in $(seq 1 20); do
+            CODE=$(curl -sS -o health.json -w "%{http_code}" "$URL/health" || true)
+            if [ "$CODE" = "200" ]; then break; fi
+            sleep 3
+          done
+          test "$CODE" = "200"
+          jq -e '.ok == true and .aiConfigured == true and .provider == "Cloudflare Workers AI"' health.json
+      - name: Verify real NEXO chat response
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://nexo-api-core.guillewestdorp50.workers.dev"
+          BODY='{"messages":[{"role":"user","content":"Respondé solamente: NEXO CHAT OK"}],"profile":{},"memorySummary":"","installId":"00000000-0000-0000-0000-000000000000","simulationMode":false,"pet":{},"controlAvailable":false,"controlCapabilities":[]}'
+          curl -fsS -X POST -H "Content-Type: application/json" -d "$BODY" "$URL/api/chat" -o chat.json
+          jq -e '.ok == true and (.reply | type == "string" and length > 0)' chat.json
