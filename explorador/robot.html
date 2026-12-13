@@ -1826,6 +1826,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
    }
    if(typeof window.NexoEncyclopediaRefresh==='function')window.NexoEncyclopediaRefresh();
   }
+  if(window.AndroidApp&&typeof window.AndroidApp.readSavedConversationFiles==='function')await recoverSavedAndroidChats();
   setBusy(false,uploads.length
    ?'Sincronización completada. Memoria, conversaciones y enciclopedia combinadas sin reiniciar NEXO.'
    :'Sin cambios nuevos. Los datos ya estaban sincronizados; NEXO continúa sin reiniciarse.');
