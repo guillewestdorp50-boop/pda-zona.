@@ -1250,7 +1250,7 @@ async function sendVoiceMessage(blob){
  try{
   const requestStartedAt=performance.now();
   const form=new FormData();form.append('audio',blob,'mensaje-voz.'+(blob.type.includes('mp4')?'m4a':'webm'));form.append('installId',installId);
-  form.append('messages',JSON.stringify(history));form.append('memoryArchive',JSON.stringify(history.map(item=>({role:item.role,content:String(item.content||'')}))));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));form.append('controlAvailable',String(isNexoTvControlReady()));form.append('controlCapabilities',JSON.stringify(getNexoControlCapabilities()));form.append('controlVolume',JSON.stringify(getNexoControlVolumeInfo()));form.append('activeTvApp',(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})());
+  form.append('messages',JSON.stringify(history));form.append('memoryArchive',JSON.stringify(history.map(item=>({role:item.role,content:String(item.content||'')}))));form.append('encyclopediaArchive',JSON.stringify(typeof window.NexoEncyclopediaGetRecallArchive==='function'?window.NexoEncyclopediaGetRecallArchive():[]));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));form.append('controlAvailable',String(isNexoTvControlReady()));form.append('controlCapabilities',JSON.stringify(getNexoControlCapabilities()));form.append('controlVolume',JSON.stringify(getNexoControlVolumeInfo()));form.append('activeTvApp',(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})());
   const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'No se pudo procesar el audio.');
@@ -1766,6 +1766,12 @@ setTimeout(() => checkNexoUpdate(false), 5000);
    study:{...(b.study&&typeof b.study==='object'?b.study:{}),...(a.study&&typeof a.study==='object'?a.study:{})},
    entries:merge(b.entries,a.entries),
    reports:merge(b.reports,a.reports)
+  };
+  window.NexoEncyclopediaGetRecallArchive=function(){
+   return [
+    ...data.entries.map(x=>({kind:'REGISTRO',date:x.date,title:x.title,category:x.category,fact:x.fact,response:x.response,interpretation:x.interpretation,source:x.source})),
+    ...data.reports.map(x=>({kind:'INFORME',date:x.createdAt,title:x.title,summary:x.summary,facts:x.facts}))
+   ];
   };
  }
  function syncFingerprint(value,docKey){
