@@ -791,7 +791,7 @@ window.onNexoConversationSaved=function(ok,detail){
 function restoreConversation(){
  if(history.length){
   messagesEl.replaceChildren();
-  history.slice(-100).forEach(m=>addMessage(m.content,m.role==='assistant'?'bot':'user',m));
+  history.slice(-2000).forEach(m=>addMessage(m.content,m.role==='assistant'?'bot':'user',m));
   connection.textContent='MEMORIA LOCAL · RECUPERADA';
  }
 }
