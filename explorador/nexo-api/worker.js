@@ -110,14 +110,13 @@ export function retrieveMemoryContext(query, archive) {
   for (const index of [...indexes].sort((a,b)=>a-b)) {
     const item = archive[index];
     if (!item || !["user","assistant"].includes(item.role) || typeof item.content !== "string") continue;
-    const line = "["+index+" · "+(item.role==="user"?"OPERADOR":"NEXO")+"] "+item.content.slice(0,1400).replace(/\s+/g," ").trim();
-    if (output.length+line.length+1 > 10500) break;
+    const line = "["+index+" · "+(item.role==="user"?"OPERADOR":"NEXO")+"] "+item.content.replace(/\s+/g," ").trim();
     output += line+"\n";
   }
   return output.trim();
 }
 function getMemoryRecallContext(value) {
-  const recall = typeof value === "string" ? value.trim().slice(0, 10800) : "";
+  const recall = typeof value === "string" ? value.trim() : "";
   if (!recall) return "";
   return ["", "REGLA PRIORITARIA DE MEMORIA: estos mensajes provienen del historial real guardado del operador. Si contienen datos que responden a la pregunta actual, DEBÉS usarlos como recuerdo factual. No digas que no recordás, que tu memoria no lo menciona ni pidas que te lo repitan cuando el dato aparece aquí. Diferenciá lo que dijo el operador de lo que respondiste vos. No inventes detalles ausentes.", recall, "Respondé primero al tema recordado con naturalidad y continuidad. No cierres con una pregunta innecesaria."].join("\n");
 }
@@ -608,7 +607,6 @@ export default {
     if (url.pathname === "/api/memory" && request.method === "POST") {
       try {
         const raw = await request.text();
-        if (raw.length > 32_000) return json({ error: "La memoria enviada es demasiado extensa." }, 413);
         const body = JSON.parse(raw || "{}");
         const messages = cleanMessages(body.messages);
         const currentMemory = typeof body.currentMemory === "string" ? sanitizeNexoReply(body.currentMemory).slice(0, 5000) : "";
