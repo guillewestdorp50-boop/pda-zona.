@@ -1,0 +1,29 @@
+name: NEXO Windows Vision deploy
+
+on:
+  push:
+    branches:
+      - nexo-windows-desktop
+    paths:
+      - "nexo-windows/vision-worker/**"
+      - ".github/workflows/nexo-windows-vision-deploy.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexo-windows-vision-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy isolated NEXO Windows vision Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          wranglerVersion: "4"
+          workingDirectory: nexo-windows/vision-worker
+          command: deploy
