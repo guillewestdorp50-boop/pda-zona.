@@ -48,18 +48,18 @@ jobs:
           set -euo pipefail
           python3 -m pip install --quiet cryptography
           cat > migration_public.pem <<'PUBKEY'
------BEGIN PUBLIC KEY-----
-MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwycg1bGBoHGNOLQ49VdK
-y2zE9UOUvJXXsKrGyGlJQor0uIgjQCxal+4q9290a6Qsr2bN9zFAc6g0ZGhX5j71
-yE77L3Kfb7v7LBHavdFDMgRKElUZ4En/AR13n3xJBq/GUVLo7Fxy412OKfmQVJfv
-NZJV0Zh1xOEc86GCmy1ah2JIS7ug3gcgxTumw0NXsVzca6xctCf3NvTNmO+noGZT
-3Ma/Gdx/9Y5V2/62fNC62QKzgbktbxIHaH5VsWUrdHYgnu3/DuHICSgXLZzIR2TI
-XYX3bSlAI9d59vm+ip8C8XvgEyZpBiXPg2D742MW+O63mK66MJpQzvpHA3Z/kJG3
-QHOKuTQxBS7jtztMYVQiuXHu5HihJ9RBfoj+E++Zbl+jok2RqfDeiupxSc/e0UtE
-oQJByHcWjqlr1pnRx21zE2TAMY26Gj+gSeF7xVAlwhS87r5JO5+Dovtd9PWdhxg7
-r5W+ECkJ4UrxMLA1bJd2DRlnFDIQDpmq9YPzyBtwarcvAgMBAAE=
------END PUBLIC KEY-----
-PUBKEY
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwycg1bGBoHGNOLQ49VdK
+          y2zE9UOUvJXXsKrGyGlJQor0uIgjQCxal+4q9290a6Qsr2bN9zFAc6g0ZGhX5j71
+          yE77L3Kfb7v7LBHavdFDMgRKElUZ4En/AR13n3xJBq/GUVLo7Fxy412OKfmQVJfv
+          NZJV0Zh1xOEc86GCmy1ah2JIS7ug3gcgxTumw0NXsVzca6xctCf3NvTNmO+noGZT
+          3Ma/Gdx/9Y5V2/62fNC62QKzgbktbxIHaH5VsWUrdHYgnu3/DuHICSgXLZzIR2TI
+          XYX3bSlAI9d59vm+ip8C8XvgEyZpBiXPg2D742MW+O63mK66MJpQzvpHA3Z/kJG3
+          QHOKuTQxBS7jtztMYVQiuXHu5HihJ9RBfoj+E++Zbl+jok2RqfDeiupxSc/e0UtE
+          oQJByHcWjqlr1pnRx21zE2TAMY26Gj+gSeF7xVAlwhS87r5JO5+Dovtd9PWdhxg7
+          r5W+ECkJ4UrxMLA1bJd2DRlnFDIQDpmq9YPzyBtwarcvAgMBAAE=
+          -----END PUBLIC KEY-----
+          PUBKEY
           python3 - <<'PY'
           import os, pathlib, hashlib
           from cryptography.hazmat.primitives.ciphers.aead import AESGCM
