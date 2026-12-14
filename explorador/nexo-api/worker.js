@@ -526,10 +526,13 @@ export default {
             const iv = String(doc?.iv || "");
             const ciphertext = String(doc?.ciphertext || "");
             const revision = Number(doc?.revision);
-            if (!/^(memory|encyclopedia|settings|audio:[A-Za-z0-9_-]{1,100})$/.test(key) ||
-                !/^[A-Za-z0-9_-]{16,40}$/.test(iv) || ciphertext.length < 20 || ciphertext.length > 1_100_000 ||
-                !Number.isSafeInteger(revision) || revision < 1) {
-              return json({ error: "Un documento de sincronización no es válido." }, 400);
+            const validKey = /^(memory|encyclopedia|settings|audio:[A-Za-z0-9_-]{1,100})$/.test(key);
+            const validIv = /^[A-Za-z0-9_-]{16,40}$/.test(iv);
+            const validCiphertext = ciphertext.length >= 20 && ciphertext.length <= 1_400_000;
+            const validRevision = Number.isSafeInteger(revision) && revision >= 1;
+            if (!validKey || !validIv || !validCiphertext || !validRevision) {
+              const reason = !validKey ? "clave" : !validIv ? "vector de cifrado" : !validCiphertext ? "tamaño del documento" : "revisión";
+              return json({ error: "Documento de sincronización inválido: " + reason + "." }, 400);
             }
             const current = await env.DB.prepare("SELECT revision,iv,ciphertext FROM nexo_sync_documents WHERE user_id=? AND document_key=?")
               .bind(session.user_id, key).first();
