@@ -106,13 +106,13 @@ test("raw historical JSON backup imports all original messages into the main con
   assert.match(html, /history\.forEach\(m=>addMessage/);
 });
 
-test("same visible version can receive a newer signed Android build revision", async () => {
+test("migration candidate advances the app version and preserves signed update checks", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../../.github/workflows/exploradores-apk.yml", import.meta.url), "utf8");
-  assert.match(gradle, /versionCode 229/);
-  assert.match(gradle, /versionName '1.0.228'/);
+  assert.match(gradle, /versionCode 231/);
+  assert.match(gradle, /versionName '1.0.230'/);
   assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
   assert.match(java, /raw\.githubusercontent\.com\/guillewestdorp50-boop\/pda-zona\./);
   assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
@@ -251,4 +251,19 @@ test("typed chat sends the complete local history and retrieval from the complet
   assert.doesNotMatch(html, /rows\.slice\(0,12\)/);
   assert.match(html, /history\.length-4/);
   assert.match(html, /ARCHIVO HISTÓRICO COMPLETO CONSULTADO/);
+});
+
+test("every saved NEXO message gets a stable unique ID and encrypted account autosync is scheduled", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  assert.match(html, /if\(!item\.id\)item\.id='nexo-msg-/);
+  assert.match(html, /if\(typeof item\.timestamp==='number'\)/);
+  assert.match(html, /window\.dispatchEvent\(new Event\('nexo:memory-saved'\)\)/);
+  assert.match(html, /window\.addEventListener\('nexo:memory-saved',scheduleAutomaticSync\)/);
+  assert.match(html, /if\(window\.NexoChatBusy\|\|syncing\)/);
+  assert.match(html, /await syncNow\(\)/);
+});
+test("legacy histories preserve repeated identical messages when synchronizing devices", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  assert.match(html, /const legacyId=\(item,index\)=>/);
+  assert.match(html, /id:String\(item\.id\|\|legacyId\(item,index\)\)/);
 });

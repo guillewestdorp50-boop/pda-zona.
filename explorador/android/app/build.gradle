@@ -1,4 +1,4 @@
-// [publish] NEXO 1.0.228: corregir lectura del catálogo del actualizador.
+// NEXO 1.0.230 RC: respaldo cifrado automático de cada conversación.
 // NEXO 1.0.164: controles silenciosos de Chispa y escala mediana.
 // NEXO 1.0.206: interpretación directa de órdenes cotidianas para CONTROL.
 // NEXO 1.0.207: reconexión automática de CONTROL al reanudar la aplicación.
@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 229
-        versionName '1.0.228'
+        versionCode 231
+        versionName '1.0.230'
     }
 
     signingConfigs {

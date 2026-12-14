@@ -1,12 +1,6 @@
-name: Deploy NEXO Cloudflare Worker
+name: Deploy NEXO Cloudflare Worker (manual until new account credentials are configured)
 
 on:
-  push:
-    branches:
-      - exploradores-robot-lab
-    paths:
-      - "explorador/nexo-api/**"
-      - ".github/workflows/deploy-nexo-worker.yml"
   workflow_dispatch:
 
 permissions:

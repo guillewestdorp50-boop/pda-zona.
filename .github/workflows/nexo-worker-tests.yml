@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - exploradores-robot-lab
+      - migration/cloudflare-guillewestdorp50
     paths:
       - "explorador/nexo-api/**"
       - "explorador/android/**"
@@ -12,6 +13,7 @@ on:
   push:
     branches:
       - exploradores-robot-lab
+      - migration/cloudflare-guillewestdorp50
     paths:
       - "explorador/nexo-api/**"
       - "explorador/android/**"

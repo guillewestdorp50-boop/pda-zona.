@@ -4,12 +4,14 @@ on:
   pull_request:
     branches:
       - exploradores-robot-lab
+      - migration/cloudflare-guillewestdorp50
     paths:
       - "explorador/**"
       - ".github/workflows/nexo-android-build-check.yml"
   push:
     branches:
       - exploradores-robot-lab
+      - migration/cloudflare-guillewestdorp50
     paths:
       - "explorador/**"
       - ".github/workflows/nexo-android-build-check.yml"
