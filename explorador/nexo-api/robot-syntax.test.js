@@ -111,8 +111,8 @@ test("migration candidate advances the app version and preserves signed update c
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../../.github/workflows/exploradores-apk.yml", import.meta.url), "utf8");
-  assert.match(gradle, /versionCode 230/);
-  assert.match(gradle, /versionName '1.0.229'/);
+  assert.match(gradle, /versionCode 231/);
+  assert.match(gradle, /versionName '1.0.230'/);
   assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
   assert.match(java, /raw\.githubusercontent\.com\/guillewestdorp50-boop\/pda-zona\./);
   assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
