@@ -252,3 +252,13 @@ test("typed chat sends the complete local history and retrieval from the complet
   assert.match(html, /history\.length-4/);
   assert.match(html, /ARCHIVO HISTÓRICO COMPLETO CONSULTADO/);
 });
+
+test("every saved NEXO message gets a stable unique ID and encrypted account autosync is scheduled", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  assert.match(html, /if\(!item\.id\)item\.id='nexo-msg-/);
+  assert.match(html, /if\(typeof item\.timestamp==='number'\)/);
+  assert.match(html, /window\.dispatchEvent\(new Event\('nexo:memory-saved'\)\)/);
+  assert.match(html, /window\.addEventListener\('nexo:memory-saved',scheduleAutomaticSync\)/);
+  assert.match(html, /if\(window\.NexoChatBusy\|\|syncing\)/);
+  assert.match(html, /await syncNow\(\)/);
+});
