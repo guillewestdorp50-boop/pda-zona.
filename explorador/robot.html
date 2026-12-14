@@ -1814,7 +1814,10 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   const settings=JSON.stringify({chispaActive:localStorage.getItem('nexo.pet.chispa')===null?null:localStorage.getItem('nexo.pet.chispa')==='1',chispaBarkMuted:localStorage.getItem('nexo.pet.chispa.barkMuted')===null?null:localStorage.getItem('nexo.pet.chispa.barkMuted')==='1'});
   return [['memory',memory],['encyclopedia',encyclopedia],['settings',settings]].map(([key,value])=>({key,value}));
  }
- async function syncNowInternal(){
+ async function syncNow(){
+  if(syncing)return;
+  syncing=true;
+  try{
   if(!token)throw new Error('Primero iniciá sesión.');
   const key=await readKey();if(!key)throw new Error('Por seguridad, iniciá sesión otra vez en este dispositivo para habilitar el cifrado.');
   setBusy(true,'Comparando datos locales con la cuenta…');
@@ -1861,12 +1864,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   setBusy(false,uploads.length
    ?'Sincronización completada. Memoria, conversaciones y enciclopedia combinadas sin reiniciar NEXO.'
    :'Sin cambios nuevos. Los datos ya estaban sincronizados; NEXO continúa sin reiniciarse.');
- }
- async function syncNow(){
-  if(syncing)return;
-  syncing=true;
-  try{await syncNowInternal();}
-  finally{syncing=false;}
+  }finally{syncing=false;}
  }
  function scheduleAutomaticSync(){
   if(!token||window.NexoSyncApplying)return;
