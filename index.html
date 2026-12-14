@@ -1457,18 +1457,47 @@ function pdaChatLineMarkup(isPlayer,contact,who,time,body,extra=''){
  const avatar=pdaChatAvatarMarkup(isPlayer,contact);
  return '<div class="chat-line '+(isPlayer?'me':'')+'">'+(isPlayer?'<div class="bubble me"><div class="who">'+esc(who)+' · '+esc(time)+'</div>'+body+extra+'</div>'+avatar:avatar+'<div class="bubble"><div class="who">'+esc(who)+' · '+esc(time)+'</div>'+body+extra+'</div>')+'</div>';
 }
-let pdaCuervoMessages=[];
+let pdaCuervoMessages=[],pdaCuervoPollTimer=null,pdaCuervoLoading=false;
 function pdaRenderCuervoChat(){
  const box=$('chatBox'),contact=pdaCurrentContact();
+ const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<90;
  box.innerHTML=pdaCuervoMessages.map(m=>pdaChatLineMarkup(m.role==='user',contact,m.role==='user'?'TÚ':'CUERVO GRIS',pdaFormatTime(m.created_at),'<div>'+esc(m.content||'')+'</div>')).join('')||'<div class="empty">Canal abierto. Cuervo Gris está escuchando.</div>';
- box.scrollTop=box.scrollHeight;
+ if(nearBottom)box.scrollTop=box.scrollHeight;
 }
 async function pdaLoadCuervoChat(){
- const data=await pdaInvoke('listCuervoChat');
- pdaCuervoMessages=(data.messages||[]).slice().sort((a,b)=>{const delta=new Date(a.created_at).getTime()-new Date(b.created_at).getTime();if(delta)return delta;if(a.role===b.role)return 0;return a.role==='user'?-1:1});
- pdaRenderCuervoChat();
- $('chatConnectionState').textContent='FRECUENCIA ACTIVA · CUERVO GRIS';
+ if(pdaCuervoLoading)return;
+ pdaCuervoLoading=true;
+ try{
+  const data=await pdaInvoke('listCuervoChat');
+  pdaCuervoMessages=(data.messages||[]).slice().sort((a,b)=>{const delta=new Date(a.created_at).getTime()-new Date(b.created_at).getTime();if(delta)return delta;if(a.role===b.role)return 0;return a.role==='user'?-1:1});
+  pdaRenderCuervoChat();
+  const state=$('chatConnectionState');
+  if(state){state.textContent='CHAT EN VIVO · SINCRONIZADO';state.title='Última sincronización: '+new Date().toLocaleTimeString('es-AR');}
+ }finally{pdaCuervoLoading=false}
 }
+function pdaStopCuervoLiveChat(){
+ if(pdaCuervoPollTimer){clearInterval(pdaCuervoPollTimer);pdaCuervoPollTimer=null;}
+}
+function pdaStartCuervoLiveChat(){
+ pdaStopCuervoLiveChat();
+ pdaCuervoPollTimer=setInterval(async()=>{
+  const contact=pdaCurrentContact();
+  const chatOpen=$('chat')?.classList.contains('active');
+  if(document.hidden||!chatOpen||!contact?.npcStory||Number(contact.npcId)!==1)return;
+  try{await pdaLoadCuervoChat()}
+  catch(error){
+   const state=$('chatConnectionState');
+   if(state){state.textContent='SIN CONEXIÓN · REINTENTANDO';state.title=String(error?.message||error||'No se pudo sincronizar el chat');}
+   console.warn('Cuervo Gris: no se pudo actualizar el chat en vivo',error);
+  }
+ },2500);
+}
+document.addEventListener('visibilitychange',()=>{
+ const contact=pdaCurrentContact();
+ if(!document.hidden&&$('chat')?.classList.contains('active')&&contact?.npcStory&&Number(contact.npcId)===1){
+  pdaLoadCuervoChat().catch(error=>console.warn('Cuervo Gris: reconexión',error));
+ }
+});
 function pdaRenderChat(){
  const id=$('chatWho').value,contact=pdaCurrentContact(),story=!!contact?.npcStory,cuervo=story&&Number(contact.npcId)===1;
  renderBarbasArtifactPanel();pdaYuriRenderPanel();
@@ -1539,12 +1568,15 @@ async function renderChat(){
  const contact=pdaCurrentContact();pdaRenderChat();
  if(contact?.npcStory){
   if(pdaRealtimeChannel){window.pdaSupabase?.removeChannel(pdaRealtimeChannel);pdaRealtimeChannel=null}
-  if(Number(contact.npcId)===1){try{await pdaInvoke('addNpcStoryContact',{npcId:1});await pdaLoadCuervoChat()}catch(e){$('chatBox').innerHTML='<div class="empty">'+esc(e.message||String(e))+'</div>'}}
-  else await renderNpcDailyDialogue(contact);
+  if(Number(contact.npcId)===1){
+   pdaStartCuervoLiveChat();
+   try{await pdaInvoke('addNpcStoryContact',{npcId:1});await pdaLoadCuervoChat()}
+   catch(e){$('chatBox').innerHTML='<div class="empty">'+esc(e.message||String(e))+'</div>';$('chatConnectionState').textContent='SIN CONEXIÓN · REINTENTANDO';}
+  }else{pdaStopCuervoLiveChat();await renderNpcDailyDialogue(contact);}
   return;
  }
- if(contact?.remoteConversationId){try{await pdaLoadRemoteMessages(contact);pdaRenderChat();await pdaSubscribeConversation(contact)}catch(e){$('chatConnectionState').textContent='SIN CONEXIÓN';console.warn('PDA chat:',e)}}
- else if(pdaRealtimeChannel){window.pdaSupabase?.removeChannel(pdaRealtimeChannel);pdaRealtimeChannel=null}
+ if(contact?.remoteConversationId){pdaStopCuervoLiveChat();try{await pdaLoadRemoteMessages(contact);pdaRenderChat();await pdaSubscribeConversation(contact)}catch(e){$('chatConnectionState').textContent='SIN CONEXIÓN';console.warn('PDA chat:',e)}}
+ else if(!contact?.npcStory||Number(contact.npcId)!==1){pdaStopCuervoLiveChat();if(pdaRealtimeChannel){window.pdaSupabase?.removeChannel(pdaRealtimeChannel);pdaRealtimeChannel=null}}
 }
 $('chatWho').onchange=renderChat;
 window.deleteMessage=(id,index)=>{let arr=chats[id]||[];if(index<0||index>=arr.length)return;if(!confirm('¿Eliminar solamente este mensaje local?'))return;arr.splice(index,1);if(arr.length)chats[id]=arr;else delete chats[id];save();renderChat()};
