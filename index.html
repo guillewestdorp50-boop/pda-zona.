@@ -1553,10 +1553,26 @@ async function send(){
  const text=$('msg').value.trim(),id=$('chatWho').value,contact=pdaCurrentContact();
  if(!text||!id)return;
  if(contact?.npcStory&&Number(contact.npcId)===1){
-  const button=$('send');button.disabled=true;button.textContent='TRANSMITIENDO…';
-  try{const data=await pdaInvoke('cuervoChat',{message:text,deviceContext:{userAgent:navigator.userAgent||'',platform:navigator.userAgentData?.platform||navigator.platform||'',viewportWidth:window.innerWidth||0,touchPoints:navigator.maxTouchPoints||0}});$('msg').value='';clearDraft('msg');saveDrafts();await pdaLoadCuervoChat();playPdaBeep('message')}
-  catch(e){console.warn('Cuervo Gris: transmisión interrumpida',e);alert('TRANSMISIÓN INTERRUMPIDA. La frecuencia está inestable. Tu mensaje permanece en el dispositivo.')}
-  finally{button.disabled=false;button.textContent='ENVIAR ▸'}
+  const button=$('send'),state=$('chatConnectionState');
+  button.disabled=true;button.textContent='TRANSMITIENDO…';
+  let transmitted=false;
+  try{
+   await pdaInvoke('cuervoChat',{message:text,deviceContext:{userAgent:navigator.userAgent||'',platform:navigator.userAgentData?.platform||navigator.platform||'',viewportWidth:window.innerWidth||0,touchPoints:navigator.maxTouchPoints||0}});
+   transmitted=true;
+  }catch(error){
+   console.warn('Cuervo Gris: no se pudo confirmar la transmisión',error);
+   if(state){state.textContent='SIN SEÑAL · MENSAJE CONSERVADO';state.title=String(error?.message||error||'Error de transmisión');}
+  }
+  if(transmitted){
+   $('msg').value='';clearDraft('msg');saveDrafts();playPdaBeep('message');
+   if(state){state.textContent='MENSAJE ENVIADO · ACTUALIZANDO HISTORIAL';state.title='El servidor confirmó la recepción del mensaje.';}
+   try{await pdaLoadCuervoChat()}
+   catch(refreshError){
+    console.warn('Cuervo Gris: mensaje enviado, pero no se pudo actualizar el historial',refreshError);
+    if(state){state.textContent='ENVIADO · HISTORIAL PENDIENTE';state.title=String(refreshError?.message||refreshError||'No se pudo actualizar el historial');}
+   }
+  }
+  button.disabled=false;button.textContent='ENVIAR ▸';
   return;
  }
  if(contact?.remoteConversationId){
