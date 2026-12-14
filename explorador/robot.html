@@ -1776,8 +1776,13 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  function parseJson(value,fallback){try{return JSON.parse(value);}catch{return fallback;}}
  function stableJson(value){if(Array.isArray(value))return '['+value.map(stableJson).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+stableJson(value[key])).join(',')+'}';return JSON.stringify(value);}
  function mergeMemory(local,remote){
-  const a=parseJson(local,{}),b=parseJson(remote,{}),rows=[...(Array.isArray(b.history)?b.history:[]),...(Array.isArray(a.history)?a.history:[])],seen=new Set(),history=[];
-  for(const item of rows){if(!item||typeof item!=='object')continue;const id=String(item.id||[item.role,item.timestamp||item.createdAt,item.content].join('|'));if(seen.has(id))continue;seen.add(id);history.push(item);}
+  const a=parseJson(local,{}),b=parseJson(remote,{});
+  const legacyId=(item,index)=>'legacy-'+index+'-'+String(item.role||'')+'-'+String(item.timestamp||item.createdAt||'')+'-'+String(item.content||'').slice(0,48);
+  const rows=[
+   ...(Array.isArray(b.history)?b.history:[]).filter(item=>item&&typeof item==='object').map((item,index)=>({...item,id:String(item.id||legacyId(item,index))})),
+   ...(Array.isArray(a.history)?a.history:[]).filter(item=>item&&typeof item==='object').map((item,index)=>({...item,id:String(item.id||legacyId(item,index))}))
+  ],seen=new Set(),history=[];
+  for(const item of rows){const id=String(item.id);if(seen.has(id))continue;seen.add(id);history.push(item);}
   history.sort((x,y)=>{const a=Date.parse(x.timestamp||x.createdAt||'')||0,b=Date.parse(y.timestamp||y.createdAt||'')||0;return a-b;});
   const marker='\n\n[MEMORIA SINCRONIZADA]\n\n';
   const summaries=[b.memorySummary,a.memorySummary].filter(x=>typeof x==='string'&&x.trim()).flatMap(x=>x.split(marker)).map(x=>x.trim()).filter(Boolean);
