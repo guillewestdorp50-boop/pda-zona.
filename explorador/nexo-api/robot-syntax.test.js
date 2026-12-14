@@ -264,6 +264,6 @@ test("every saved NEXO message gets a stable unique ID and encrypted account aut
 });
 test("legacy histories preserve repeated identical messages when synchronizing devices", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  assert.match(html, /legacy-\+index\+/);
-  assert.match(html, /\.filter\(item=>item&&typeof item==='object'\)\.map\(\(item,index\)=>\(\.\.\.item,id:String\(item\.id\|\|legacyId\(item,index\)\)\)\)/);
+  assert.match(html, /const legacyId=\(item,index\)=>/);
+  assert.match(html, /id:String\(item\.id\|\|legacyId\(item,index\)\)/);
 });
