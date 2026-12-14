@@ -493,7 +493,17 @@ function loadNexoState(){
  };
 }
 function saveNexoState(){
- try{localStorage.setItem(STORAGE_KEY,JSON.stringify({history,profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));}
+ try{
+  const stamp=Date.now();
+  history.forEach((item,index)=>{
+   if(!item||typeof item!=='object')return;
+   if(!item.id)item.id='nexo-msg-'+stamp+'-'+index+'-'+Math.random().toString(36).slice(2,9);
+   if(typeof item.timestamp==='number')item.timestamp=new Date(item.timestamp).toISOString();
+   else if(!item.timestamp)item.timestamp=new Date(stamp+index).toISOString();
+  });
+  localStorage.setItem(STORAGE_KEY,JSON.stringify({history,profile,memorySummary,memoryMessageCount,recoveryBootstrapVersion:1,updatedAt:new Date().toISOString()}));
+  if(!window.NexoSyncApplying)window.dispatchEvent(new Event('nexo:memory-saved'));
+ }
  catch(e){connection.textContent='MEMORIA LOCAL · SIN ESPACIO';}
 }
  // Si este dispositivo ya conserva una conversación, nunca iniciar el interrogatorio de bienvenida.
@@ -1121,7 +1131,7 @@ async function sendToNexo(text){
   connection.textContent='NÚCLEO IA · EN LÍNEA';
   return;
  }
- busy=true;document.getElementById('send').disabled=true;
+ busy=true;window.NexoChatBusy=true;document.getElementById('send').disabled=true;
  connection.textContent='NEXO · PROCESANDO';
  const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está pensando…';messagesEl.appendChild(pending);messagesEl.scrollTop=messagesEl.scrollHeight;
  if(profile.awaitingName&&!profile.name){
@@ -1159,7 +1169,7 @@ async function sendToNexo(text){
   addMessage(message,'bot');
   connection.textContent='NÚCLEO IA · REVISAR CONEXIÓN';
  }finally{
-  busy=false;document.getElementById('send').disabled=false;
+  busy=false;window.NexoChatBusy=false;document.getElementById('send').disabled=false;
  }
 }
 document.getElementById('form').addEventListener('submit',e=>{
@@ -1264,7 +1274,7 @@ async function sendVoiceMessage(blob){
  try{if(window.AndroidControl&&typeof window.AndroidControl.stopVolumeBurst==="function"&&window.AndroidControl.hasActiveVolumeBurst())window.AndroidControl.stopVolumeBurst();}catch(e){}
  const installId=(()=>{try{return window.AndroidApp&&window.AndroidApp.getInstallId?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})();
  if(!installId){voiceState.textContent='DISPOSITIVO NO IDENTIFICADO';return;}
- busy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · ESCUCHANDO AUDIO';
+ busy=true;window.NexoChatBusy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · ESCUCHANDO AUDIO';
  const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está escuchando tu mensaje…';messagesEl.appendChild(pending);
  try{
   const requestStartedAt=performance.now();
@@ -1298,7 +1308,7 @@ async function sendVoiceMessage(blob){
   queueNexoVoiceReply(data.reply,timingLabel);
   updateLongTermMemory();
  }catch(error){pending.remove();addMessage(error.message||'No se pudo enviar el audio.','bot');voiceState.textContent='ERROR AL ENVIAR';}
- finally{busy=false;document.getElementById('send').disabled=false;setNexoMode('');}
+ finally{busy=false;window.NexoChatBusy=false;document.getElementById('send').disabled=false;setNexoMode('');}
 }
 micButton.addEventListener('pointerdown',e=>{e.preventDefault();voicePointerId=e.pointerId;voiceStartY=e.clientY;micButton.setPointerCapture?.(e.pointerId);beginVoice();});
 micButton.addEventListener('pointermove',e=>{if(!voiceHeld||voicePointerId!==e.pointerId||voiceLocked)return;if(voiceStartY-e.clientY>65){voiceHeld=false;showVoiceControls(true);voiceState.textContent='GRABACIÓN BLOQUEADA · TERMINAR CUANDO QUIERAS';}});
@@ -1750,7 +1760,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  const $=id=>document.getElementById(id),overlay=$('nexoAccountOverlay'),status=$('nexoAccountStatus'),emailLabel=$('nexoAccountEmail');
  if(!overlay||!$('accountBtn'))return;
  const TOKEN_KEY='nexo.account.token.v1',EMAIL_KEY='nexo.account.email.v1',API=API_BASE;
- let token=localStorage.getItem(TOKEN_KEY)||'',email=localStorage.getItem(EMAIL_KEY)||'',busy=false;
+ let token=localStorage.getItem(TOKEN_KEY)||'',email=localStorage.getItem(EMAIL_KEY)||'',busy=false,syncing=false,autoSyncTimer=null;
  const encode=bytes=>{let s='';for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
  const decode=value=>{const s=String(value).replace(/-/g,'+').replace(/_/g,'/'),p=s+'='.repeat((4-s.length%4)%4),raw=atob(p);return Uint8Array.from(raw,c=>c.charCodeAt(0));};
  function accountDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open('nexo-account-v1',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('keys'))req.result.createObjectStore('keys');};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
@@ -1805,6 +1815,9 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   return [['memory',memory],['encyclopedia',encyclopedia],['settings',settings]].map(([key,value])=>({key,value}));
  }
  async function syncNow(){
+  if(syncing)return;
+  syncing=true;
+  try{
   if(!token)throw new Error('Primero iniciá sesión.');
   const key=await readKey();if(!key)throw new Error('Por seguridad, iniciá sesión otra vez en este dispositivo para habilitar el cifrado.');
   setBusy(true,'Comparando datos locales con la cuenta…');
@@ -1844,11 +1857,25 @@ setTimeout(() => checkNexoUpdate(false), 5000);
    }
    if(typeof window.NexoEncyclopediaRefresh==='function')window.NexoEncyclopediaRefresh();
   }
-  if(window.AndroidApp&&typeof window.AndroidApp.readSavedConversationFiles==='function')await recoverSavedAndroidChats();
+  if(window.AndroidApp&&typeof window.AndroidApp.readSavedConversationFiles==='function'){
+   window.NexoSyncApplying=true;
+   try{await recoverSavedAndroidChats();}finally{window.NexoSyncApplying=false;}
+  }
   setBusy(false,uploads.length
    ?'Sincronización completada. Memoria, conversaciones y enciclopedia combinadas sin reiniciar NEXO.'
    :'Sin cambios nuevos. Los datos ya estaban sincronizados; NEXO continúa sin reiniciarse.');
+  }finally{syncing=false;}
  }
+ function scheduleAutomaticSync(){
+  if(!token||window.NexoSyncApplying)return;
+  if(autoSyncTimer)clearTimeout(autoSyncTimer);
+  autoSyncTimer=setTimeout(async()=>{
+   if(window.NexoChatBusy||syncing){scheduleAutomaticSync();return;}
+   try{await syncNow();}
+   catch(error){setBusy(false,'No se pudo completar el respaldo cifrado. La memoria local sigue guardada; se reintentará al próximo mensaje o inicio de NEXO. '+(error.message||''));}
+  },1500);
+ }
+ window.addEventListener('nexo:memory-saved',scheduleAutomaticSync);
  async function authenticate(mode){
   const mail=$('nexoAccountMail').value.trim().toLowerCase(),password=$('nexoAccountPass').value;
   if(!mail||!password){status.textContent='Completá correo y contraseña.';return;}
