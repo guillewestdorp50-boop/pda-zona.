@@ -1872,7 +1872,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   if(!token||window.NexoSyncApplying)return;
   if(autoSyncTimer)clearTimeout(autoSyncTimer);
   autoSyncTimer=setTimeout(async()=>{
-   if(window.NexoChatBusy){scheduleAutomaticSync();return;}
+   if(window.NexoChatBusy||syncing){scheduleAutomaticSync();return;}
    try{await syncNow();}
    catch(error){setBusy(false,'No se pudo completar el respaldo cifrado. La memoria local sigue guardada; se reintentará al próximo mensaje o inicio de NEXO. '+(error.message||''));}
   },1500);
