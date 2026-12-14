@@ -1,4 +1,4 @@
-// NEXO 1.0.229 RC: migración controlada de API, memoria y voz a la cuenta Cloudflare nueva.
+// NEXO 1.0.230 RC: respaldo cifrado automático de cada conversación.
 // NEXO 1.0.164: controles silenciosos de Chispa y escala mediana.
 // NEXO 1.0.206: interpretación directa de órdenes cotidianas para CONTROL.
 // NEXO 1.0.207: reconexión automática de CONTROL al reanudar la aplicación.
@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 230
-        versionName '1.0.229'
+        versionCode 231
+        versionName '1.0.230'
     }
 
     signingConfigs {
