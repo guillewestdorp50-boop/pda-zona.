@@ -45,7 +45,7 @@ jobs:
           echo "EXPLORER_KEYSTORE_PASSWORD=$KSP" >> "$GITHUB_ENV"
           echo "EXPLORER_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
           echo "EXPLORER_KEY_PASSWORD=$KP" >> "$GITHUB_ENV"
-      - name: Compilar NEXO 1.0.229 firmado
+      - name: Compilar NEXO 1.0.230 firmado
         working-directory: explorador/android
         run: |
           set -euo pipefail
@@ -56,14 +56,14 @@ jobs:
           set -euo pipefail
           APK=app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
-          grep -q "versionCode 230" app/build.gradle
-          grep -q "versionName '1.0.229'" app/build.gradle
+          grep -q "versionCode 231" app/build.gradle
+          grep -q "versionName '1.0.230'" app/build.gradle
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep -F "Signer #1 certificate SHA-256 digest: aba2cc66555fe4f54e816467dd77cf8f3ec354765ce902c7a0661ec6758a5322"
       - name: Guardar APK candidata sin publicar ni tocar el actualizador estable
         uses: actions/upload-artifact@v4
         with:
-          name: NEXO-1.0.229-migracion-Cloudflare-RC
+          name: NEXO-1.0.230-respaldo-autosync-RC
           path: explorador/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
