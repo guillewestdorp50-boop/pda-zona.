@@ -9,7 +9,7 @@ Esta rama es un entorno de migración. No cambia el backend de producción ni la
 - Esquema Postgres en `supabase/migrations/20261217000000_nexo_core.sql`.
 - Se mantienen los endpoints y contratos HTTP del Worker original.
 - Se preservan los IDs UUID, PBKDF2 salts/hashes, encryption_salt, hashes de sesión, expiraciones y documentos cifrados opacos.
-- No se importaron datos de usuarios ni se ejecutó ninguna migración contra una instancia Supabase real.
+- No se importaron datos de usuarios ni se ejecutó ninguna migración contra una instancia Supabase real.\n- Se verificó el esquema real de D1: 2 usuarios, 3 sesiones y 6 documentos en el último recuento; estos valores pueden cambiar mientras Cloudflare siga activo.\n- Se preparó `scripts/migrate-nexo-d1-to-supabase.mjs`: lectura D1, validación de colisiones, inserción no destructiva, verificación SHA-256 y detección de cambios concurrentes. Su modo predeterminado es simulación.
 - Se recuperaron el cliente web/Android 1.0.231 y el cliente Windows 1.0.220, incluidos sus recursos 3D locales.\n- Se agregó una Edge Function separada para análisis visual, manteniendo el contrato `/api/vision`.\n- No se desplegó ninguna Edge Function.
 
 ## Servicios de inferencia previstos (sin pago obligatorio)
@@ -23,7 +23,7 @@ Esta rama es un entorno de migración. No cambia el backend de producción ni la
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
-- `GROQ_API_KEY` (solo para transcripción de voz)\n- `OPENROUTER_API_KEY` (solo para análisis visual gratuito)
+- `GROQ_API_KEY` (solo para transcripción de voz)\n- `OPENROUTER_API_KEY` (solo para análisis visual gratuito)\n- `CLOUDFLARE_API_TOKEN` (solo lectura D1 para el proceso de migración)\n- `CLOUDFLARE_ACCOUNT_ID`\n- `CLOUDFLARE_D1_DATABASE_ID`
 
 No guardar secretos en GitHub, archivos de configuración versionados, APK ni frontend.
 
@@ -42,10 +42,10 @@ No guardar secretos en GitHub, archivos de configuración versionados, APK ni fr
 1. Ejecutar pruebas automatizadas y revisión de tipos.
 2. Crear un proyecto Supabase Free de prueba y aplicar la migración SQL allí.
 3. Configurar secretos únicamente en Supabase.
-4. Importar una copia verificada de las tres tablas D1, sin borrar ni alterar el origen.
+4. Ejecutar primero `NEXO D1 to Supabase data migration` en modo simulación. Solo después de revisar el resultado, ejecutar con `apply=true` para copiar las tres tablas; el proceso nunca borra ni modifica D1.
 5. Ejecutar pruebas de registro, sesión, sincronización cifrada, chat, voz, TV y Chispa con cuentas de prueba.
 6. Comparar datos y respuestas, probar Android y Windows.
-7. Solo después de aprobación explícita, planificar el cambio de endpoint. Mantener Cloudflare disponible como reversión hasta confirmar estabilidad.
+7. Hacer una sincronización final controlada de sesiones/documentos y, solo después de aprobación explícita, planificar el cambio de endpoint. Mantener Cloudflare disponible como reversión hasta confirmar estabilidad.
 
 ## Restricciones
 
