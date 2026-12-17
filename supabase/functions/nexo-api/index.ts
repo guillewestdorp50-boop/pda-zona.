@@ -179,7 +179,14 @@ Deno.serve(async (request: Request) => {
   const headers = new Headers(request.headers);
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (forwarded) headers.set("CF-Connecting-IP", forwarded);
-  const adaptedRequest = new Request(request, { headers });
+  const incomingUrl = new URL(request.url);
+  const prefix = "/functions/v1/nexo-api";
+  const internalPath = incomingUrl.pathname.startsWith(prefix)
+    ? (incomingUrl.pathname.slice(prefix.length) || "/")
+    : incomingUrl.pathname;
+  const internalUrl = new URL(internalPath + incomingUrl.search, incomingUrl.origin);
+  const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
+  const adaptedRequest = new Request(internalUrl, { method: request.method, headers, body });
   try {
     return await worker.fetch(adaptedRequest, { DB: new D1Compat(), AI } as any);
   } catch (error) {
