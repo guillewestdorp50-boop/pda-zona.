@@ -1,3 +1,4 @@
+// Publicación PETS Chispa NEXO 1.0.235: renderizador autónomo aislado.
 import * as THREE from 'three';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
