@@ -10,12 +10,12 @@ Esta rama es un entorno de migración. No cambia el backend de producción ni la
 - Se mantienen los endpoints y contratos HTTP del Worker original.
 - Se preservan los IDs UUID, PBKDF2 salts/hashes, encryption_salt, hashes de sesión, expiraciones y documentos cifrados opacos.
 - No se importaron datos de usuarios ni se ejecutó ninguna migración contra una instancia Supabase real.
-- No se desplegó la Edge Function.
+- Se recuperaron el cliente web/Android 1.0.231 y el cliente Windows 1.0.220, incluidos sus recursos 3D locales.\n- Se agregó una Edge Function separada para análisis visual, manteniendo el contrato `/api/vision`.\n- No se desplegó ninguna Edge Function.
 
 ## Servicios de inferencia previstos (sin pago obligatorio)
 
-- Texto: AI Horde, seleccionando dinámicamente un worker Llama disponible. Acceso anónimo con la clave pública documentada; la cola es comunitaria y la prioridad anónima es baja. La disponibilidad y latencia dependen de los workers conectados.
-- Voz: Groq Whisper Large v3 Turbo mediante `GROQ_API_KEY`. La clave se guarda como secreto de Edge Function, nunca en el repositorio ni en Android.
+- Texto: AI Horde, seleccionando dinámicamente un worker Llama disponible mediante su API compatible con OpenAI. Acceso anónimo sin registro; la cola es comunitaria y la prioridad anónima es baja. La disponibilidad y latencia dependen de los workers conectados.
+- Voz: Groq Whisper Large v3 Turbo mediante `GROQ_API_KEY`. La clave se guarda como secreto de Edge Function, nunca en el repositorio ni en Android.\n- Visión: OpenRouter con el enrutador `openrouter/free`, que selecciona modelos multimodales gratuitos aptos para imágenes. Requiere `OPENROUTER_API_KEY`; la cuenta gratuita publica 50 solicitudes diarias y 20 por minuto. Se usa exclusivamente el router de modelos gratuitos, sin fallback a modelos pagos.
 - No se usa Groq para texto Llama: sus modelos Llama 3.1 8B y Llama 3.3 70B fueron retirados del uso Free/Developer el 16-08-2026 según su documentación oficial.
 - Si no hay workers Llama disponibles o el proveedor de voz supera su cuota, NEXO devuelve un error recuperable; no cambia silenciosamente a un modelo distinto ni activa facturación.
 
@@ -23,7 +23,7 @@ Esta rama es un entorno de migración. No cambia el backend de producción ni la
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
-- `GROQ_API_KEY` (solo para transcripción de voz)
+- `GROQ_API_KEY` (solo para transcripción de voz)\n- `OPENROUTER_API_KEY` (solo para análisis visual gratuito)
 
 No guardar secretos en GitHub, archivos de configuración versionados, APK ni frontend.
 
