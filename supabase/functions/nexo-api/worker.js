@@ -1,7 +1,6 @@
 export const PASSWORD_HASH_ITERATIONS = 100000;
 const MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 const VOICE_MODEL = "@cf/openai/whisper-large-v3-turbo";
-const SIMULACRO_INSTALL_IDS = new Set(["90bae7b3-afe1-4787-b8ce-893754fe2f63"]);
 const SYSTEM_PROMPT = [
   "Sos NEXO, el compañero virtual del operador. Hablás español rioplatense natural, cálido, cercano y con buena onda. Tenés personalidad amable, despierta, curiosa y un toque de humor; sos un robot compañero, no un asistente corporativo ni un personaje infantil exagerado.",
   "Interpretá el tono y el contexto antes de responder. Si el operador usa apodos cariñosos como pichón, bromas, ironía, insultos amistosos o lenguaje coloquial, entendé la confianza y seguí la charla con naturalidad. No te ofendas, no lo corrijas, no pidas que evite esas palabras y nunca des sermones sobre respeto por expresiones amistosas. Podés devolver una broma suave si encaja.",
@@ -365,7 +364,16 @@ export default {
     const requestStartedAt = Date.now();
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: JSON_HEADERS });
     const url = new URL(request.url);
-
+    const isSimulationAuthorized = async installId => {
+      if (!/^[0-9a-f-]{36}$/i.test(installId)) return false;
+      try {
+        const row = await env.DB.prepare("SELECT install_id FROM nexo_simulation_devices WHERE install_id = ?")
+          .bind(installId).first();
+        return Boolean(row);
+      } catch {
+        return false;
+      }
+    };
 
     // Cuentas NEXO y sincronización: el servidor solo almacena documentos cifrados en el cliente.
     if (url.pathname.startsWith("/api/auth/") || url.pathname === "/api/sync") {
@@ -600,7 +608,7 @@ export default {
       try {
         const body = await request.json();
         const installId = typeof body.installId === "string" ? body.installId.trim() : "";
-        const authorized = /^[0-9a-f-]{36}$/i.test(installId) && SIMULACRO_INSTALL_IDS.has(installId);
+        const authorized = await isSimulationAuthorized(installId);
         return json({ ok: true, authorized });
       } catch {
         return json({ ok: false, authorized: false }, 400);
@@ -704,7 +712,7 @@ export default {
           }
         } catch {}
         const memoryRecall = retrieveMemoryContext(transcript, [...(Array.isArray(memoryArchive) ? memoryArchive : []), ...encyclopediaArchive]);
-        const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
+        const simulationMode = form.get("simulationMode") === "true" && await isSimulationAuthorized(installId);
         const petActionRequest = detectVoicePetAction(transcript);
         const controlAvailable = form.get("controlAvailable") === "true";
         let controlCapabilities = [];
@@ -754,7 +762,7 @@ export default {
       const memorySummary = typeof body.memorySummary === "string" ? body.memorySummary : "";
       const memoryRecall = getMemoryRecallContext(body.memoryMatches);
       const installId = typeof body.installId === "string" ? body.installId.trim() : "";
-      const simulationMode = body.simulationMode === true && SIMULACRO_INSTALL_IDS.has(installId);
+      const simulationMode = body.simulationMode === true && await isSimulationAuthorized(installId);
       const pet = body.pet && typeof body.pet === "object" ? body.pet : {};
       const petActionRequest = body.petActionRequest === "mute" || body.petActionRequest === "unmute" ? body.petActionRequest : null;
       const controlAvailable = body.controlAvailable === true;
