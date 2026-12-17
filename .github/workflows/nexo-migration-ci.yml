@@ -61,13 +61,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.65.5
       - name: Iniciar Supabase local aislado
         run: supabase --workdir supabase-nexo start -x studio,imgproxy,edge-runtime,logflare,vector
       - name: Aplicar y validar solo las migraciones NEXO
         run: supabase --workdir supabase-nexo db reset
       - name: Detener Supabase local
-        if: always()
+        if: always() && steps.setup-cli.outcome == 'success'
         run: supabase --workdir supabase-nexo stop --no-backup
 
   android-build:
