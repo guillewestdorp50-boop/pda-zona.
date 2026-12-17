@@ -33,7 +33,7 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN GitHub secret"; exit 1; }
-          supabase link --project-ref lsmdoiliknuewdwgonmi --password "$SUPABASE_DB_PASSWORD"
+          supabase link --workdir supabase-nexo --project-ref lsmdoiliknuewdwgonmi --password "$SUPABASE_DB_PASSWORD"
 
       - name: Apply NEXO database schema
         if: inputs.apply_schema
