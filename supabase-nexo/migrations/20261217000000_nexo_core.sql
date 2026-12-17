@@ -179,7 +179,6 @@ create table if not exists public.nexo_audio_messages (
   mime_type text not null,
   ciphertext_size bigint not null,
   ciphertext_sha256 text not null,
-  plaintext_sha256 text not null,
   saved_at bigint not null,
   uploaded_at bigint not null,
   primary key (user_id, audio_id),
@@ -190,8 +189,29 @@ create table if not exists public.nexo_audio_messages (
     'audio/aac','audio/3gpp','audio/mp3','application/octet-stream'
   )),
   constraint nexo_audio_ciphertext_size check (ciphertext_size between 17 and 26214400),
-  constraint nexo_audio_cipher_hash check (ciphertext_sha256 ~ '^[a-f0-9]{64}$'),
-  constraint nexo_audio_plain_hash check (plaintext_sha256 ~ '^[a-f0-9]{64}$')
+  constraint nexo_audio_cipher_hash check (ciphertext_sha256 ~ '^[a-f0-9]{64});
+
+create index if not exists nexo_audio_user_saved_idx
+  on public.nexo_audio_messages(user_id, saved_at desc);
+
+alter table public.nexo_audio_messages enable row level security;
+revoke all on public.nexo_audio_messages from anon, authenticated;
+grant all on public.nexo_audio_messages to service_role;
+
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values (
+  'nexo-audio',
+  'nexo-audio',
+  false,
+  26214400,
+  array['application/octet-stream']
+)
+on conflict (id) do update set
+  name=excluded.name,
+  public=false,
+  file_size_limit=excluded.file_size_limit,
+  allowed_mime_types=excluded.allowed_mime_types;
+)
 );
 
 create index if not exists nexo_audio_user_saved_idx
