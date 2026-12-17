@@ -1,0 +1,7 @@
+# NEXO Windows 1.0.222
+
+- AI Horde queda como proveedor exclusivo del chat.
+- El motor se ejecuta localmente; se elimina toda referencia de plataforma del runtime.
+- El historial se limita a un presupuesto de contexto de 30.000 caracteres, preservando instrucciones y turnos recientes.
+- Se renueva la caché del motor para impedir que Windows reutilice el adaptador anterior.
+- La memoria y los respaldos continúan siendo locales.
