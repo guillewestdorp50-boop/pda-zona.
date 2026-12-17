@@ -81,7 +81,6 @@ function normalize(row, spec) {
   for (const field of spec.fields) {
     let value = row[field] ?? null;
     if (spec.numeric.includes(field) && value !== null) value = String(value);
-    if (field === "email" && value !== null) value = String(value).toLowerCase();
     out[field] = value;
   }
   return out;
