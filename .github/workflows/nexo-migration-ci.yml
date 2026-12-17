@@ -1,0 +1,82 @@
+name: NEXO migration full validation
+
+on:
+  push:
+    branches:
+      - nexo-migracion-supabase-llama-completa
+    paths:
+      - "explorador/**"
+      - "nexo-windows/**"
+      - "supabase/**"
+      - ".github/workflows/nexo-migration-ci.yml"
+  pull_request:
+    branches:
+      - nexo-migracion-supabase-llama-completa
+    paths:
+      - "explorador/**"
+      - "nexo-windows/**"
+      - "supabase/**"
+      - ".github/workflows/nexo-migration-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Ejecutar pruebas completas del backend y cliente web
+        working-directory: explorador/nexo-api
+        run: npm test
+      - name: Validar sintaxis del Worker original
+        working-directory: explorador/nexo-api
+        run: node --check worker.js
+      - name: Configurar Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Revisar Edge Functions de Supabase
+        run: |
+          deno check supabase/functions/nexo-api/index.ts
+          deno check supabase/functions/nexo-vision/index.ts
+
+  android-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Instalar plataforma Android
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compilar APK de verificación
+        working-directory: explorador/android
+        run: gradle --no-daemon --build-cache --console=plain :app:assembleDebug
+
+  windows-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instalar dependencias Windows
+        working-directory: nexo-windows
+        run: npm install --ignore-scripts
+      - name: Verificar renderer Windows
+        working-directory: nexo-windows
+        run: npm run check:renderer
