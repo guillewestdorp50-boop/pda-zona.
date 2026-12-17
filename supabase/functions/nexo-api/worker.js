@@ -659,7 +659,7 @@ export default {
           binary += String.fromCharCode(...audioBytes.subarray(offset, offset + 0x8000));
         }
         const transcriptionStartedAt = Date.now();
-        const transcription = await env.AI.run(VOICE_MODEL, { audio: btoa(binary), language: "es" });
+        const transcription = await env.AI.run(VOICE_MODEL, { audio: btoa(binary), language: "es", mime_type: audio.type });
         const transcriptionMs = Date.now() - transcriptionStartedAt;
         const transcript = String(transcription?.text || "").trim();
         if (!transcript) return json({ error: "No pude reconocer palabras en el audio. Podés intentarlo otra vez." }, 422);
