@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publicar la release estable Windows 1.0.220"
+        description: "Publicar la release estable Windows 1.0.221"
         required: true
         default: false
         type: boolean
@@ -61,17 +61,17 @@ jobs:
         working-directory: D:\\a\\source\\nexo-windows
         shell: pwsh
         run: |
-          $installer = "dist/NEXO-Windows-Setup-1.0.220.exe"
+          $installer = "dist/NEXO-Windows-Setup-1.0.221.exe"
           $hash = Get-FileHash $installer -Algorithm SHA256
-          "$($hash.Hash)  NEXO-Windows-Setup-1.0.220.exe" | Out-File -FilePath "$installer.sha256" -Encoding ascii
+          "$($hash.Hash)  NEXO-Windows-Setup-1.0.221.exe" | Out-File -FilePath "$installer.sha256" -Encoding ascii
 
       - name: Publicar instalador como artefacto de prueba
         uses: actions/upload-artifact@v4
         with:
-          name: NEXO-Windows-Setup-1.0.220
+          name: NEXO-Windows-Setup-1.0.221
           path: |
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.220.exe
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.220.exe.sha256
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.221.exe
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.221.exe.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -79,9 +79,9 @@ jobs:
         if: success() && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[publish]')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: nexo-windows-v1.0.220
+          tag_name: nexo-windows-v1.0.221
           target_commitish: nexo-windows-desktop
-          name: NEXO Windows 1.0.220
+          name: NEXO Windows 1.0.221
           prerelease: false
           draft: false
           generate_release_notes: false
@@ -89,11 +89,11 @@ jobs:
           body: |
             Versión estable de NEXO para Windows 10/11 de 64 bits, independiente del APK Android.
 
-            Incluye la interfaz de NEXO, modelo 3D, movimientos, mascotas, memoria local, importación/exportación JSON, micrófono y voz mediante las voces instaladas en Windows.
+            Incluye la interfaz de NEXO, modelo 3D, movimientos, mascotas, memoria local, importación/exportación JSON y CONTROL. El chat funciona sin inicio de sesión y se conecta directamente desde el navegador a AI Horde; no requiere Supabase ni Cloudflare. La transcripción remota de voz y el análisis visual remoto quedan desactivados en este modo.
 
             El actualizador integrado consulta exclusivamente las releases estables Windows y verifica SHA256 antes de ejecutar un instalador. CONTROL utiliza Android TV Remote v2 por red local y requiere emparejamiento con PIN. El instalador no está firmado digitalmente, por lo que Windows SmartScreen puede mostrar una advertencia.
 
             La versión Android mantiene su numeración y publicación independientes.
           files: |
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.220.exe
-            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.220.exe.sha256
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.221.exe
+            D:\\a\\source\\nexo-windows\\dist\\NEXO-Windows-Setup-1.0.221.exe.sha256
