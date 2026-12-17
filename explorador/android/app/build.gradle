@@ -86,11 +86,11 @@ dependencies {
 
 // Publicación autorizada de NEXO 1.0.230: respaldo cifrado automático. [publish]
 
-// Publicación autorizada NEXO 1.0.231 — migración Supabase. [publish]
+// Publicación autorizada NEXO 1.0.231. [publish]
 
 // Reintento explícito de compilación APK estable NEXO 1.0.231. [publish]
 
 // NEXO 1.0.233: AI Horde exclusivo; motor local renovado y contexto limitado. [publish]
 
-// Publicación estable autorizada NEXO 1.0.232 — modo local sin inicio de sesión, Supabase ni Cloudflare. [publish]
+// Publicación estable autorizada NEXO 1.0.232. [publish]
 // Confirmación de release estable 1.0.232.
