@@ -121,7 +121,7 @@ tasks.register('downloadChristmasModels') {
             logger.lifecycle("NEXO Navidad: {} validado ({} bytes).", output.name, output.length())
         }
         // Usar el árbol navideño original que WEST subió al repositorio.
-        def uploadedTree = file("$rootDir/../../models/christmas-tree-v1-lod0.glb")
+        def uploadedTree = file("$rootDir/../models/christmas-tree-v1-lod0.glb")
         if (!uploadedTree.isFile()) {
             throw new GradleException("No se encontró el árbol navideño original de WEST en explorador/models.")
         }
@@ -146,7 +146,7 @@ tasks.register('copyExplorerAssets', Copy) {
     from("$rootDir/../three.min.js")
     // CONTROL se empaqueta dentro de assets/control para que WebViewAssetLoader lo sirva localmente.
     from("$rootDir/../control") { into "control" }
-    from("$rootDir/../../models") { into "models" }
+    from("$rootDir/../models") { into "models" }
     into("$projectDir/src/main/assets")
 }
 preBuild.dependsOn(copyExplorerAssets)
