@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test worker.test.js",
+    "test:ui": "node --test robot-syntax.test.js"
   },
   "engines": {
     "node": ">=20"
