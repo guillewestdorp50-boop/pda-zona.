@@ -188,6 +188,150 @@ async function generateWithHorde(input: Record<string, unknown>) {
   return { response: answer.trim() };
 }
 
+const audioCors = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET,POST,OPTIONS",
+  "access-control-allow-headers": "Content-Type, Authorization",
+  "access-control-expose-headers": "X-Nexo-IV, X-Nexo-Mime-Type, X-Nexo-Saved-At, X-Nexo-Plaintext-SHA256, X-Nexo-Ciphertext-SHA256",
+  "cache-control": "no-store",
+};
+function audioJson(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...audioCors, "content-type": "application/json; charset=utf-8" },
+  });
+}
+function bytesToHex(bytes: Uint8Array) {
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+function bytesToB64Url(bytes: Uint8Array) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+async function authenticateNexoAudio(request: Request) {
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer ([A-Za-z0-9_-]{30,80})$/);
+  if (!match) return null;
+  const tokenHash = bytesToB64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(match[1]))));
+  const client = getSupabase();
+  const { data, error } = await client.from("nexo_sessions")
+    .select("user_id,expires_at").eq("token_hash", tokenHash).maybeSingle();
+  if (error) throw error;
+  if (!data || Number(data.expires_at) <= Date.now()) {
+    if (data) await client.from("nexo_sessions").delete().eq("token_hash", tokenHash);
+    return null;
+  }
+  return data;
+}
+async function handleAudioRequest(request: Request) {
+  const path = new URL(request.url).pathname;
+  if (!path.startsWith("/api/audio/")) return null;
+  let session;
+  try {
+    session = await authenticateNexoAudio(request);
+  } catch (error) {
+    console.error("NEXO audio auth error:", String((error as Error)?.message || error).slice(0, 200));
+    return audioJson({ error: "No se pudo validar la sesión NEXO." }, 503);
+  }
+  if (!session) return audioJson({ error: "Iniciá sesión para acceder a los audios." }, 401);
+  const client = getSupabase();
+
+  if (path === "/api/audio/list" && request.method === "GET") {
+    const { data, error } = await client.from("nexo_audio_messages")
+      .select("audio_id,mime_type,ciphertext_size,saved_at,plaintext_sha256")
+      .eq("user_id", session.user_id).order("saved_at", { ascending: true });
+    if (error) return audioJson({ error: "No se pudo consultar el archivo de audios." }, 502);
+    return audioJson({ ok: true, audios: (data || []).map((row: any) => ({
+      audioId: row.audio_id, mimeType: row.mime_type, sizeBytes: Number(row.ciphertext_size),
+      savedAt: Number(row.saved_at), plaintextSha256: row.plaintext_sha256,
+    })) });
+  }
+
+  if (path === "/api/audio/upload" && request.method === "POST") {
+    let form: FormData;
+    try { form = await request.formData(); }
+    catch { return audioJson({ error: "El envío del audio no tiene un formato válido." }, 400); }
+    const audioId = String(form.get("audioId") || "");
+    const iv = String(form.get("iv") || "");
+    const mimeType = String(form.get("mimeType") || "");
+    const plaintextSha256 = String(form.get("plaintextSha256") || "");
+    const savedAt = Number(form.get("savedAt") || Date.now());
+    const file = form.get("file");
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(audioId)) return audioJson({ error: "Identificador de audio inválido." }, 400);
+    if (!/^[A-Za-z0-9_-]{16,40}$/.test(iv)) return audioJson({ error: "Vector de cifrado inválido." }, 400);
+    if (!/^[a-f0-9]{64}$/.test(plaintextSha256)) return audioJson({ error: "Huella de audio inválida." }, 400);
+    if (!["audio/webm","audio/mp4","audio/ogg","audio/wav","audio/mpeg","audio/aac","audio/3gpp","audio/mp3","application/octet-stream"].includes(mimeType)) {
+      return audioJson({ error: "Formato de audio no admitido." }, 415);
+    }
+    if (!(file instanceof File) || file.size < 17 || file.size > 25 * 1024 * 1024) {
+      return audioJson({ error: "El audio cifrado debe pesar entre 17 bytes y 25 MB." }, 413);
+    }
+    const existing = await client.from("nexo_audio_messages")
+      .select("storage_path,plaintext_sha256")
+      .eq("user_id", session.user_id).eq("audio_id", audioId).maybeSingle();
+    if (existing.error) return audioJson({ error: "No se pudo comprobar si el audio ya existe." }, 502);
+    if (existing.data) {
+      if (existing.data.plaintext_sha256 === plaintextSha256) return audioJson({ ok: true, exists: true, audioId });
+      return audioJson({ error: "El identificador ya pertenece a otro audio. No se sobrescribió ningún archivo." }, 409);
+    }
+
+    const cipherBytes = new Uint8Array(await file.arrayBuffer());
+    const ciphertextSha256 = bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", cipherBytes)));
+    const storagePath = String(session.user_id) + "/" + audioId + "/" + ciphertextSha256 + ".bin";
+    const upload = await client.storage.from("nexo-audio").upload(
+      storagePath, new Blob([cipherBytes], { type: "application/octet-stream" }),
+      { contentType: "application/octet-stream", upsert: true },
+    );
+    if (upload.error) return audioJson({ error: "No se pudo guardar el audio cifrado." }, 502);
+
+    const inserted = await client.from("nexo_audio_messages").insert({
+      user_id: session.user_id, audio_id: audioId, storage_path: storagePath,
+      iv, mime_type: mimeType, ciphertext_size: cipherBytes.length,
+      ciphertext_sha256: ciphertextSha256, plaintext_sha256: plaintextSha256,
+      saved_at: Number.isSafeInteger(savedAt) && savedAt > 0 ? savedAt : Date.now(),
+      uploaded_at: Date.now(),
+    });
+    if (inserted.error) {
+      const raced = await client.from("nexo_audio_messages").select("storage_path,plaintext_sha256")
+        .eq("user_id", session.user_id).eq("audio_id", audioId).maybeSingle();
+      if (raced.data?.plaintext_sha256 === plaintextSha256) {
+        if (raced.data.storage_path !== storagePath) await client.storage.from("nexo-audio").remove([storagePath]);
+        return audioJson({ ok: true, exists: true, audioId });
+      }
+      await client.storage.from("nexo-audio").remove([storagePath]);
+      return audioJson({ error: "No se pudo registrar el audio. No se sobrescribió ningún archivo." }, 409);
+    }
+    return audioJson({ ok: true, audioId, sizeBytes: cipherBytes.length, savedAt });
+  }
+
+  const prefix = "/api/audio/";
+  const audioId = decodeURIComponent(path.slice(prefix.length));
+  if (request.method === "GET" && /^[A-Za-z0-9_-]{1,100}$/.test(audioId)) {
+    const { data: meta, error } = await client.from("nexo_audio_messages")
+      .select("storage_path,iv,mime_type,saved_at,plaintext_sha256,ciphertext_sha256,ciphertext_size")
+      .eq("user_id", session.user_id).eq("audio_id", audioId).maybeSingle();
+    if (error) return audioJson({ error: "No se pudo consultar el audio." }, 502);
+    if (!meta) return audioJson({ error: "Audio no encontrado en la cuenta." }, 404);
+    const { data: blob, error: downloadError } = await client.storage.from("nexo-audio").download(meta.storage_path);
+    if (downloadError || !blob) return audioJson({ error: "No se pudo recuperar el audio cifrado." }, 502);
+    const cipherBytes = new Uint8Array(await blob.arrayBuffer());
+    const cipherHash = bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", cipherBytes)));
+    if (cipherHash !== meta.ciphertext_sha256 || cipherBytes.length !== Number(meta.ciphertext_size)) {
+      return audioJson({ error: "La integridad del audio almacenado no coincide." }, 500);
+    }
+    return new Response(cipherBytes, { status: 200, headers: {
+      ...audioCors,
+      "content-type": "application/octet-stream",
+      "x-nexo-iv": meta.iv,
+      "x-nexo-mime-type": meta.mime_type,
+      "x-nexo-saved-at": String(meta.saved_at),
+      "x-nexo-plaintext-sha256": meta.plaintext_sha256,
+      "x-nexo-ciphertext-sha256": meta.ciphertext_sha256,
+    }});
+  }
+  return audioJson({ error: "Ruta de audio no encontrada." }, 404);
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
     "access-control-allow-origin":"*", "access-control-allow-methods":"GET,POST,OPTIONS",
@@ -205,6 +349,8 @@ Deno.serve(async (request: Request) => {
   const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
   const adaptedRequest = new Request(internalUrl, { method: request.method, headers, body });
   try {
+    const audioResponse = await handleAudioRequest(adaptedRequest);
+    if (audioResponse) return audioResponse;
     return await worker.fetch(adaptedRequest, { DB: new D1Compat(), AI } as any);
   } catch (error) {
     console.error("NEXO Supabase Edge error", error);
