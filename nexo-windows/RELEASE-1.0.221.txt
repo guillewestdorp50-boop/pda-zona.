@@ -3,7 +3,7 @@
 Versión estable con acceso libre, sin pantalla obligatoria de inicio de sesión.
 
 - El chat de NEXO se ejecuta desde el navegador y consulta AI Horde directamente.
-- No requiere Supabase ni Cloudflare para responder.
+- El chat se conecta directamente a AI Horde desde el renderer local.
 - La memoria, el historial y la enciclopedia permanecen guardados localmente en el dispositivo.
 - No se borran cuentas ni respaldos anteriores.
 - CONTROL conserva el flujo de interpretación de órdenes y control local del televisor.
