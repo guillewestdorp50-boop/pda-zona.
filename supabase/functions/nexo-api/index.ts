@@ -122,52 +122,53 @@ async function transcribeWithGroq(input: Record<string, unknown>) {
 }
 
 async function generateWithHorde(input: Record<string, unknown>) {
-  const base = "https://aihorde.net/api";
+  const base = "https://oai.aihorde.net/v1";
   const headers = {
     "Content-Type": "application/json",
-    apikey: "0000000000",
-    "Client-Agent": "NEXO:1.0:supabase-edge",
+    Authorization: "Bearer 0000000000",
   };
-  const modelResponse = await fetch(base + "/v2/status/models?type=text", { headers: { apikey: headers.apikey } });
-  if (!modelResponse.ok) throw new Error("AI Horde model catalogue unavailable: " + modelResponse.status);
-  const catalogue = await modelResponse.json();
-  const llamaModels = (Array.isArray(catalogue) ? catalogue : [])
-    .filter((item: any) => String(item.name ?? "").toLowerCase().includes("llama") && Number(item.count ?? 0) > 0)
-    .sort((a: any,b: any) => Number(b.count ?? 0) - Number(a.count ?? 0));
-  if (!llamaModels.length) throw new Error("No hay workers Llama disponibles en AI Horde en este momento");
-  const messages = Array.isArray(input.messages) ? input.messages as Array<{role?:string;content?:string}> : [];
-  const prompt = messages.map(m => {
-    const role = m.role === "system" ? "INSTRUCCIONES" : m.role === "assistant" ? "NEXO" : "OPERADOR";
-    return role + ":\n" + String(m.content ?? "");
-  }).join("\n\n") + "\n\nNEXO:";
-  const maxLength = Math.max(64, Math.min(900, Number(input.max_tokens ?? 650)));
-  const submit = await fetch(base + "/v2/generate/text/async", {
-    method: "POST", headers,
+  const catalogueResponse = await fetch(base + "/models", { headers: { Authorization: headers.Authorization } });
+  if (!catalogueResponse.ok) throw new Error("AI Horde model catalogue unavailable: " + catalogueResponse.status);
+  const catalogue = await catalogueResponse.json();
+  const models = Array.isArray(catalogue?.data) ? catalogue.data : [];
+  const candidates = models.filter((item: any) =>
+    String(item.id ?? "").toLowerCase().includes("llama") &&
+    Number(item.x_horde?.workers ?? 0) > 0 &&
+    Array.isArray(item.architecture?.input_modalities) &&
+    item.architecture.input_modalities.includes("text")
+  );
+  if (!candidates.length) throw new Error("No hay workers de modelos Llama disponibles en AI Horde en este momento");
+  const rank = (name: string) => {
+    const n = name.toLowerCase();
+    if (n.includes("llama-3.1-8b") || n.includes("llama-3.3-70b")) return 0;
+    if (n.includes("llama-3.2-3b-instruct")) return 1;
+    if (n.includes("l3-8b")) return 2;
+    return 3;
+  };
+  candidates.sort((a: any,b: any) =>
+    rank(String(a.id)) - rank(String(b.id)) ||
+    Number(b.x_horde?.workers ?? 0) - Number(a.x_horde?.workers ?? 0) ||
+    Number(a.x_horde?.queued ?? 0) - Number(b.x_horde?.queued ?? 0)
+  );
+  const messages = Array.isArray(input.messages) ? input.messages : [];
+  const maxTokens = Math.max(64, Math.min(900, Number(input.max_tokens ?? 650)));
+  const response = await fetch(base + "/chat/completions", {
+    method: "POST",
+    headers,
+    signal: AbortSignal.timeout(110_000),
     body: JSON.stringify({
-      prompt, models: [llamaModels[0].name],
-      params: { max_length: maxLength, max_context_length: 8192, temperature: Number(input.temperature ?? 0.7), top_p: 0.9, rep_pen: 1.08 },
-      r2: false, dry_run: false,
+      model: candidates[0].id,
+      messages,
+      max_tokens: maxTokens,
+      temperature: Number(input.temperature ?? 0.7),
+      top_p: 0.9,
     }),
   });
-  if (!submit.ok) throw new Error("AI Horde submit " + submit.status + ": " + (await submit.text()).slice(0, 300));
-  const job = await submit.json();
-  const id = String(job.id ?? "");
-  if (!id) throw new Error("AI Horde no devolvió ID de trabajo");
-  const deadline = Date.now() + 105_000;
-  while (Date.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, 1800));
-    const statusResponse = await fetch(base + "/v2/generate/text/status/" + encodeURIComponent(id), { headers: { apikey: headers.apikey } });
-    if (!statusResponse.ok) throw new Error("AI Horde status " + statusResponse.status);
-    const status = await statusResponse.json();
-    if (status.faulted) throw new Error("AI Horde no pudo completar la generación");
-    if (status.done) {
-      const text = String(status.generations?.[0]?.text ?? "").trim();
-      if (!text) throw new Error("AI Horde devolvió una respuesta vacía");
-      return { response: text };
-    }
-  }
-  await fetch(base + "/v2/generate/text/status/" + encodeURIComponent(id), { method: "DELETE", headers: { apikey: headers.apikey } }).catch(() => {});
-  throw new Error("AI Horde superó el tiempo máximo de espera");
+  if (!response.ok) throw new Error("AI Horde chat " + response.status + ": " + (await response.text()).slice(0, 350));
+  const result = await response.json();
+  const answer = result?.choices?.[0]?.message?.content;
+  if (typeof answer !== "string" || !answer.trim()) throw new Error("AI Horde devolvió una respuesta vacía");
+  return { response: answer.trim() };
 }
 
 Deno.serve(async (request: Request) => {
