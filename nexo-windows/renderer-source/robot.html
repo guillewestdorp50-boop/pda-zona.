@@ -1750,8 +1750,9 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   if(!response.ok)throw new Error(data.error||'No se pudo respaldar el audio cifrado.');
   return data;
  }
+ const audioSyncKey=()=> 'nexo.audio.sync.enabled.'+String(email||'').toLowerCase();
  async function uploadAudioIfEnabled(id,blob,savedAt){
-  if(!token||localStorage.getItem('nexo.audio.sync.enabled')!=='1')return false;
+  if(!token||localStorage.getItem(audioSyncKey())!=='1')return false;
   try{return await uploadAudio(id,blob,savedAt);}
   catch(error){status.textContent='Audio conservado localmente; respaldo remoto pendiente. '+(error.message||'');return false;}
  }
@@ -1787,12 +1788,12 @@ setTimeout(() => checkNexoUpdate(false), 5000);
     if(!existing)pending.push(row);
    }
    if(!pending.length){
-    localStorage.setItem('nexo.audio.sync.enabled','1');
+    localStorage.setItem(audioSyncKey(),'1');
     status.textContent='Audios locales al día. Los nuevos audios se respaldarán cifrados automáticamente.';
     render();return {uploaded:0,total:rows.length};
    }
    if(!confirm('Se respaldarán '+pending.length+' audios en tu cuenta, cifrados con tu contraseña. El servidor no podrá escucharlos. ¿Continuar?'))return {uploaded:0,cancelled:true};
-   localStorage.setItem('nexo.audio.sync.enabled','1');
+   localStorage.setItem(audioSyncKey(),'1');
    let uploaded=0;
    for(let i=0;i<pending.length;i+=2){
     await Promise.all(pending.slice(i,i+2).map(row=>uploadAudio(String(row.id),row.blob,Number(row.savedAt)||Date.now())));
@@ -1804,7 +1805,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   }finally{setBusy(false);}
  }
  function setBusy(value,message){busy=value;['nexoAccountLogin','nexoAccountRegister','nexoAccountSync','nexoAccountAudioSync','nexoAccountLogout'].forEach(id=>{if($(id))$(id).disabled=value;});if(message)status.textContent=message;}
- function render(){emailLabel.textContent=token?'SESIÓN ACTIVA · '+email:'';$('nexoAccountMail').hidden=!!token;$('nexoAccountPass').hidden=!!token;$('nexoAccountLogin').hidden=!!token;$('nexoAccountRegister').hidden=!!token;$('nexoAccountSync').hidden=!token;$('nexoAccountAudioSync').hidden=!token;$('nexoAccountAudioSync').textContent=localStorage.getItem('nexo.audio.sync.enabled')==='1'?'ACTUALIZAR AUDIOS CIFRADOS':'SINCRONIZAR AUDIOS CIFRADOS';$('nexoAccountLogout').hidden=!token;$('accountBtn').textContent=token?'CUENTA · '+email.split('@')[0].slice(0,10):'INICIAR SESIÓN';}
+ function render(){emailLabel.textContent=token?'SESIÓN ACTIVA · '+email:'';$('nexoAccountMail').hidden=!!token;$('nexoAccountPass').hidden=!!token;$('nexoAccountLogin').hidden=!!token;$('nexoAccountRegister').hidden=!!token;$('nexoAccountSync').hidden=!token;$('nexoAccountAudioSync').hidden=!token;$('nexoAccountAudioSync').textContent=localStorage.getItem(audioSyncKey())==='1'?'ACTUALIZAR AUDIOS CIFRADOS':'SINCRONIZAR AUDIOS CIFRADOS';$('nexoAccountLogout').hidden=!token;$('accountBtn').textContent=token?'CUENTA · '+email.split('@')[0].slice(0,10):'INICIAR SESIÓN';}
  async function encryptText(key,text){const iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));return {iv:encode(iv),ciphertext:encode(new Uint8Array(cipher))};}
  async function decryptText(key,doc){const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(doc.iv)},key,decode(doc.ciphertext));return new TextDecoder().decode(plain);}
  function parseJson(value,fallback){try{return JSON.parse(value);}catch{return fallback;}}
