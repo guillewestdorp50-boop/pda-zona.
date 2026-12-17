@@ -83,5 +83,5 @@ jobs:
         working-directory: nexo-windows
         run: npm install --ignore-scripts
       - name: Verificar renderer Windows
-        working-directory: nexo-src/nexo-windows
+        working-directory: nexo-windows
         run: npm run check:renderer
