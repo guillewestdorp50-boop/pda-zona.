@@ -96,7 +96,7 @@ def christmasGiftFile = layout.buildDirectory.file("generated/christmas-models/c
 tasks.register('downloadChristmasModels') {
     outputs.files(christmasTreeFile, christmasGiftFile)
     doLast {
-        def fetchGlb = { String url, File output, long minimumBytes, long maximumBytes ->
+        def fetchGlb = { url, output, minimumBytes, maximumBytes ->
             output.parentFile.mkdirs()
             if (!output.isFile() || output.length() < minimumBytes || output.length() > maximumBytes) {
                 output.delete()
