@@ -1,0 +1,56 @@
+name: NEXO Supabase Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply_schema:
+        description: "Apply the NEXO database migration before deploying functions"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy NEXO to Supabase
+    runs-on: ubuntu-latest
+    environment: nexo-supabase
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: nexo-migracion-supabase-llama-completa
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Link Supabase project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN GitHub secret"; exit 1; }
+          supabase link --project-ref lsmdoiliknuewdwgonmi --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Apply NEXO database schema
+        if: inputs.apply_schema
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          test -n "$SUPABASE_DB_PASSWORD" || { echo "::error::Missing SUPABASE_DB_PASSWORD GitHub secret"; exit 1; }
+          supabase db push --workdir supabase-nexo --password "$SUPABASE_DB_PASSWORD" --yes
+
+      - name: Deploy NEXO API
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy nexo-api --workdir supabase-nexo --project-ref lsmdoiliknuewdwgonmi
+
+      - name: Deploy NEXO Vision
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy nexo-vision --workdir supabase-nexo --project-ref lsmdoiliknuewdwgonmi
