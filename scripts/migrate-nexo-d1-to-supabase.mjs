@@ -154,11 +154,14 @@ for (const [table, item] of Object.entries(snapshot)) {
 }
 
 for (const [table, item] of Object.entries(snapshot)) {
-  const finalRows = await readSupabase(table, item.spec);
+  const [finalRows, liveSource] = await Promise.all([
+    readSupabase(table, item.spec),
+    d1Query(item.spec.query),
+  ]);
   const finalDigest = digest(finalRows, item.spec);
-  const expectedDigest = digest(item.source, item.spec);
-  if (finalDigest !== expectedDigest || finalRows.length !== item.source.length) {
-    throw new Error("Verificación posterior falló en " + table + ". No se modifica ni elimina el origen.");
+  const liveDigest = digest(liveSource, item.spec);
+  if (finalDigest !== liveDigest || finalRows.length !== liveSource.length) {
+    throw new Error("Verificación posterior falló en " + table + " o D1 cambió durante la copia. El origen sigue intacto; no se ejecutó ninguna eliminación.");
   }
   console.log(`VERIFICADO ${table}: ${finalRows.length} filas; SHA-256 ${finalDigest}`);
 }
