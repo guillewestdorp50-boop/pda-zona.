@@ -1,11 +1,18 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import worker from "./worker.js";
 
-const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const supabase = createClient(supabaseUrl, serviceRoleKey, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
+const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+let supabase: ReturnType<typeof createClient> | null = null;
+function getSupabase() {
+  if (!supabaseUrl || !serviceRoleKey) throw new Error("Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabase) {
+    supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return supabase;
+}
 
 type BoundStatement = { sql: string; args: unknown[] };
 function normalizeSql(sql: string) { return sql.replace(/\s+/g, " ").trim().toLowerCase(); }
@@ -19,14 +26,14 @@ class D1Compat {
       async first() {
         const q = normalizeSql(statement.sql);
         if (q.startsWith("select id,email,password_salt,password_hash,encryption_salt from nexo_users where email")) {
-          const { data, error } = await supabase.from("nexo_users")
+          const { data, error } = await getSupabase().from("nexo_users")
             .select("id,email,password_salt,password_hash,encryption_salt")
             .eq("email", String(statement.args[0] ?? "").toLowerCase()).maybeSingle();
           if (error) throw error;
           return data;
         }
         if (q.startsWith("select s.user_id,s.expires_at,u.email,u.encryption_salt from nexo_sessions")) {
-          const { data, error } = await supabase.from("nexo_sessions")
+          const { data, error } = await getSupabase().from("nexo_sessions")
             .select("user_id,expires_at,nexo_users!inner(email,encryption_salt)")
             .eq("token_hash", String(statement.args[0] ?? "")).maybeSingle();
           if (error) throw error;
@@ -35,7 +42,7 @@ class D1Compat {
           return { user_id: data.user_id, expires_at: data.expires_at, email: user?.email, encryption_salt: user?.encryption_salt };
         }
         if (q.startsWith("select revision,iv,ciphertext from nexo_sync_documents")) {
-          const { data, error } = await supabase.from("nexo_sync_documents")
+          const { data, error } = await getSupabase().from("nexo_sync_documents")
             .select("revision,iv,ciphertext")
             .eq("user_id", String(statement.args[0])).eq("document_key", String(statement.args[1])).maybeSingle();
           if (error) throw error;
@@ -46,7 +53,7 @@ class D1Compat {
       async all() {
         const q = normalizeSql(statement.sql);
         if (q.startsWith("select document_key,iv,ciphertext,revision,updated_at from nexo_sync_documents")) {
-          const { data, error } = await supabase.from("nexo_sync_documents")
+          const { data, error } = await getSupabase().from("nexo_sync_documents")
             .select("document_key,iv,ciphertext,revision,updated_at")
             .eq("user_id", String(statement.args[0])).order("document_key", { ascending: true });
           if (error) throw error;
@@ -58,18 +65,18 @@ class D1Compat {
         const q = normalizeSql(statement.sql);
         if (q.startsWith("insert into nexo_sessions")) {
           const [token_hash,user_id,expires_at,created_at] = statement.args;
-          const { error } = await supabase.from("nexo_sessions").insert({ token_hash,user_id,expires_at,created_at });
+          const { error } = await getSupabase().from("nexo_sessions").insert({ token_hash,user_id,expires_at,created_at });
           if (error) throw error;
           return { success: true };
         }
         if (q.startsWith("delete from nexo_sessions")) {
-          const { error } = await supabase.from("nexo_sessions").delete().eq("token_hash", String(statement.args[0]));
+          const { error } = await getSupabase().from("nexo_sessions").delete().eq("token_hash", String(statement.args[0]));
           if (error) throw error;
           return { success: true };
         }
         if (q.startsWith("insert into nexo_sync_documents")) {
           const [user_id,document_key,iv,ciphertext,revision,updated_at] = statement.args;
-          const { data, error } = await supabase.rpc("nexo_upsert_sync_document", {
+          const { data, error } = await getSupabase().rpc("nexo_upsert_sync_document", {
             p_user_id:user_id,p_document_key:document_key,p_iv:iv,p_ciphertext:ciphertext,
             p_revision:revision,p_updated_at:updated_at,
           });
@@ -86,7 +93,7 @@ class D1Compat {
     if (!user || !session) throw new Error("Lote D1 no reconocido");
     const [id,email,password_salt,password_hash,encryption_salt,created_at] = user.args;
     const [token_hash,user_id,expires_at,session_created_at] = session.args;
-    const { error } = await supabase.rpc("nexo_register_user_session", {
+    const { error } = await getSupabase().rpc("nexo_register_user_session", {
       p_id:id,p_email:email,p_password_salt:password_salt,p_password_hash:password_hash,
       p_encryption_salt:encryption_salt,p_created_at:created_at,p_token_hash:token_hash,
       p_expires_at:expires_at,p_session_created_at:session_created_at,
