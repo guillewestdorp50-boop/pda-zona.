@@ -6,9 +6,9 @@ Esta rama es un entorno de migración. No cambia el backend de producción ni la
 
 ## Estado
 
-- Núcleo original recuperado desde `exploradores-robot-lab` y conservado en `supabase-nexo/functions/nexo-api/worker.js`.
-- Adaptador de ejecución Supabase en `supabase-nexo/functions/nexo-api/index.ts`.
-- Esquema Postgres en `supabase-nexo/migrations/20261217000000_nexo_core.sql`, incluida la lista privada de dispositivos autorizados para simulacro.
+- Núcleo original recuperado desde `exploradores-robot-lab` y conservado en `supabase-nexo/supabase/functions/nexo-api/worker.js`.
+- Adaptador de ejecución Supabase en `supabase-nexo/supabase/functions/nexo-api/index.ts`.
+- Esquema Postgres en `supabase-nexo/supabase/migrations/20261217000000_nexo_core.sql`, incluida la lista privada de dispositivos autorizados para simulacro.
 - Se mantienen los endpoints y contratos HTTP del Worker original.
 - Se preservan los IDs UUID, PBKDF2 salts/hashes, encryption_salt, hashes de sesión, expiraciones y documentos cifrados opacos.
 - No se importaron datos de usuarios ni se ejecutó ninguna migración contra una instancia Supabase real.
