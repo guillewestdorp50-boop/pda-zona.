@@ -281,7 +281,7 @@ function mayBeTvControlRequest(messages, controlAvailable=false) {
   const actionLanguage=/\b(subi|subile|subilo|sube|subime|baja|bajale|bajalo|bajame|levanta|levantale|aumenta|aumentale|eleva|disminui|reduce|afloja|sacale|pone|ponela|ponelo|prende|prendela|enciende|apaga|silencio|mute|cambia|pasate|anda a|volvete|volve|pausa|pausalo|reanuda|reproduce|reproduci|reproducime|segui|continua|play|dale play|adelanta|avanza|retrocede|retrocedeme|rebobina|salta adelante|salta para adelante|salta atras|dale para adelante|dale para atras|abri|abrime|mostra|guia|informacion|busca|buscame|buscar|escribi|escribe|tipea|youtube|netflix|entra|entrar|dale mas|dame mas|un toque mas|un poco mas|un poquito mas|otro poco|mas fuerte|mas alto|mas bajo|mas despacio|esta fuerte|esta alto|esta bajo|no se escucha|no escucho|se escucha fuerte|detene el video|frena el video|silencio)\b/.test(latest);
   return (controlAvailable && target) || (actionLanguage && (target || controlAvailable));
 }
-async function detectTvControlAction(env,messages,controlAvailable=false,reportedCapabilities=[],activeApp=null) {
+async function detectTvControlAction(runtime,messages,controlAvailable=false,reportedCapabilities=[],activeApp=null) {
   const allowed = new Set((Array.isArray(reportedCapabilities)?reportedCapabilities:[]).map(item=>String(item?.action||"")).filter(name=>TV_ACTIONS.has(name)));
   if(controlAvailable) {
     const direct=detectDirectTvAction(messages,activeApp);
@@ -570,7 +570,7 @@ window.NexoLocalEngine = {
       const controlCapabilities = Array.isArray(body.controlCapabilities) ? body.controlCapabilities : [];
       const controlVolume = body.controlVolume && typeof body.controlVolume === "object" ? body.controlVolume : null;
       const activeTvApp = typeof body.activeTvApp === "string" ? body.activeTvApp.trim().toLowerCase() : "";
-       const tvControlAction = await detectTvControlAction(env, conversation, controlAvailable, controlCapabilities, activeTvApp);
+       const tvControlAction = await detectTvControlAction(runtime, conversation, controlAvailable, controlCapabilities, activeTvApp);
       const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities, conversation, controlVolume);
 
       if (!conversation.length || conversation[conversation.length - 1].role !== "user") {
