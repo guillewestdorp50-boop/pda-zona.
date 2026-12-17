@@ -17,6 +17,7 @@ on:
       - "explorador/**"
       - "nexo-windows/**"
       - "supabase-nexo/**"
+      - "scripts/**"
       - ".github/workflows/nexo-migration-ci.yml"
 
 permissions:
