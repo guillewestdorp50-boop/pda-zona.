@@ -1789,7 +1789,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
    }
    if(!pending.length){
     localStorage.setItem(audioSyncKey(),'1');
-    status.textContent='Audios locales al día. Los nuevos audios se respaldarán cifrados automáticamente.';
+    status.textContent=remoteMap.size?'Respaldo remoto disponible: '+remoteMap.size+' audios. Se recuperan bajo demanda.':'No hay audios pendientes. Los nuevos se respaldarán cifrados automáticamente.';
     render();return {uploaded:0,total:rows.length};
    }
    if(!confirm('Se respaldarán '+pending.length+' audios en tu cuenta, cifrados con tu contraseña. El servidor no podrá escucharlos. ¿Continuar?'))return {uploaded:0,cancelled:true};
