@@ -20,6 +20,10 @@ on:
       - "scripts/**"
       - ".github/workflows/nexo-migration-ci.yml"
 
+concurrency:
+  group: nexo-migration-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
