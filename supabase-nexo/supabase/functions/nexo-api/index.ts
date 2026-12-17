@@ -347,6 +347,12 @@ Deno.serve(async (request: Request) => {
   const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
   const adaptedRequest = new Request(internalUrl, { method: request.method, headers, body });
   try {
+    // Healthcheck directo en el adaptador Supabase: confirma que está activa esta versión del entrypoint.
+    if (request.method === "GET" && internalPath === "/health") {
+      return new Response(JSON.stringify({ ok: true, service: "NEXO", adapter: "supabase-edge", status: "alive" }), {
+        status: 200, headers: { ...NEXO_CORS_HEADERS, "content-type": "application/json; charset=utf-8" },
+      });
+    }
     const audioResponse = await handleAudioRequest(adaptedRequest);
     if (audioResponse) return audioResponse;
     return await worker.fetch(adaptedRequest, { DB: new D1Compat(), AI } as any);
