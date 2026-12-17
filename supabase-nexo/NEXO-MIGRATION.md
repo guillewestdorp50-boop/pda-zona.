@@ -4,9 +4,9 @@ Esta rama es un entorno de migración. No cambia el backend de producción ni la
 
 ## Estado
 
-- Núcleo original recuperado desde `exploradores-robot-lab` y conservado en `supabase/functions/nexo-api/worker.js`.
-- Adaptador de ejecución Supabase en `supabase/functions/nexo-api/index.ts`.
-- Esquema Postgres en `supabase/migrations/20261217000000_nexo_core.sql`, incluida la lista privada de dispositivos autorizados para simulacro.
+- Núcleo original recuperado desde `exploradores-robot-lab` y conservado en `supabase-nexo/functions/nexo-api/worker.js`.
+- Adaptador de ejecución Supabase en `supabase-nexo/functions/nexo-api/index.ts`.
+- Esquema Postgres en `supabase-nexo/migrations/20261217000000_nexo_core.sql`, incluida la lista privada de dispositivos autorizados para simulacro.
 - Se mantienen los endpoints y contratos HTTP del Worker original.
 - Se preservan los IDs UUID, PBKDF2 salts/hashes, encryption_salt, hashes de sesión, expiraciones y documentos cifrados opacos.
 - No se importaron datos de usuarios ni se ejecutó ninguna migración contra una instancia Supabase real.\n- Se verificó el esquema real de D1: 2 usuarios, 3 sesiones y 6 documentos en el último recuento; estos valores pueden cambiar mientras Cloudflare siga activo.\n- Se preparó `scripts/migrate-nexo-d1-to-supabase.mjs`: lectura D1, validación de colisiones, inserción no destructiva, verificación SHA-256 y detección de cambios concurrentes. Su modo predeterminado es simulación.
