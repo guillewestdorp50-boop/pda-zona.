@@ -34,9 +34,9 @@ jobs:
       - name: Probar intérprete de órdenes NEXO
         working-directory: explorador/nexo-api
         run: npm test
-      - name: Verificar sintaxis del Worker
+      - name: Verificar sintaxis del motor local
         working-directory: explorador/nexo-api
-        run: node --check worker.js
+        run: node --check browser-worker.js
 
   android-build:
     runs-on: ubuntu-latest
