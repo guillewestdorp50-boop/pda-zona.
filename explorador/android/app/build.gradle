@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 238
-        versionName '1.0.237'
+        versionCode 239
+        versionName '1.0.238'
     }
 
     signingConfigs {
@@ -59,7 +59,40 @@ android {
     }
 }
 
+// El Beagle original de Chispa se incorpora al APK durante la compilación.
+// Así la app no depende de una descarga externa en el teléfono.
+def chispaModelFile = layout.buildDirectory.file("generated/chispa-model/beagle.glb")
+tasks.register('downloadChispaModel') {
+    outputs.file(chispaModelFile)
+    doLast {
+        def output = chispaModelFile.get().asFile
+        output.parentFile.mkdirs()
+        if (!output.isFile() || output.length() < 1024 * 1024) {
+            def connection = new URL("https://vinish-models.pages.dev/dogs/beagle.glb").openConnection()
+            connection.connectTimeout = 20000
+            connection.readTimeout = 60000
+            connection.setRequestProperty("User-Agent", "NEXO-Android-Build")
+            connection.inputStream.withCloseable { input ->
+                output.withOutputStream { stream -> stream << input }
+            }
+        }
+        byte[] header = new byte[12]
+        output.withInputStream { input ->
+            if (input.read(header) != 12) throw new GradleException("El Beagle original de Chispa está incompleto.")
+        }
+        def magic = new String(header, 0, 4, "US-ASCII")
+        def declaredLength = (header[8] & 0xff) | ((header[9] & 0xff) << 8) | ((header[10] & 0xff) << 16) | ((header[11] & 0xff) << 24)
+        if (magic != "glTF" || declaredLength != output.length() || output.length() < 1024 * 1024 || output.length() > 5 * 1024 * 1024) {
+            output.delete()
+            throw new GradleException("La descarga no es el GLB original válido de Chispa.")
+        }
+        logger.lifecycle("Chispa: Beagle GLB original validado ({} bytes).", output.length())
+    }
+}
+
 tasks.register('copyExplorerAssets', Copy) {
+    dependsOn tasks.named('downloadChispaModel')
+    from(chispaModelFile) { into "models"; rename { "chispa-beagle.glb" } }
     from("$rootDir/../index.html") { rename { "index.html" } }
     from("$rootDir/../robot.html") { rename { "robot.html" } }
     from("$rootDir/../nexo-motion.js")
@@ -100,3 +133,5 @@ dependencies {
 // Disparar compilación y publicación estable NEXO 1.0.234 [publish]
 
 // NEXO 1.0.237: recuperar la Chispa 3D original y retirar el respaldo genérico. [publish]
+
+// NEXO 1.0.238: incluir el Beagle original de Chispa con rig y seis animaciones; fallback sin reemplazar cargas correctas. [publish]

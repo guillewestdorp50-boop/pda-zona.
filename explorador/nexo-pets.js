@@ -166,61 +166,71 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     if(key)playClip(key,fade);
   }
 
-  petLoader.load(petModelUrl,gltf=>{
-    const model=gltf.scene;
-    const bounds=new THREE.Box3().setFromObject(model);
-    const center=bounds.getCenter(new THREE.Vector3());
-    const height=bounds.max.y-bounds.min.y;
-    const modelScale=height>0?0.58/height:1;
-    model.scale.setScalar(modelScale);
-    model.position.set(-center.x*modelScale,-bounds.min.y*modelScale-0.012,-center.z*modelScale);
-    model.rotation.set(0,0,0);
-    model.traverse(node=>{
-      if(node.isMesh){node.frustumCulled=false;node.castShadow=false;node.receiveShadow=false;}
+  function loadPetModel(sourceUrl,bundled=false){
+    petLoader.load(sourceUrl,gltf=>{
+      const model=gltf.scene;
+      const bounds=new THREE.Box3().setFromObject(model);
+      const center=bounds.getCenter(new THREE.Vector3());
+      const height=bounds.max.y-bounds.min.y;
+      const modelScale=height>0?0.58/height:1;
+      model.scale.setScalar(modelScale);
+      model.position.set(-center.x*modelScale,-bounds.min.y*modelScale-0.012,-center.z*modelScale);
+      model.rotation.set(0,0,0);
+      model.traverse(node=>{
+        if(node.isMesh){node.frustumCulled=false;node.castShadow=false;node.receiveShadow=false;}
+      });
+      pet.add(model);
+      mixer=new THREE.AnimationMixer(model);
+      for(const clip of gltf.animations){
+        clipsByName[clip.name]=mixer.clipAction(clip);
+      }
+      const required=['Idle','Walk','Trot','Run','Sit','Bark'];
+      const missing=required.filter(name=>!findClip(name));
+      if(missing.length){
+        status.textContent='Chispa cargó, pero faltan clips: '+missing.join(', ');
+        console.error('NEXO PET: faltan animaciones esperadas',missing,Object.keys(clipsByName));
+      }else{
+        status.textContent='Chispa listo · 6 animaciones originales y esqueleto activo'+(bundled?' · paquete local':'');
+        console.info('NEXO PET: Beagle GLB cargado con armature y clips originales',Object.keys(clipsByName),bundled?'desde APK':'desde fuente habitual');
+      }
+      modelReady=true;
+      playNamed('Idle',0);
+      if(active)startRenderLoop();
+    },progress=>{
+      if(progress&&progress.total>0){
+        const percent=Math.round(progress.loaded/progress.total*100);
+        status.textContent=(bundled?'Instalando Chispa incluida… ':'Descargando modelo original… ')+percent+'%';
+      }else if(progress&&progress.loaded>0){
+        status.textContent=(bundled?'Leyendo Chispa incluida… ':'Recibiendo modelo original… ')+Math.round(progress.loaded/1024)+' KB';
+      }
+    },error=>{
+      if(!bundled){
+        console.warn('NEXO PET: la fuente habitual no respondió; se usa el Beagle original incluido en esta actualización.',error);
+        status.textContent='Activando Chispa incluida en la actualización…';
+        loadPetModel('./models/chispa-beagle.glb',true);
+        return;
+      }
+      const target=error&&error.target?error.target:null;
+      const details=[];
+      if(target&&Number.isFinite(target.status)&&target.status)details.push('HTTP '+target.status);
+      if(target&&target.responseURL)details.push('URL '+target.responseURL.split('?')[0]);
+      if(error&&error.name&&error.name!=='ProgressEvent')details.push(error.name);
+      if(error&&error.message)details.push(error.message);
+      if(!details.length&&error&&error.type)details.push('Evento '+error.type);
+      details.push(navigator.onLine?'red: conectada':'red: sin conexión');
+      const diagnostic=details.join(' · ').slice(0,220);
+      console.error('NEXO PET: fallaron la fuente habitual y el Beagle incluido.',{
+        diagnostic,error,
+        userAgent:navigator.userAgent,
+        pageOrigin:location.origin,
+        modelUrl:sourceUrl
+      });
+      pet.visible=false;
+      status.textContent='No se pudo cargar Chispa · '+diagnostic;
     });
-    pet.add(model);
-    mixer=new THREE.AnimationMixer(model);
-    for(const clip of gltf.animations){
-      clipsByName[clip.name]=mixer.clipAction(clip);
-    }
-    const required=['Idle','Walk','Trot','Run','Sit','Bark'];
-    const missing=required.filter(name=>!findClip(name));
-    if(missing.length){
-      status.textContent='Chispa cargó, pero faltan clips: '+missing.join(', ');
-      console.error('NEXO PET: faltan animaciones esperadas',missing,Object.keys(clipsByName));
-    }else{
-      status.textContent='Chispa listo · 6 animaciones originales y esqueleto activo';
-      console.info('NEXO PET: Beagle GLB cargado con armature y clips originales',Object.keys(clipsByName));
-    }
-    modelReady=true;
-    playNamed('Idle',0);
-    if(active)startRenderLoop();
-  },progress=>{
-    if(progress&&progress.total>0){
-      const percent=Math.round(progress.loaded/progress.total*100);
-      status.textContent='Descargando modelo original… '+percent+'%';
-    }else if(progress&&progress.loaded>0){
-      status.textContent='Recibiendo modelo original… '+Math.round(progress.loaded/1024)+' KB';
-    }
-  },error=>{
-    const target=error&&error.target?error.target:null;
-    const details=[];
-    if(target&&Number.isFinite(target.status)&&target.status)details.push('HTTP '+target.status);
-    if(target&&target.responseURL)details.push('URL '+target.responseURL.split('?')[0]);
-    if(error&&error.name&&error.name!=='ProgressEvent')details.push(error.name);
-    if(error&&error.message)details.push(error.message);
-    if(!details.length&&error&&error.type)details.push('Evento '+error.type);
-    details.push(navigator.onLine?'red: conectada':'red: sin conexión');
-    const diagnostic=details.join(' · ').slice(0,220);
-    console.error('NEXO PET: fallo real al cargar GLB de Chispa.',{
-      diagnostic,error,
-      userAgent:navigator.userAgent,
-      pageOrigin:location.origin,
-      modelUrl:petModelUrl
-    });
-    pet.visible=false;
-    status.textContent='No se pudo cargar Chispa · '+diagnostic;
-  });
+  }
+  // Primero se conserva la carga que ya funciona. El GLB incluido solo se usa si falla.
+  loadPetModel(petModelUrl);
 
   let nextInteraction=8+Math.random()*5;
   let routeIndex=0,routePhase='walk',routePauseUntil=0;
