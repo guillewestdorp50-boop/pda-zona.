@@ -326,11 +326,15 @@ async function handleAudioRequest(request: Request) {
   return audioJson({ error: "Ruta de audio no encontrada." }, 404);
 }
 
+const NEXO_CORS_HEADERS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET,POST,OPTIONS",
+  "access-control-allow-headers": "Content-Type, Authorization, X-Nexo-Install-Id, apikey, x-client-info",
+  "cache-control": "no-store",
+};
+
 Deno.serve(async (request: Request) => {
-  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
-    "access-control-allow-origin":"*", "access-control-allow-methods":"GET,POST,OPTIONS",
-    "access-control-allow-headers":"Content-Type, Authorization, X-Nexo-Install-Id",
-  }});
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: NEXO_CORS_HEADERS });
   const headers = new Headers(request.headers);
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (forwarded) headers.set("CF-Connecting-IP", forwarded);
@@ -349,7 +353,7 @@ Deno.serve(async (request: Request) => {
   } catch (error) {
     console.error("NEXO Supabase Edge error", error);
     return new Response(JSON.stringify({ error: "Servicio NEXO temporalmente no disponible." }), {
-      status: 503, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store" },
+      status: 503, headers: { ...NEXO_CORS_HEADERS, "content-type":"application/json; charset=utf-8" },
     });
   }
 });
