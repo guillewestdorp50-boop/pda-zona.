@@ -364,6 +364,11 @@ export default {
     const requestStartedAt = Date.now();
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: JSON_HEADERS });
     const url = new URL(request.url);
+    // Compatibilidad: Supabase puede entregar la ruta con el prefijo de Edge Function.
+    // Normalizar acá también evita un 404 si el adaptador de index.ts no lo quitó.
+    const edgePrefix = "/functions/v1/nexo-api";
+    if (url.pathname === edgePrefix) url.pathname = "/";
+    else if (url.pathname.startsWith(edgePrefix + "/")) url.pathname = url.pathname.slice(edgePrefix.length);
     const isSimulationAuthorized = async installId => {
       if (!/^[0-9a-f-]{36}$/i.test(installId)) return false;
       try {
