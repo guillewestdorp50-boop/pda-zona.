@@ -1,4 +1,4 @@
-name: NEXO migration full validation # include preserved Windows 3D assets
+name: NEXO migration full validation # avoid Windows invalid trailing-dot checkout path
 
 on:
   push:
@@ -71,12 +71,14 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: nexo-src
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - name: Instalar dependencias Windows
-        working-directory: nexo-windows
+        working-directory: nexo-src/nexo-windows
         run: npm install --ignore-scripts
       - name: Verificar renderer Windows
-        working-directory: nexo-windows
+        working-directory: nexo-src/nexo-windows
         run: npm run check:renderer
