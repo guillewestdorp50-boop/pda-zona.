@@ -427,7 +427,7 @@ body.nexo-auth-locked #shell{visibility:hidden!important;pointer-events:none!imp
 <script>
 (()=>{const overlay=document.getElementById('nexoControlOverlay'),open=document.getElementById('controlOpenBtn'),close=document.getElementById('controlCloseBtn');if(!overlay||!open||!close)return;open.addEventListener('click',()=>{overlay.hidden=false;});close.addEventListener('click',()=>{overlay.hidden=true;});overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.hidden=true;});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!overlay.hidden)overlay.hidden=true;});})();
 </script>
-<script src="./nexo-api/browser-worker.js"></script>
+<script src="./nexo-api/browser-worker.js?v=1.0.233-ai-horde-local"></script>
 <script>
 const API_BASE='local://nexo';
 const messagesEl=document.getElementById('messages');

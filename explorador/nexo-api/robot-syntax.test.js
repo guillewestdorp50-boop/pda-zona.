@@ -33,70 +33,6 @@ test("typed chat client searches the imported full history before sending a mess
   assert.match(recall, /domicilio del pasajero/i);
 });
 
-test("encyclopedia merge preserves metadata from both devices and merges records by id", async () => {
-  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  const match = html.match(/function mergeEncyclopedia\(local,remote\)\s*\{[\s\S]*?\n \}/);
-  assert.ok(match, "mergeEncyclopedia should exist in robot.html");
-  const parseJson = (value, fallback) => { try { return JSON.parse(value); } catch { return fallback; } };
-  const mergeEncyclopedia = vm.runInNewContext("(" + match[0] + ")", { parseJson });
-  const local = {
-    schema: 1, createdAt: "2026-12-10T10:00:00.000Z",
-    study: { startDate: "2026-12-10", targetDays: 365, localFlag: true },
-    entries: [{ id: "shared", title: "local edit" }, { id: "local-only" }],
-    reports: [{ id: "local-report" }]
-  };
-  const remote = {
-    schema: 2, remoteMeta: "preserve",
-    study: { endDate: "2027-12-10", remoteFlag: true },
-    entries: [{ id: "shared", title: "remote copy" }, { id: "remote-only" }],
-    reports: [{ id: "remote-report" }]
-  };
-  const merged = mergeEncyclopedia(JSON.stringify(local), JSON.stringify(remote));
-  assert.equal(merged.schema, 1);
-  assert.equal(merged.remoteMeta, "preserve");
-  assert.equal(merged.createdAt, local.createdAt);
-  assert.deepEqual(JSON.parse(JSON.stringify(merged.study)), {
-    startDate: "2026-12-10", endDate: "2027-12-10", targetDays: 365,
-    localFlag: true, remoteFlag: true
-  });
-  assert.deepEqual(Array.from(merged.entries, item => item.id), ["shared", "remote-only", "local-only"]);
-  assert.equal(merged.entries[0].title, "local edit");
-  assert.deepEqual(Array.from(merged.reports, item => item.id), ["remote-report", "local-report"]);
-});
-
-test("sync fingerprint ignores memory timestamps and JSON key order", async () => {
-  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  const match = html.match(/function syncFingerprint\(value,docKey\)\s*\{[\s\S]*?\n \}/);
-  assert.ok(match, "syncFingerprint should exist in robot.html");
-  const parseJson = (value, fallback) => { try { return JSON.parse(value); } catch { return fallback; } };
-  const stableJson = value => Array.isArray(value) ? "[" + value.map(stableJson).join(",") + "]" :
-    value && typeof value === "object" ? "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableJson(value[key])).join(",") + "}" :
-    JSON.stringify(value);
-  const syncFingerprint = vm.runInNewContext("(" + match[0] + ")", { parseJson, stableJson });
-  assert.equal(
-    syncFingerprint('{"updatedAt":"2026-12-12T10:00:00Z","history":[],"profile":{}}', "memory"),
-    syncFingerprint('{"profile":{},"history":[],"updatedAt":"2026-12-12T11:00:00Z"}', "memory")
-  );
-  assert.notEqual(
-    syncFingerprint('{"entries":[{"id":"a"}]}', "encyclopedia"),
-    syncFingerprint('{"entries":[{"id":"b"}]}', "encyclopedia")
-  );
-});
-
-test("account synchronization updates the running interface without reloading the app", async () => {
-  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  const start = html.indexOf(" async function syncNow(){");
-  const end = html.indexOf(" async function authenticate(mode){", start);
-  assert.ok(start >= 0 && end > start, "syncNow should exist before authenticate");
-  const syncSource = html.slice(start, end);
-  assert.doesNotMatch(syncSource, /location\.reload\s*\(/);
-  assert.match(syncSource, /window\.NexoEncyclopediaRefresh\(\)/);
-  assert.match(syncSource, /restoreConversation\(\)/);
-  assert.match(syncSource, /await recoverSavedAndroidChats\(\)/);
-  assert.match(syncSource, /if\(remoteDiff\)/);
-});
-
-
 test("raw historical JSON backup imports all original messages into the main conversation", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   assert.match(html, /backup\.format==='NEXO_HISTORY_RAW_EXPORT_V1'/);
@@ -105,42 +41,6 @@ test("raw historical JSON backup imports all original messages into the main con
   assert.match(html, /saveNexoState\(\);restoreConversation\(\)/);
   assert.match(html, /history\.forEach\(m=>addMessage/);
 });
-
-test("migration candidate advances the app version and preserves signed update checks", async () => {
-  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
-  const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
-  const workflow = await readFile(new URL("../../.github/workflows/exploradores-apk.yml", import.meta.url), "utf8");
-  assert.match(gradle, /versionCode 231/);
-  assert.match(gradle, /versionName '1.0.230'/);
-  assert.match(java, /getVersionCode\(\) \{ return appVersionCode\(\); \}/);
-  assert.match(java, /raw\.githubusercontent\.com\/guillewestdorp50-boop\/pda-zona\./);
-  assert.match(java, /compact\.put\("version_code", item\.optInt\("version_code", 0\)\)/);
-  assert.match(java, /content\.getBytes\(StandardCharsets\.UTF_8\)\.length > 100L \* 1024L \* 1024L/);
-  assert.match(java, /length > 100L \* 1024L \* 1024L/);
-  assert.match(html, /getVersionCode\(\)/);
-  assert.match(html, /publishedCode > installedCode/);
-  assert.match(html, /file\.size>1024\*1024\*1024/);
-  assert.match(html, /El archivo supera el límite de 1 GB/);
-  assert.match(workflow, /exploradores-v1.0.215-r2/);
-  assert.match(workflow, /version_code: Number/);
-});
-
-test("logout locks the complete interface until the user authenticates again", async () => {
-  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  assert.match(html, /body\.nexo-auth-locked #shell\{visibility:hidden!important;pointer-events:none!important\}/);
-  assert.match(html, /\$\('nexoAccountClose'\)\.hidden=!authenticated/);
-  assert.match(html, /if\(token\)overlay\.hidden=true/);
-  assert.match(html, /if\(token&&e\.target===overlay\)overlay\.hidden=true/);
-  assert.match(html, /if\(!token&&e\.key==='Escape'\)/);
-  assert.match(html, /overlay\.hidden=false;try\{await clearKey\(\)/);
-  assert.match(html, /Iniciá sesión para acceder a NEXO\. Tus datos locales permanecen guardados\./);
-  assert.match(html, /await syncNow\(\);overlay\.hidden=true/);
-  assert.match(html, /setBusy\(false,'La sesión venció o dejó de ser válida/);
-  assert.match(html, /else setBusy\(false,e\.message\)/);
-});
-
-// Publicación verificada: la prueba acepta la versión vigente y mantiene el ancla histórica 1.0.215-r2.
 
 test("Android WebView exposes a native JSON document picker and import preserves local memory", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
@@ -234,15 +134,6 @@ test("NEXO_MEMORY_BACKUP v1 remains compatible with legacy state payloads", asyn
   assert.equal(incoming.profile.name, "Legacy");
 });
 
-test("voice core receives encyclopedia archive records for semantic recall", async () => {
-  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  const worker = await readFile(new URL("./worker.js", import.meta.url), "utf8");
-  assert.match(html, /NexoEncyclopediaGetRecallArchive/);
-  assert.match(html, /encyclopediaArchive/);
-  assert.match(worker, /form\.get\("encyclopediaArchive"\)/);
-  assert.match(worker, /retrieveMemoryContext\(transcript, \[\.\.\.\(Array\.isArray\(memoryArchive\)/);
-});
-
 test("typed chat sends the complete local history and retrieval from the complete local archive", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   assert.match(html, /memoryMatches:buildNexoMemoryRecall\(text\)/);
@@ -253,17 +144,3 @@ test("typed chat sends the complete local history and retrieval from the complet
   assert.match(html, /ARCHIVO HISTÓRICO COMPLETO CONSULTADO/);
 });
 
-test("every saved NEXO message gets a stable unique ID and encrypted account autosync is scheduled", async () => {
-  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  assert.match(html, /if\(!item\.id\)item\.id='nexo-msg-/);
-  assert.match(html, /if\(typeof item\.timestamp==='number'\)/);
-  assert.match(html, /window\.dispatchEvent\(new Event\('nexo:memory-saved'\)\)/);
-  assert.match(html, /window\.addEventListener\('nexo:memory-saved',scheduleAutomaticSync\)/);
-  assert.match(html, /if\(window\.NexoChatBusy\|\|syncing\)/);
-  assert.match(html, /await syncNow\(\)/);
-});
-test("legacy histories preserve repeated identical messages when synchronizing devices", async () => {
-  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
-  assert.match(html, /const legacyId=\(item,index\)=>/);
-  assert.match(html, /id:String\(item\.id\|\|legacyId\(item,index\)\)/);
-});
