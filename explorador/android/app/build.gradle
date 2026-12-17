@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 237
-        versionName '1.0.236'
+        versionCode 238
+        versionName '1.0.237'
     }
 
     signingConfigs {
@@ -99,4 +99,4 @@ dependencies {
 
 // Disparar compilación y publicación estable NEXO 1.0.234 [publish]
 
-// NEXO 1.0.236: respaldo visual de Chispa cuando el modelo 3D no está disponible. [publish]
+// NEXO 1.0.237: recuperar la Chispa 3D original y retirar el respaldo genérico. [publish]
