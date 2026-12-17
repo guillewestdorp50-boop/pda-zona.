@@ -86,3 +86,5 @@ dependencies {
 // Publicación autorizada de NEXO 1.0.230: respaldo cifrado automático. [publish]
 
 // Publicación autorizada NEXO 1.0.231 — migración Supabase. [publish]
+
+// Reintento explícito de compilación APK estable NEXO 1.0.231. [publish]
