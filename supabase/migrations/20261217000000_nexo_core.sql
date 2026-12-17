@@ -75,3 +75,83 @@ revoke all on public.nexo_users from anon, authenticated;
 revoke all on public.nexo_sessions from anon, authenticated;
 revoke all on public.nexo_sync_documents from anon, authenticated;
 revoke all on public.nexo_simulation_devices from anon, authenticated;
+
+
+-- Atomic account + session creation (matches the D1 batch behavior).
+create or replace function public.nexo_register_user_session(
+  p_id uuid,
+  p_email text,
+  p_password_salt text,
+  p_password_hash text,
+  p_encryption_salt text,
+  p_created_at bigint,
+  p_token_hash text,
+  p_expires_at bigint,
+  p_session_created_at bigint
+) returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.nexo_users
+    (id,email,password_salt,password_hash,encryption_salt,created_at)
+  values
+    (p_id,lower(p_email),p_password_salt,p_password_hash,p_encryption_salt,p_created_at);
+
+  insert into public.nexo_sessions
+    (token_hash,user_id,expires_at,created_at)
+  values
+    (p_token_hash,p_id,p_expires_at,p_session_created_at);
+end;
+$$;
+
+-- Revision-safe upsert. Equal revision with different content is a conflict;
+-- older revisions never overwrite newer documents.
+create or replace function public.nexo_upsert_sync_document(
+  p_user_id uuid,
+  p_document_key text,
+  p_iv text,
+  p_ciphertext text,
+  p_revision bigint,
+  p_updated_at bigint
+) returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  current_row public.nexo_sync_documents%rowtype;
+begin
+  select * into current_row
+  from public.nexo_sync_documents
+  where user_id = p_user_id and document_key = p_document_key
+  for update;
+
+  if found then
+    if current_row.revision > p_revision then
+      return 'conflict';
+    end if;
+    if current_row.revision = p_revision then
+      if current_row.iv <> p_iv or current_row.ciphertext <> p_ciphertext then
+        return 'conflict';
+      end if;
+      return 'saved';
+    end if;
+    update public.nexo_sync_documents
+      set iv=p_iv,ciphertext=p_ciphertext,revision=p_revision,updated_at=p_updated_at
+      where user_id=p_user_id and document_key=p_document_key;
+  else
+    insert into public.nexo_sync_documents
+      (user_id,document_key,iv,ciphertext,revision,updated_at)
+    values
+      (p_user_id,p_document_key,p_iv,p_ciphertext,p_revision,p_updated_at);
+  end if;
+  return 'saved';
+end;
+$$;
+
+revoke all on function public.nexo_register_user_session(uuid,text,text,text,text,bigint,text,bigint,bigint) from public, anon, authenticated;
+revoke all on function public.nexo_upsert_sync_document(uuid,text,text,text,bigint,bigint) from public, anon, authenticated;
+grant execute on function public.nexo_register_user_session(uuid,text,text,text,text,bigint,text,bigint,bigint) to service_role;
+grant execute on function public.nexo_upsert_sync_document(uuid,text,text,text,bigint,bigint) to service_role;
