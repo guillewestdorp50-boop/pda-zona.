@@ -1,6 +1,6 @@
 # NEXO — migración aislada a Supabase
 
-Esta rama es un entorno de migración. No cambia el backend de producción ni la rama `main`.
+Esta rama es un entorno de migración. No cambia el backend de producción ni la rama `main`.\n\n**Aislamiento obligatorio:** el repositorio ya contiene `supabase/` con migraciones de otros módulos PDA. NEXO vive exclusivamente en `supabase-nexo/`. Ejecutar comandos de Supabase siempre con `--workdir supabase-nexo`; nunca aplicar desde la carpeta `supabase/` ni desde la raíz.
 
 ## Estado
 
@@ -37,7 +37,7 @@ No guardar secretos en GitHub, archivos de configuración versionados, APK ni fr
 - Autorización de simulacro y entrega del modelo 3D de Chispa.
 - Límites de tamaño, errores, CORS y tiempos de espera.
 
-## Orden seguro de migración
+## Comandos de despliegue (solo después de conectar el proyecto de prueba)\n\n```bash\nsupabase --workdir supabase-nexo link --project-ref TU_PROJECT_REF\nsupabase --workdir supabase-nexo db push\nsupabase --workdir supabase-nexo functions deploy nexo-api\nsupabase --workdir supabase-nexo functions deploy nexo-vision\n```\n\n## Orden seguro de migración
 
 1. Ejecutar pruebas automatizadas y revisión de tipos.
 2. Crear un proyecto Supabase Free de prueba y aplicar la migración SQL allí.
