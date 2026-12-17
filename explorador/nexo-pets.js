@@ -23,6 +23,10 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     .nexo-pet-actions button{flex:1;border:1px solid #c99a5a;border-radius:9px;padding:10px;background:#4a3521;color:#ffe3b8;font:700 10px ui-monospace,monospace}
     .nexo-pet-actions button.secondary{border-color:#4a7890;background:#10283a;color:#bcecff}
     #nexoPetCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+    #nexoPetFallback{position:absolute;z-index:8;left:50%;bottom:14px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:8px 14px;border:1px solid #d6a96caa;border-radius:18px;background:#101f2bef;box-shadow:0 0 24px #d89a4444;color:#ffe3b8;font:700 10px ui-monospace,monospace;white-space:nowrap;pointer-events:none}
+    #nexoPetFallback.visible{display:flex}
+    #nexoPetFallback .dog{font-size:clamp(56px,17vw,82px);line-height:1;filter:drop-shadow(0 0 10px #d89a4477)}
+    #nexoPetFallback small{display:block;margin-top:4px;color:#a9c4d2;font:10px system-ui}
     .hero.pet-active .orbit{opacity:.34}
     @media(max-width:390px){#nexoPetsBtn{padding:7px 6px;font-size:8px}}
   `;
@@ -44,6 +48,11 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   </div>`;
   document.body.appendChild(panel);
 
+  const petFallback=document.createElement('div');
+  petFallback.id='nexoPetFallback';
+  petFallback.innerHTML='<span class="dog" aria-hidden="true">🐶</span><span>CHISPA<small>BEAGLE · COMPAÑERA</small></span>';
+  hero.appendChild(petFallback);
+
   const adopt=panel.querySelector('#nexoPetAdopt');
   const hide=panel.querySelector('#nexoPetHide');
   const status=panel.querySelector('#nexoPetStatus');
@@ -52,17 +61,18 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   panel.querySelector('#nexoPetClose').addEventListener('click',close);
   panel.addEventListener('click',e=>{if(e.target===panel)close();});
   let active=false;
+  let pet=null;
   try{active=localStorage.getItem('nexo.pet.chispa')==='1';}catch(_){}
   function syncPanel(){adopt.textContent=active?'✓ CHISPA ESTÁ CON NEXO':'SUMAR A CHISPA';hide.style.display=active?'block':'none';}
   adopt.addEventListener('click',()=>{
     active=true;try{localStorage.setItem('nexo.pet.chispa','1');}catch(_){}
-    pet.visible=true;hero.classList.add('pet-active');syncPanel();close();
+    if(pet)pet.visible=true;petFallback.classList.add('visible');hero.classList.add('pet-active');syncPanel();close();
     startRenderLoop();
     if(window.NexoMotion)window.NexoMotion.setGaze('front');
   });
   hide.addEventListener('click',()=>{
     active=false;try{localStorage.removeItem('nexo.pet.chispa');}catch(_){}
-    pet.visible=false;hero.classList.remove('pet-active');stopRenderLoop();syncPanel();close();
+    if(pet)pet.visible=false;petFallback.classList.remove('visible');hero.classList.remove('pet-active');stopRenderLoop();syncPanel();close();
   });
 
   // Chispa comparte escena, cámara, renderer y depth buffer con el NEXO original.
@@ -112,8 +122,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       }
       registerPetFrame=fn=>{standaloneUpdatePet=fn;};
     }catch(error){
-      status.textContent='No se pudo iniciar el espacio 3D de Chispa.';
-      console.error('NEXO PET: no se pudo iniciar el renderizador aislado.',error);
+      status.textContent='Chispa visible en modo seguro · 3D no disponible.';
+      if(active)petFallback.classList.add('visible');
+      console.error('NEXO PET: no se pudo iniciar el renderizador aislado; se muestra el respaldo visual.',error);
       return;
     }
   }
@@ -121,9 +132,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   // Chispa usa su GLB Beagle original: armature, pesos y clips del propio archivo.
   // No se crean huesos, no se resegmentan mallas y no se modifican vértices.
   // Modelo gratuito de Vinish.dev; licencia CC BY 4.0 (atribución al autor).
-  const pet=new THREE.Group();pet.position.set(-1.05,0,.28);pet.scale.setScalar(.66);scene.add(pet);
+  pet=new THREE.Group();pet.position.set(-1.05,0,.28);pet.scale.setScalar(.66);scene.add(pet);
   pet.visible=active;
-  if(active)hero.classList.add('pet-active');
+  if(active){hero.classList.add('pet-active');petFallback.classList.add('visible');}
   // URL versionada: fuerza la descarga del Beagle nuevo y evita reutilizar respuestas HTTP del cuerpo anterior.
   const petModelUrl='https://nexo-api-core.guillewestdorp50.workers.dev/api/pet-model?v=1.0.157';
   const petLoader=new GLTFLoader();
@@ -193,6 +204,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       console.info('NEXO PET: Beagle GLB cargado con armature y clips originales',Object.keys(clipsByName));
     }
     modelReady=true;
+    petFallback.classList.remove('visible');
     playNamed('Idle',0);
     if(active)startRenderLoop();
   },progress=>{
@@ -219,7 +231,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       modelUrl:petModelUrl
     });
     pet.visible=false;
-    status.textContent='No se pudo cargar Chispa · '+diagnostic;
+    if(active)petFallback.classList.add('visible');
+    status.textContent='Chispa visible en modo seguro · modelo 3D no disponible ('+diagnostic+')';
   });
 
   let nextInteraction=8+Math.random()*5;
@@ -299,8 +312,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     visibilityObserver.observe(hero);
   }
   window.NexoPet={
-    show:()=>{active=true;pet.visible=true;try{localStorage.setItem('nexo.pet.chispa','1');}catch(_){}hero.classList.add('pet-active');syncPanel();startRenderLoop();},
-    hide:()=>{active=false;pet.visible=false;try{localStorage.removeItem('nexo.pet.chispa');}catch(_){}hero.classList.remove('pet-active');syncPanel();stopRenderLoop();},
+    show:()=>{active=true;if(pet)pet.visible=true;petFallback.classList.add('visible');try{localStorage.setItem('nexo.pet.chispa','1');}catch(_){}hero.classList.add('pet-active');syncPanel();startRenderLoop();},
+    hide:()=>{active=false;if(pet)pet.visible=false;petFallback.classList.remove('visible');try{localStorage.removeItem('nexo.pet.chispa');}catch(_){}hero.classList.remove('pet-active');syncPanel();stopRenderLoop();},
     muteBarking:()=>setBarkMuted(true),
     enableBarking:()=>setBarkMuted(false),
     isBarkingMuted:()=>barkMuted
