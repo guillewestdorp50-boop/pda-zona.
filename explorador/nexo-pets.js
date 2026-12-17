@@ -66,8 +66,56 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
 
   // Chispa comparte escena, cámara, renderer y depth buffer con el NEXO original.
   const sharedScene=window.NexoScene;
-  if(!sharedScene){status.textContent='No se pudo inicializar la escena 3D compartida.';return;}
-  const {scene,camera,registerPetFrame}=sharedScene;
+  let scene,camera,registerPetFrame;
+  let standaloneRenderer=null,standaloneFrame=0,standaloneUpdatePet=null;
+  const standaloneClock=new THREE.Clock();
+  if(sharedScene){
+    ({scene,camera,registerPetFrame}=sharedScene);
+  }else{
+    // Fallback aislado de PETS: no depende de que NEXO exponga una escena compartida.
+    // Mantiene intactos el avatar, el chat y el renderizado original de NEXO.
+    try{
+      scene=new THREE.Scene();
+      camera=new THREE.PerspectiveCamera(34,1,.01,100);
+      camera.position.set(0,1.12,5.25);
+      standaloneRenderer=new THREE.WebGLRenderer({
+        alpha:true,
+        antialias:false,
+        powerPreference:'low-power',
+        failIfMajorPerformanceCaveat:false
+      });
+      standaloneRenderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+      standaloneRenderer.setClearColor(0x000000,0);
+      standaloneRenderer.domElement.id='nexoPetCanvas';
+      hero.insertBefore(standaloneRenderer.domElement,hero.querySelector('.hud'));
+      scene.add(new THREE.HemisphereLight(0xffffff,0x55402d,2.1));
+      const key=new THREE.DirectionalLight(0xffedda,2.2);
+      key.position.set(3,5,5);
+      scene.add(key);
+      const fill=new THREE.DirectionalLight(0x8bdcff,1.1);
+      fill.position.set(-4,2,2);
+      scene.add(fill);
+      const resizePetScene=()=>{
+        const rect=hero.getBoundingClientRect();
+        const width=Math.max(1,rect.width),height=Math.max(1,rect.height);
+        standaloneRenderer.setSize(width,height,false);
+        camera.aspect=width/height;
+        camera.updateProjectionMatrix();
+      };
+      resizePetScene();
+      if('ResizeObserver' in window){
+        const petResizeObserver=new ResizeObserver(resizePetScene);
+        petResizeObserver.observe(hero);
+      }else{
+        window.addEventListener('resize',resizePetScene,{passive:true});
+      }
+      registerPetFrame=fn=>{standaloneUpdatePet=fn;};
+    }catch(error){
+      status.textContent='No se pudo iniciar el espacio 3D de Chispa.';
+      console.error('NEXO PET: no se pudo iniciar el renderizador aislado.',error);
+      return;
+    }
+  }
 
   // Chispa usa su GLB Beagle original: armature, pesos y clips del propio archivo.
   // No se crean huesos, no se resegmentan mallas y no se modifican vértices.
@@ -145,6 +193,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     }
     modelReady=true;
     playNamed('Idle',0);
+    if(active)startRenderLoop();
   },progress=>{
     if(progress&&progress.total>0){
       const percent=Math.round(progress.loaded/progress.total*100);
@@ -186,8 +235,28 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     {x:.22,z:-.58,pause:1.0,action:'Idle'},
     {x:-.55,z:-.48,pause:1.3,action:'Idle'}
   ];
-  function startRenderLoop(){if(active&&modelReady)pet.visible=true;}
-  function stopRenderLoop(){pet.visible=false;}
+  function startRenderLoop(){
+    if(active&&modelReady)pet.visible=true;
+    if(!standaloneRenderer||standaloneFrame||!active||!modelReady||document.hidden)return;
+    standaloneClock.start();
+    const frame=()=>{
+      standaloneFrame=0;
+      if(!active||!modelReady||document.hidden)return;
+      const dt=Math.min(.05,standaloneClock.getDelta());
+      const t=standaloneClock.elapsedTime;
+      if(standaloneUpdatePet)standaloneUpdatePet(dt,t);
+      standaloneRenderer.render(scene,camera);
+      standaloneFrame=requestAnimationFrame(frame);
+    };
+    standaloneFrame=requestAnimationFrame(frame);
+  }
+  function stopRenderLoop(){
+    if(standaloneRenderer&&standaloneFrame){
+      cancelAnimationFrame(standaloneFrame);
+      standaloneFrame=0;
+    }
+    pet.visible=false;
+  }
   function updatePet(dt,t){
     if(!active||!heroVisible||document.hidden||!modelReady)return;
     const waypoint=route[routeIndex];
