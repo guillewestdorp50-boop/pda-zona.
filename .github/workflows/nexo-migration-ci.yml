@@ -8,6 +8,7 @@ on:
       - "explorador/**"
       - "nexo-windows/**"
       - "supabase/**"
+      - "scripts/**"
       - ".github/workflows/nexo-migration-ci.yml"
   pull_request:
     branches:
@@ -35,6 +36,8 @@ jobs:
       - name: Validar sintaxis del Worker original
         working-directory: explorador/nexo-api
         run: node --check worker.js
+      - name: Validar script de migración de datos
+        run: node --check scripts/migrate-nexo-d1-to-supabase.mjs
       - name: Configurar Deno
         uses: denoland/setup-deno@v2
         with:
