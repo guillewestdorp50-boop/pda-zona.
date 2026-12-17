@@ -1,4 +1,4 @@
-name: NEXO migration full validation # avoid Windows invalid trailing-dot checkout path
+name: NEXO migration full validation # validate Windows renderer on Linux due trailing-dot repo name
 
 on:
   push:
@@ -68,16 +68,14 @@ jobs:
         run: gradle --no-daemon --build-cache --console=plain :app:assembleDebug
 
   windows-check:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: nexo-src
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - name: Instalar dependencias Windows
-        working-directory: nexo-src/nexo-windows
+        working-directory: nexo-windows
         run: npm install --ignore-scripts
       - name: Verificar renderer Windows
         working-directory: nexo-src/nexo-windows
