@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 241
-        versionName '1.0.240'
+        versionCode 242
+        versionName '1.0.241'
     }
 
     signingConfigs {
@@ -183,3 +183,5 @@ dependencies {
 
 // NEXO 1.0.239: árbol navideño 3D, regalos y destellos animados en capa independiente. [publish]
 // NEXO 1.0.240: usar el árbol navideño original subido por WEST; chat y memoria intactos. [publish]
+
+// NEXO 1.0.241: cargar directamente el GLB navideño original empaquetado; chat intacto. [publish]
