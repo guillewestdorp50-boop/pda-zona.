@@ -427,8 +427,9 @@ body.nexo-auth-locked #shell{visibility:hidden!important;pointer-events:none!imp
 <script>
 (()=>{const overlay=document.getElementById('nexoControlOverlay'),open=document.getElementById('controlOpenBtn'),close=document.getElementById('controlCloseBtn');if(!overlay||!open||!close)return;open.addEventListener('click',()=>{overlay.hidden=false;});close.addEventListener('click',()=>{overlay.hidden=true;});overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.hidden=true;});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!overlay.hidden)overlay.hidden=true;});})();
 </script>
+<script src="./nexo-api/browser-worker.js"></script>
 <script>
-const API_BASE='https://lsmdoiliknuewdwgonmi.supabase.co/functions/v1/nexo-api';
+const API_BASE='local://nexo';
 const messagesEl=document.getElementById('messages');
 const isMessageTextTarget=target=>!!(target&&target.closest('.msg')&&!target.closest('button,input,img,svg,video,audio'));
 ['contextmenu','selectstart','copy','cut','paste'].forEach(type=>messagesEl.addEventListener(type,event=>{if(isMessageTextTarget(event.target))event.preventDefault();},true));
@@ -910,7 +911,7 @@ async function updateLongTermMemory(){
  if(memoryUpdateRunning||history.length-memoryMessageCount<10)return;
  memoryUpdateRunning=true;
  try{
-  const response=await fetch(API_BASE+'/api/memory',{
+  const response=await window.NexoLocalApi.request('/api/memory',{
    method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({messages:history.slice(-24).map(m=>({role:m.role,content:String(m.content||'').slice(0,700)})),currentMemory:memorySummary,profile})
   });
@@ -923,7 +924,7 @@ async function updateLongTermMemory(){
 }
 async function checkCore(){
  try{
-  const r=await fetch(API_BASE+'/health',{cache:'no-store'});
+  const r=await window.NexoLocalApi.request('/health',{cache:'no-store'});
   const d=await r.json();
   if(d.ok&&d.aiConfigured){connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='LISTO';}
   else{connection.textContent='NÚCLEO IA · FALTA CONFIGURAR';}
@@ -1102,7 +1103,7 @@ async function sendToNexo(text){
    history.push({role:"user",content:text},{role:"assistant",content:reply});saveNexoState();addMessage(reply,"bot");return;
   }
   try{
-   const check=await fetch(API_BASE+"/api/device-authorized",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({installId}),cache:"no-store"});
+   const check=await window.NexoLocalApi.request("/api/device-authorized",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({installId}),cache:"no-store"});
    const auth=await check.json().catch(()=>({}));
    if(!check.ok||auth.authorized!==true)throw new Error("Este teléfono no está autorizado para el simulacro privado.");
    const enabling=command==="simulacro";
@@ -1145,7 +1146,7 @@ async function sendToNexo(text){
  pendingConversationFile='';history.push({role:'user',content:text});saveNexoState();pendingConversationFile=saveConversationFile(text,'');
  try{
   const requestStartedAt=performance.now();
-  const response=await fetch(API_BASE+'/api/chat',{
+  const response=await window.NexoLocalApi.request('/api/chat',{
    method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({messages:history.map(m=>({role:m.role,content:String(m.content||"")})),profile,memorySummary,memoryMatches:buildNexoMemoryRecall(text),pet:getActivePetContext(),petActionRequest:chispaAction,activeTvApp:(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})(),simulationMode:(()=>{try{return localStorage.getItem("nexo.simulacro.enabled")==="1";}catch(e){return false;}})(),installId:(()=>{try{return window.AndroidApp&&typeof window.AndroidApp.getInstallId==="function"?String(window.AndroidApp.getInstallId()):"";}catch(e){return "";}})(),controlAvailable:isNexoTvControlReady(),controlCapabilities:getNexoControlCapabilities(),controlVolume:getNexoControlVolumeInfo()})
   });
@@ -1280,7 +1281,7 @@ async function sendVoiceMessage(blob){
   const requestStartedAt=performance.now();
   const form=new FormData();form.append('audio',blob,'mensaje-voz.'+(blob.type.includes('mp4')?'m4a':'webm'));form.append('installId',installId);
   form.append('messages',JSON.stringify(history));form.append('memoryArchive',JSON.stringify(history.map(item=>({role:item.role,content:String(item.content||'')}))));form.append('encyclopediaArchive',JSON.stringify(typeof window.NexoEncyclopediaGetRecallArchive==='function'?window.NexoEncyclopediaGetRecallArchive():[]));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));form.append('controlAvailable',String(isNexoTvControlReady()));form.append('controlCapabilities',JSON.stringify(getNexoControlCapabilities()));form.append('controlVolume',JSON.stringify(getNexoControlVolumeInfo()));form.append('activeTvApp',(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})());
-  const response=await fetch(API_BASE+'/api/voice',{method:'POST',body:form});
+  const response=await window.NexoLocalApi.request('/api/voice',{method:'POST',body:form});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'No se pudo procesar el audio.');
   if(data.controlCommand==="mute_chispa"||data.controlCommand==="unmute_chispa"){
@@ -1757,147 +1758,12 @@ setTimeout(() => checkNexoUpdate(false), 5000);
 </div>
 <script id="nexoAccountScript">
 (()=>{
- const $=id=>document.getElementById(id),overlay=$('nexoAccountOverlay'),status=$('nexoAccountStatus'),emailLabel=$('nexoAccountEmail');
- if(!overlay||!$('accountBtn'))return;
- const TOKEN_KEY='nexo.account.token.v1',EMAIL_KEY='nexo.account.email.v1',API=API_BASE;
- let token=localStorage.getItem(TOKEN_KEY)||'',email=localStorage.getItem(EMAIL_KEY)||'',busy=false,syncing=false,autoSyncTimer=null;
- const encode=bytes=>{let s='';for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
- const decode=value=>{const s=String(value).replace(/-/g,'+').replace(/_/g,'/'),p=s+'='.repeat((4-s.length%4)%4),raw=atob(p);return Uint8Array.from(raw,c=>c.charCodeAt(0));};
- function accountDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open('nexo-account-v1',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('keys'))req.result.createObjectStore('keys');};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
- async function storeKey(key){const db=await accountDb();return new Promise((resolve,reject)=>{const tx=db.transaction('keys','readwrite');tx.objectStore('keys').put(key,'account-aes');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
- async function readKey(){const db=await accountDb();return new Promise((resolve,reject)=>{const tx=db.transaction('keys','readonly'),q=tx.objectStore('keys').get('account-aes');q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error);});}
- async function clearKey(){const db=await accountDb();return new Promise((resolve,reject)=>{const tx=db.transaction('keys','readwrite');tx.objectStore('keys').delete('account-aes');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
- async function deriveKey(password,salt){const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:decode(salt),iterations:250000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
- async function request(path,options={}){const headers={'Content-Type':'application/json',...(options.headers||{})};if(token)headers.Authorization='Bearer '+token;const response=await fetch(API+path,{...options,headers}),data=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(data.error||'No se pudo completar la solicitud.');error.status=response.status;throw error;}return data;}
- function setBusy(value,message){busy=value;['nexoAccountLogin','nexoAccountRegister','nexoAccountSync','nexoAccountLogout'].forEach(id=>{if($(id))$(id).disabled=value;});if(message)status.textContent=message;}
- function render(){const authenticated=!!token;emailLabel.textContent=authenticated?'SESIÓN ACTIVA · '+email:'';$('nexoAccountMail').hidden=authenticated;$('nexoAccountPass').hidden=authenticated;$('nexoAccountLogin').hidden=authenticated;$('nexoAccountRegister').hidden=authenticated;$('nexoAccountSync').hidden=!authenticated;$('nexoAccountLogout').hidden=!authenticated;$('nexoAccountClose').hidden=!authenticated;$('accountBtn').textContent=authenticated?'CUENTA · '+email.split('@')[0].slice(0,10):'INICIAR SESIÓN';document.body.classList.toggle('nexo-auth-locked',!authenticated);if(!authenticated)overlay.hidden=false;}
- async function encryptText(key,text){const iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));return {iv:encode(iv),ciphertext:encode(new Uint8Array(cipher))};}
- async function decryptText(key,doc){const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(doc.iv)},key,decode(doc.ciphertext));return new TextDecoder().decode(plain);}
- function parseJson(value,fallback){try{return JSON.parse(value);}catch{return fallback;}}
- function stableJson(value){if(Array.isArray(value))return '['+value.map(stableJson).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+stableJson(value[key])).join(',')+'}';return JSON.stringify(value);}
- function mergeMemory(local,remote){
-  const a=parseJson(local,{}),b=parseJson(remote,{});
-  const legacyId=(item,index)=>'legacy-'+index+'-'+String(item.role||'')+'-'+String(item.timestamp||item.createdAt||'')+'-'+String(item.content||'').slice(0,48);
-  const rows=[
-   ...(Array.isArray(b.history)?b.history:[]).filter(item=>item&&typeof item==='object').map((item,index)=>({...item,id:String(item.id||legacyId(item,index))})),
-   ...(Array.isArray(a.history)?a.history:[]).filter(item=>item&&typeof item==='object').map((item,index)=>({...item,id:String(item.id||legacyId(item,index))}))
-  ],seen=new Set(),history=[];
-  for(const item of rows){const id=String(item.id);if(seen.has(id))continue;seen.add(id);history.push(item);}
-  history.sort((x,y)=>{const a=Date.parse(x.timestamp||x.createdAt||'')||0,b=Date.parse(y.timestamp||y.createdAt||'')||0;return a-b;});
-  const marker='\n\n[MEMORIA SINCRONIZADA]\n\n';
-  const summaries=[b.memorySummary,a.memorySummary].filter(x=>typeof x==='string'&&x.trim()).flatMap(x=>x.split(marker)).map(x=>x.trim()).filter(Boolean);
-  const summary=[...new Set(summaries)].join(marker).slice(-9000);
-  const dates=[a.updatedAt,b.updatedAt].filter(x=>typeof x==='string'&&x.trim()).sort((x,y)=>(Date.parse(x)||0)-(Date.parse(y)||0));
-  const updatedAt=dates[dates.length-1]||new Date().toISOString();
-  return {...b,...a,profile:{...(b.profile||{}),...(a.profile||{})},history:history,memorySummary:summary,memoryMessageCount:Math.max(Number(a.memoryMessageCount)||0,Number(b.memoryMessageCount)||0),updatedAt};
- }
- function mergeEncyclopedia(local,remote){
-  const a=parseJson(local,{entries:[],reports:[]}),b=parseJson(remote,{entries:[],reports:[]});
-  const merge=(left,right)=>{const map=new Map();for(const x of [...(Array.isArray(left)?left:[]),...(Array.isArray(right)?right:[])])if(x&&x.id)map.set(String(x.id),x);return [...map.values()];};
-  return {
-   ...b,...a,
-   format:'NEXO_ENCYCLOPEDIA_V1',
-   study:{...(b.study&&typeof b.study==='object'?b.study:{}),...(a.study&&typeof a.study==='object'?a.study:{})},
-   entries:merge(b.entries,a.entries),
-   reports:merge(b.reports,a.reports)
-  };
-  window.NexoEncyclopediaGetRecallArchive=function(){
-   return [
-    ...data.entries.map(x=>({kind:'REGISTRO',date:x.date,title:x.title,category:x.category,fact:x.fact,response:x.response,interpretation:x.interpretation,source:x.source})),
-    ...data.reports.map(x=>({kind:'INFORME',date:x.createdAt,title:x.title,summary:x.summary,facts:x.facts}))
-   ];
-  };
- }
- function syncFingerprint(value,docKey){
-  const parsed=parseJson(value,{});
-  if(docKey==='memory'&&parsed&&typeof parsed==='object')delete parsed.updatedAt;
-  return stableJson(parsed);
- }
- async function makeDocuments(){
-  const memory=localStorage.getItem('nexo.memory.v1')||JSON.stringify({history:[],profile:{},memorySummary:''});
-  const encyclopedia=localStorage.getItem('nexo.encyclopedia.v1')||JSON.stringify({format:'NEXO_ENCYCLOPEDIA_V1',entries:[],reports:[]});
-  const settings=JSON.stringify({chispaActive:localStorage.getItem('nexo.pet.chispa')===null?null:localStorage.getItem('nexo.pet.chispa')==='1',chispaBarkMuted:localStorage.getItem('nexo.pet.chispa.barkMuted')===null?null:localStorage.getItem('nexo.pet.chispa.barkMuted')==='1'});
-  return [['memory',memory],['encyclopedia',encyclopedia],['settings',settings]].map(([key,value])=>({key,value}));
- }
- async function syncNow(){
-  if(syncing)return;
-  syncing=true;
-  try{
-  if(!token)throw new Error('Primero iniciá sesión.');
-  const key=await readKey();if(!key)throw new Error('Por seguridad, iniciá sesión otra vez en este dispositivo para habilitar el cifrado.');
-  setBusy(true,'Comparando datos locales con la cuenta…');
-  const remote=await request('/api/sync',{method:'GET'}),remoteMap=new Map((remote.documents||[]).map(x=>[x.document_key,x]));
-  const locals=await makeDocuments(),uploads=[];let localChanged=false;
-  for(const local of locals){
-   const docKey=local.key,server=remoteMap.get(docKey),revKey='nexo.sync.revision.'+docKey;
-   let merged=local.value,remoteValue=null;
-   if(server){try{remoteValue=await decryptText(key,server);}catch{throw new Error('No se pudo descifrar '+docKey+'. No se modificó ningún dato local.');}}
-   if(docKey==='memory'&&remoteValue!==null)merged=JSON.stringify(mergeMemory(local.value,remoteValue));
-   else if(docKey==='encyclopedia'&&remoteValue!==null)merged=JSON.stringify(mergeEncyclopedia(local.value,remoteValue));
-   else if(docKey==='settings'&&remoteValue!==null){const l=parseJson(local.value,{}),r=parseJson(remoteValue,{});merged=JSON.stringify({chispaActive:l.chispaActive===null?r.chispaActive:l.chispaActive,chispaBarkMuted:l.chispaBarkMuted===null?r.chispaBarkMuted:l.chispaBarkMuted});}
-   const localDiff=syncFingerprint(merged,docKey)!==syncFingerprint(local.value,docKey);
-   if(remoteValue!==null&&localDiff){
-    const storageKey=docKey==='memory'?'nexo.memory.v1':docKey==='encyclopedia'?'nexo.encyclopedia.v1':'nexo.sync.settings.v1';
-    localStorage.setItem(storageKey,merged);
-    if(docKey==='settings'){const value=parseJson(merged,{});if(value.chispaActive!==null&&value.chispaActive!==undefined)localStorage.setItem('nexo.pet.chispa',value.chispaActive?'1':'0');if(value.chispaBarkMuted!==null&&value.chispaBarkMuted!==undefined)localStorage.setItem('nexo.pet.chispa.barkMuted',value.chispaBarkMuted?'1':'0');}
-    localChanged=true;
-   }
-   const remoteDiff=remoteValue===null||syncFingerprint(merged,docKey)!==syncFingerprint(remoteValue,docKey);
-   if(remoteDiff){
-    const revision=Math.max(Number(localStorage.getItem(revKey))||0,Number(server?.revision)||0)+1;
-    const encrypted=await encryptText(key,merged);
-    uploads.push({key:docKey,iv:encrypted.iv,ciphertext:encrypted.ciphertext,revision});
-    localStorage.setItem(revKey,String(revision));
-   }
-  }
-  for(const doc of uploads){const result=await request('/api/sync',{method:'POST',body:JSON.stringify({documents:[doc]})});if(result.conflicts?.length)throw new Error('Se detectaron cambios simultáneos en: '+result.conflicts.join(', ')+'. Los datos locales se conservaron.');}
-  if(localChanged){
-   const mergedMemory=parseJson(localStorage.getItem('nexo.memory.v1')||'{}',{});
-   if(Array.isArray(mergedMemory.history)){
-    history.splice(0,history.length,...mergedMemory.history);
-    if(mergedMemory.profile&&typeof mergedMemory.profile==='object')Object.assign(profile,mergedMemory.profile);
-    memorySummary=typeof mergedMemory.memorySummary==='string'?mergedMemory.memorySummary:memorySummary;
-    memoryMessageCount=Number(mergedMemory.memoryMessageCount)||memoryMessageCount;
-    restoreConversation();
-   }
-   if(typeof window.NexoEncyclopediaRefresh==='function')window.NexoEncyclopediaRefresh();
-  }
-  if(window.AndroidApp&&typeof window.AndroidApp.readSavedConversationFiles==='function'){
-   window.NexoSyncApplying=true;
-   try{await recoverSavedAndroidChats();}finally{window.NexoSyncApplying=false;}
-  }
-  setBusy(false,uploads.length
-   ?'Sincronización completada. Memoria, conversaciones y enciclopedia combinadas sin reiniciar NEXO.'
-   :'Sin cambios nuevos. Los datos ya estaban sincronizados; NEXO continúa sin reiniciarse.');
-  }finally{syncing=false;}
- }
- function scheduleAutomaticSync(){
-  if(!token||window.NexoSyncApplying)return;
-  if(autoSyncTimer)clearTimeout(autoSyncTimer);
-  autoSyncTimer=setTimeout(async()=>{
-   if(window.NexoChatBusy||syncing){scheduleAutomaticSync();return;}
-   try{await syncNow();}
-   catch(error){setBusy(false,'No se pudo completar el respaldo cifrado. La memoria local sigue guardada; se reintentará al próximo mensaje o inicio de NEXO. '+(error.message||''));}
-  },1500);
- }
- window.addEventListener('nexo:memory-saved',scheduleAutomaticSync);
- async function authenticate(mode){
-  const mail=$('nexoAccountMail').value.trim().toLowerCase(),password=$('nexoAccountPass').value;
-  if(!mail||!password){status.textContent='Completá correo y contraseña.';return;}
-  setBusy(true,mode==='register'?'Creando cuenta segura…':'Iniciando sesión…');
-  try{const data=await request('/api/auth/'+mode,{method:'POST',body:JSON.stringify({email:mail,password})});token=data.token;email=data.email;localStorage.setItem(TOKEN_KEY,token);localStorage.setItem(EMAIL_KEY,email);await storeKey(await deriveKey(password,data.encryptionSalt));$('nexoAccountPass').value='';render();await syncNow();overlay.hidden=true;}
-  catch(error){setBusy(false,error.message||'No se pudo iniciar sesión.');}
- }
- $('accountBtn').addEventListener('click',()=>{render();overlay.hidden=false;});
- $('nexoAccountClose').addEventListener('click',()=>{if(token)overlay.hidden=true;});
- overlay.addEventListener('click',e=>{if(token&&e.target===overlay)overlay.hidden=true;});
- document.addEventListener('keydown',e=>{if(!token&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();}});
- $('nexoAccountLogin').addEventListener('click',()=>authenticate('login'));
- $('nexoAccountRegister').addEventListener('click',()=>authenticate('register'));
- $('nexoAccountSync').addEventListener('click',async()=>{try{await syncNow();}catch(e){setBusy(false,e.message);}});
- $('nexoAccountLogout').addEventListener('click',async()=>{setBusy(true,'Cerrando sesión…');let revokeError=null,keyError=null;try{await request('/api/auth/logout',{method:'POST',body:'{}'});}catch(error){revokeError=error;}token='';email='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(EMAIL_KEY);render();overlay.hidden=false;try{await clearKey();}catch(error){keyError=error;}setBusy(false,keyError?'Sesión cerrada en este dispositivo. No se pudo retirar la clave de cifrado local; no cierres ni compartas este dispositivo hasta volver a iniciar sesión.':revokeError?'Acceso local bloqueado y datos conservados. No se pudo confirmar la revocación remota; conectate e iniciá sesión nuevamente.':'Sesión cerrada. La interfaz quedó bloqueada y tus datos locales permanecen intactos.');});
- render();
- if(token){readKey().then(key=>{if(key)syncNow().catch(async e=>{if(e.status===401){token='';email='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(EMAIL_KEY);try{await clearKey();}catch(_){}render();setBusy(false,'La sesión venció o dejó de ser válida. Iniciá sesión para volver a entrar.');}else setBusy(false,e.message);});else{token='';email='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(EMAIL_KEY);render();status.textContent='Iniciá sesión otra vez en este dispositivo para recuperar la clave de cifrado.';}}).catch(error=>{token='';email='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(EMAIL_KEY);render();status.textContent='No se pudo comprobar la clave local. Iniciá sesión nuevamente para proteger el acceso.';});}else{overlay.hidden=false;status.textContent='Iniciá sesión para acceder a NEXO. Tus datos locales permanecen guardados.';}
+ const overlay=document.getElementById('nexoAccountOverlay');
+ if(overlay)overlay.hidden=true;
+ document.body.classList.remove('nexo-auth-locked');
+ const button=document.getElementById('accountBtn');
+ if(button){button.textContent='MODO LOCAL';button.title='NEXO funciona sin iniciar sesión. La memoria permanece en este dispositivo.';button.addEventListener('click',()=>{const status=document.getElementById('nexoAccountStatus');if(status)status.textContent='MODO LOCAL ACTIVO · No se requiere cuenta. Memoria, historial y enciclopedia permanecen en este dispositivo.';});}
+ window.NexoAccount={syncAudioNow:async()=>({localOnly:true}),uploadAudioIfEnabled:async()=>false,downloadAudio:async()=>null,isAuthenticated:()=>false};
 })();
 </script>
 

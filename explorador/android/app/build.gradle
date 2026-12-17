@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 232
-        versionName '1.0.231'
+        versionCode 233
+        versionName '1.0.232'
     }
 
     signingConfigs {
@@ -64,6 +64,7 @@ tasks.register('copyExplorerAssets', Copy) {
     from("$rootDir/../robot.html") { rename { "robot.html" } }
     from("$rootDir/../nexo-motion.js")
     from("$rootDir/../nexo-pets.js")
+    from("$rootDir/../nexo-api/browser-worker.js") { into "nexo-api" }
     from("$rootDir/../three.min.js")
     // CONTROL se empaqueta dentro de assets/control para que WebViewAssetLoader lo sirva localmente.
     from("$rootDir/../control") { into "control" }
@@ -88,3 +89,5 @@ dependencies {
 // Publicación autorizada NEXO 1.0.231 — migración Supabase. [publish]
 
 // Reintento explícito de compilación APK estable NEXO 1.0.231. [publish]
+
+// NEXO 1.0.232: chat local directo a AI Horde, sin login ni backend Supabase/Cloudflare. [publish]
