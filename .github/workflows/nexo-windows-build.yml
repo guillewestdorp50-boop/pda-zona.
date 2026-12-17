@@ -1,4 +1,5 @@
 name: NEXO Windows
+# Validación de cierre: renderer local sin servicios de terceros.
 
 on:
   workflow_dispatch:
