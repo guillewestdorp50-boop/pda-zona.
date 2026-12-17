@@ -3,8 +3,8 @@ import worker from "./worker.js";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-let supabase: ReturnType<typeof createClient> | null = null;
-function getSupabase() {
+let supabase: any = null;
+function getSupabase(): any {
   if (!supabaseUrl || !serviceRoleKey) throw new Error("Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY");
   if (!supabase) {
     supabase = createClient(supabaseUrl, serviceRoleKey, {
