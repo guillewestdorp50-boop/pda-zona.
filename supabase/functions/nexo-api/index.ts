@@ -12,9 +12,10 @@ function normalizeSql(sql: string) { return sql.replace(/\s+/g, " ").trim().toLo
 
 class D1Compat {
   prepare(sql: string) {
-    const statement: BoundStatement = { sql, args: [] };
-    return {
-      bind(...args: unknown[]) { statement.args = args; return this; },
+    const statement: BoundStatement & { bind: (...args: unknown[]) => any } = {
+      sql, args: [], bind(...args: unknown[]) { this.args = args; return this; },
+    };
+    return Object.assign(statement, {
       async first() {
         const q = normalizeSql(statement.sql);
         if (q.startsWith("select id,email,password_salt,password_hash,encryption_salt from nexo_users where email")) {
@@ -77,7 +78,7 @@ class D1Compat {
         }
         throw new Error("Escritura D1 no adaptada: " + q.slice(0, 160));
       },
-    };
+    });
   }
   async batch(statements: BoundStatement[]) {
     const user = statements.find(s => normalizeSql(s.sql).startsWith("insert into nexo_users"));
