@@ -1,6 +1,12 @@
 name: NEXO Supabase Deploy
 
 on:
+  push:
+    branches:
+      - nexo-migracion-supabase-llama-completa
+    paths:
+      - 'supabase-nexo/supabase/**'
+      - '.github/workflows/nexo-supabase-deploy.yml'
   workflow_dispatch:
     inputs:
       apply_schema:
@@ -35,8 +41,10 @@ jobs:
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN GitHub secret"; exit 1; }
           supabase link --workdir supabase-nexo --project-ref lsmdoiliknuewdwgonmi --password "$SUPABASE_DB_PASSWORD"
 
+      # Push automático: despliega funciones, pero nunca ejecuta migraciones de base de datos.
+      # El esquema queda reservado al disparo manual explícito.
       - name: Apply NEXO database schema
-        if: inputs.apply_schema
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply_schema }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
