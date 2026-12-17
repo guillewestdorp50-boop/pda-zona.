@@ -1,16 +1,16 @@
-name: NEXO migration backend tests # re-run after isolating UI tests
+name: NEXO migration full-stack validation
 
 on:
   push:
     branches:
-      - nexo-migracion-supabase-llama
+      - nexo-migracion-supabase-llama-completa
     paths:
       - "explorador/nexo-api/**"
       - "supabase/**"
       - ".github/workflows/nexo-migration-tests.yml"
   pull_request:
     branches:
-      - nexo-migracion-supabase-llama
+      - nexo-migracion-supabase-llama-completa
     paths:
       - "explorador/nexo-api/**"
       - "supabase/**"
