@@ -1,4 +1,4 @@
-name: NEXO migration full validation
+name: NEXO migration full validation # include preserved Windows 3D assets
 
 on:
   push:
