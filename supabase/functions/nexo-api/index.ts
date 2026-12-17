@@ -141,9 +141,10 @@ async function generateWithHorde(input: Record<string, unknown>) {
   const rank = (name: string) => {
     const n = name.toLowerCase();
     if (n.includes("llama-3.1-8b") || n.includes("llama-3.3-70b")) return 0;
-    if (n.includes("llama-3.2-3b-instruct")) return 1;
-    if (n.includes("l3-8b")) return 2;
-    return 3;
+    if (n.includes("l3-8b-stheno-v3.2")) return 1;
+    if (n.includes("llama-3.2-3b-instruct")) return 2;
+    if (n.includes("l3-8b")) return 3;
+    return 4;
   };
   candidates.sort((a: any,b: any) =>
     rank(String(a.id)) - rank(String(b.id)) ||
@@ -151,13 +152,16 @@ async function generateWithHorde(input: Record<string, unknown>) {
     Number(a.x_horde?.queued ?? 0) - Number(b.x_horde?.queued ?? 0)
   );
   const messages = Array.isArray(input.messages) ? input.messages : [];
-  const maxTokens = Math.max(64, Math.min(900, Number(input.max_tokens ?? 650)));
+  const selected = candidates[0];
+  const providerMax = Number(selected.top_provider?.max_completion_tokens ?? 512);
+  const requestedMax = Number(input.max_tokens ?? 650);
+  const maxTokens = Math.max(32, Math.min(900, providerMax, requestedMax));
   const response = await fetch(base + "/chat/completions", {
     method: "POST",
     headers,
     signal: AbortSignal.timeout(110_000),
     body: JSON.stringify({
-      model: candidates[0].id,
+      model: selected.id,
       messages,
       max_tokens: maxTokens,
       temperature: Number(input.temperature ?? 0.7),
