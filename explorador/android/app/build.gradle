@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 233
-        versionName '1.0.232'
+        versionCode 234
+        versionName '1.0.233'
     }
 
     signingConfigs {
@@ -90,7 +90,7 @@ dependencies {
 
 // Reintento explícito de compilación APK estable NEXO 1.0.231. [publish]
 
-// NEXO 1.0.232: chat local directo a AI Horde, sin login ni backend Supabase/Cloudflare. [publish]
+// NEXO 1.0.233: AI Horde exclusivo; motor local renovado y contexto limitado. [publish]
 
 // Publicación estable autorizada NEXO 1.0.232 — modo local sin inicio de sesión, Supabase ni Cloudflare. [publish]
 // Confirmación de release estable 1.0.232.
