@@ -527,7 +527,7 @@ async function saveAudioLocally(id,blob,skipRemote=false,savedAt=Date.now()){
   tx.oncomplete=()=>{
    resolve(true);
    if(!skipRemote&&window.NexoAccount&&typeof window.NexoAccount.uploadAudioIfEnabled==='function'){
-    window.NexoAccount.uploadAudioIfEnabled(id,blob).catch(()=>{});
+    window.NexoAccount.uploadAudioIfEnabled(id,blob,Number(savedAt)||Date.now()).catch(()=>{});
    }
   };
   tx.onerror=()=>reject(tx.error||new Error('No se pudo conservar el audio en este teléfono.'));
