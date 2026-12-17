@@ -1,0 +1,56 @@
+# NEXO — migración aislada a Supabase
+
+Esta rama es un entorno de migración. No cambia el backend de producción ni la rama `main`.
+
+## Estado
+
+- Núcleo original recuperado desde `exploradores-robot-lab` y conservado en `supabase/functions/nexo-api/worker.js`.
+- Adaptador de ejecución Supabase en `supabase/functions/nexo-api/index.ts`.
+- Esquema Postgres en `supabase/migrations/20261217000000_nexo_core.sql`.
+- Se mantienen los endpoints y contratos HTTP del Worker original.
+- Se preservan los IDs UUID, PBKDF2 salts/hashes, encryption_salt, hashes de sesión, expiraciones y documentos cifrados opacos.
+- No se importaron datos de usuarios ni se ejecutó ninguna migración contra una instancia Supabase real.
+- No se desplegó la Edge Function.
+
+## Servicios de inferencia previstos (sin pago obligatorio)
+
+- Texto: AI Horde, seleccionando dinámicamente un worker Llama disponible. Acceso anónimo con la clave pública documentada; la cola es comunitaria y la prioridad anónima es baja. La disponibilidad y latencia dependen de los workers conectados.
+- Voz: Groq Whisper Large v3 Turbo mediante `GROQ_API_KEY`. La clave se guarda como secreto de Edge Function, nunca en el repositorio ni en Android.
+- No se usa Groq para texto Llama: sus modelos Llama 3.1 8B y Llama 3.3 70B fueron retirados del uso Free/Developer el 16-08-2026 según su documentación oficial.
+- Si no hay workers Llama disponibles o el proveedor de voz supera su cuota, NEXO devuelve un error recuperable; no cambia silenciosamente a un modelo distinto ni activa facturación.
+
+## Secretos requeridos para el despliegue de prueba
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `GROQ_API_KEY` (solo para transcripción de voz)
+
+No guardar secretos en GitHub, archivos de configuración versionados, APK ni frontend.
+
+## Compatibilidad que debe superar la prueba
+
+- Registro/login/logout con el mismo formato de token y los mismos hashes PBKDF2.
+- Recuperación de registro incompleto y creación transaccional de usuario + sesión.
+- Sincronización GET/POST con IV, ciphertext y control de revisión; los datos siguen cifrados en el cliente.
+- Chat y actualización de memoria con la personalidad e instrucciones originales de NEXO.
+- Transcripción de audio en español, comandos locales de Chispa y acciones estructuradas de TV.
+- Autorización de simulacro y entrega del modelo 3D de Chispa.
+- Límites de tamaño, errores, CORS y tiempos de espera.
+
+## Orden seguro de migración
+
+1. Ejecutar pruebas automatizadas y revisión de tipos.
+2. Crear un proyecto Supabase Free de prueba y aplicar la migración SQL allí.
+3. Configurar secretos únicamente en Supabase.
+4. Importar una copia verificada de las tres tablas D1, sin borrar ni alterar el origen.
+5. Ejecutar pruebas de registro, sesión, sincronización cifrada, chat, voz, TV y Chispa con cuentas de prueba.
+6. Comparar datos y respuestas, probar Android y Windows.
+7. Solo después de aprobación explícita, planificar el cambio de endpoint. Mantener Cloudflare disponible como reversión hasta confirmar estabilidad.
+
+## Restricciones
+
+- No modificar `main`.
+- No borrar ni limpiar datos locales, D1 o backups.
+- No ejecutar importaciones con historial vacío.
+- No desactivar Cloudflare ni rotar credenciales hasta completar la validación.
+- No habilitar planes pagos, créditos automáticos ni top-ups.
