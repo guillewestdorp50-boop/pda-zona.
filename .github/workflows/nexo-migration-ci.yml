@@ -49,6 +49,22 @@ jobs:
           deno check supabase-nexo/functions/nexo-api/index.ts
           deno check supabase-nexo/functions/nexo-vision/index.ts
 
+  supabase-migration-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Iniciar Supabase local aislado
+        run: supabase --workdir supabase-nexo start -x studio,imgproxy,edge-runtime,logflare,vector
+      - name: Aplicar y validar solo las migraciones NEXO
+        run: supabase --workdir supabase-nexo db reset
+      - name: Detener Supabase local
+        if: always()
+        run: supabase --workdir supabase-nexo stop --no-backup
+
   android-build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
