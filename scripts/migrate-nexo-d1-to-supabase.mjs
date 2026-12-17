@@ -69,8 +69,7 @@ async function supabaseRequest(path, init = {}) {
     },
   });
   if (!response.ok) {
-    const detail = (await response.text()).slice(0, 250);
-    throw new Error("Supabase REST " + response.status + " en " + path.split("?")[0] + ": " + detail);
+    throw new Error("Supabase REST " + response.status + " en " + path.split("?")[0] + "; se omitió el cuerpo para no exponer datos.");
   }
   if (response.status === 204) return [];
   const text = await response.text();
