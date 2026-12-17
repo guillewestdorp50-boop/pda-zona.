@@ -96,3 +96,5 @@ dependencies {
 // Confirmación de release estable 1.0.232.
 
 // NEXO 1.0.234: reparación del puente de inferencia AI Horde. [publish]
+
+// Disparar compilación y publicación estable NEXO 1.0.234 [publish]
