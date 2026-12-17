@@ -37,7 +37,7 @@ jobs:
         working-directory: explorador/nexo-api
         run: node --check worker.js
       - name: Validar Worker adaptado para Supabase
-        run: node --check supabase-nexo/functions/nexo-api/worker.js
+        run: node --check supabase-nexo/supabase/functions/nexo-api/worker.js
       - name: Validar script de migración de datos
         run: node --check scripts/migrate-nexo-d1-to-supabase.mjs
       - name: Configurar Deno
@@ -46,8 +46,8 @@ jobs:
           deno-version: v2.x
       - name: Revisar Edge Functions de Supabase
         run: |
-          deno check supabase-nexo/functions/nexo-api/index.ts
-          deno check supabase-nexo/functions/nexo-vision/index.ts
+          deno check supabase-nexo/supabase/functions/nexo-api/index.ts
+          deno check supabase-nexo/supabase/functions/nexo-vision/index.ts
 
   supabase-migration-check:
     runs-on: ubuntu-latest
