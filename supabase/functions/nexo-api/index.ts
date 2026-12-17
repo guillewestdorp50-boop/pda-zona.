@@ -41,6 +41,12 @@ class D1Compat {
           const user = Array.isArray(data.nexo_users) ? data.nexo_users[0] : data.nexo_users;
           return { user_id: data.user_id, expires_at: data.expires_at, email: user?.email, encryption_salt: user?.encryption_salt };
         }
+        if (q.startsWith("select install_id from nexo_simulation_devices where install_id")) {
+          const { data, error } = await getSupabase().from("nexo_simulation_devices")
+            .select("install_id").eq("install_id", String(statement.args[0] ?? "")).maybeSingle();
+          if (error) throw error;
+          return data;
+        }
         if (q.startsWith("select revision,iv,ciphertext from nexo_sync_documents")) {
           const { data, error } = await getSupabase().from("nexo_sync_documents")
             .select("revision,iv,ciphertext")
