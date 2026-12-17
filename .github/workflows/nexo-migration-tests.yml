@@ -38,4 +38,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Revisar Edge Function de Supabase
-        run: deno check supabase-nexo/functions/nexo-api/index.ts
+        run: deno check supabase-nexo/supabase/functions/nexo-api/index.ts
