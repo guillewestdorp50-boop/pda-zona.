@@ -121,33 +121,39 @@ security definer
 set search_path = public
 as $$
 declare
+  wrote_row boolean;
   current_row public.nexo_sync_documents%rowtype;
 begin
-  select * into current_row
-  from public.nexo_sync_documents
-  where user_id = p_user_id and document_key = p_document_key
-  for update;
-
-  if found then
-    if current_row.revision > p_revision then
-      return 'conflict';
-    end if;
-    if current_row.revision = p_revision then
-      if current_row.iv <> p_iv or current_row.ciphertext <> p_ciphertext then
-        return 'conflict';
-      end if;
-      return 'saved';
-    end if;
-    update public.nexo_sync_documents
-      set iv=p_iv,ciphertext=p_ciphertext,revision=p_revision,updated_at=p_updated_at
-      where user_id=p_user_id and document_key=p_document_key;
-  else
+  -- Atomic upsert avoids races when two devices create the same document at once.
+  with upserted as (
     insert into public.nexo_sync_documents
       (user_id,document_key,iv,ciphertext,revision,updated_at)
     values
-      (p_user_id,p_document_key,p_iv,p_ciphertext,p_revision,p_updated_at);
+      (p_user_id,p_document_key,p_iv,p_ciphertext,p_revision,p_updated_at)
+    on conflict (user_id,document_key) do update
+      set iv=excluded.iv,
+          ciphertext=excluded.ciphertext,
+          revision=excluded.revision,
+          updated_at=excluded.updated_at
+      where public.nexo_sync_documents.revision < excluded.revision
+    returning 1
+  )
+  select exists(select 1 from upserted) into wrote_row;
+
+  if wrote_row then
+    return 'saved';
   end if;
-  return 'saved';
+
+  select * into current_row
+  from public.nexo_sync_documents
+  where user_id=p_user_id and document_key=p_document_key;
+
+  if found and current_row.revision=p_revision
+     and current_row.iv=p_iv and current_row.ciphertext=p_ciphertext then
+    return 'saved';
+  end if;
+
+  return 'conflict';
 end;
 $$;
 
@@ -155,3 +161,9 @@ revoke all on function public.nexo_register_user_session(uuid,text,text,text,tex
 revoke all on function public.nexo_upsert_sync_document(uuid,text,text,text,bigint,bigint) from public, anon, authenticated;
 grant execute on function public.nexo_register_user_session(uuid,text,text,text,text,bigint,text,bigint,bigint) to service_role;
 grant execute on function public.nexo_upsert_sync_document(uuid,text,text,text,bigint,bigint) to service_role;
+
+-- Explicit server-side privileges for the Edge Function's service-role client.
+grant all on public.nexo_users to service_role;
+grant all on public.nexo_sessions to service_role;
+grant all on public.nexo_sync_documents to service_role;
+grant all on public.nexo_simulation_devices to service_role;
