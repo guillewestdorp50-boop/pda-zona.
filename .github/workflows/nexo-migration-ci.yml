@@ -36,6 +36,8 @@ jobs:
       - name: Validar sintaxis del Worker original
         working-directory: explorador/nexo-api
         run: node --check worker.js
+      - name: Validar Worker adaptado para Supabase
+        run: node --check supabase/functions/nexo-api/worker.js
       - name: Validar script de migración de datos
         run: node --check scripts/migrate-nexo-d1-to-supabase.mjs
       - name: Configurar Deno
