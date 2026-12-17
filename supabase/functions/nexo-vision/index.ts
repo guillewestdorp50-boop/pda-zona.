@@ -28,11 +28,13 @@ function allowed(ip: string) {
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: HEADERS });
-  if (request.method === "GET" && new URL(request.url).pathname.endsWith("/health")) {
+  const url = new URL(request.url);
+  const prefix = "/functions/v1/nexo-vision";
+  const route = url.pathname.startsWith(prefix) ? (url.pathname.slice(prefix.length) || "/") : url.pathname;
+  if (request.method === "GET" && route === "/health") {
     return json({ ok: true, service: "NEXO Vision", provider: "OpenRouter Free Models Router", model: "openrouter/free" });
   }
-  const url = new URL(request.url);
-  if (url.pathname !== "/api/vision" || request.method !== "POST") return json({ error: "Ruta no encontrada." }, 404);
+  if (route !== "/api/vision" || request.method !== "POST") return json({ error: "Ruta no encontrada." }, 404);
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return json({ error: "Se alcanzó el límite temporal de análisis. Esperá un minuto y probá otra vez." }, 429);
   const apiKey = Deno.env.get("OPENROUTER_API_KEY");
