@@ -29,6 +29,7 @@ fs.mkdirSync(rendererRoot, { recursive: true });
 copyFile("robot.html");
 copyFile("nexo-motion.js");
 copyFile("nexo-pets.js");
+copyFile("nexo-browser-worker.js");
 copyDirectory("models");
 copyDirectory("control");
 
