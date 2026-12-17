@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 239
-        versionName '1.0.238'
+        versionCode 240
+        versionName '1.0.239'
     }
 
     signingConfigs {
@@ -90,13 +90,51 @@ tasks.register('downloadChispaModel') {
     }
 }
 
+// Los dos modelos navideños se validan y empaquetan localmente: la app no los descarga al abrirse.
+def christmasTreeFile = layout.buildDirectory.file("generated/christmas-models/christmas-tree.glb")
+def christmasGiftFile = layout.buildDirectory.file("generated/christmas-models/christmas-gift.glb")
+tasks.register('downloadChristmasModels') {
+    outputs.files(christmasTreeFile, christmasGiftFile)
+    doLast {
+        def fetchGlb = { String url, File output, long minimumBytes, long maximumBytes ->
+            output.parentFile.mkdirs()
+            if (!output.isFile() || output.length() < minimumBytes || output.length() > maximumBytes) {
+                output.delete()
+                def connection = new URL(url).openConnection()
+                connection.connectTimeout = 20000
+                connection.readTimeout = 60000
+                connection.setRequestProperty("User-Agent", "NEXO-Android-Build")
+                connection.inputStream.withCloseable { input ->
+                    output.withOutputStream { stream -> stream << input }
+                }
+            }
+            byte[] header = new byte[12]
+            output.withInputStream { input ->
+                if (input.read(header) != 12) throw new GradleException("Modelo navideño GLB incompleto: " + output.name)
+            }
+            def magic = new String(header, 0, 4, "US-ASCII")
+            def declaredLength = (header[8] & 0xff) | ((header[9] & 0xff) << 8) | ((header[10] & 0xff) << 16) | ((header[11] & 0xff) << 24)
+            if (magic != "glTF" || declaredLength != output.length() || output.length() < minimumBytes || output.length() > maximumBytes) {
+                output.delete()
+                throw new GradleException("El modelo navideño descargado no es un GLB válido: " + output.name)
+            }
+            logger.lifecycle("NEXO Navidad: {} validado ({} bytes).", output.name, output.length())
+        }
+        fetchGlb("https://tevy.dev/models/christmas-tree/v1/lod0.glb", christmasTreeFile.get().asFile, 500000L, 3000000L)
+        fetchGlb("https://tevy.dev/models/gift-box-striped/v1/lod0.glb", christmasGiftFile.get().asFile, 50000L, 800000L)
+    }
+}
+
 tasks.register('copyExplorerAssets', Copy) {
-    dependsOn tasks.named('downloadChispaModel')
+    dependsOn tasks.named('downloadChispaModel'), tasks.named('downloadChristmasModels')
     from(chispaModelFile) { into "models"; rename { "chispa-beagle.glb" } }
+    from(christmasTreeFile) { into "models"; rename { "christmas-tree.glb" } }
+    from(christmasGiftFile) { into "models"; rename { "christmas-gift.glb" } }
     from("$rootDir/../index.html") { rename { "index.html" } }
     from("$rootDir/../robot.html") { rename { "robot.html" } }
     from("$rootDir/../nexo-motion.js")
     from("$rootDir/../nexo-pets.js")
+    from("$rootDir/../nexo-christmas.js")
     from("$rootDir/../nexo-api/browser-worker.js") { into "nexo-api" }
     from("$rootDir/../three.min.js")
     // CONTROL se empaqueta dentro de assets/control para que WebViewAssetLoader lo sirva localmente.
@@ -135,3 +173,5 @@ dependencies {
 // NEXO 1.0.237: recuperar la Chispa 3D original y retirar el respaldo genérico. [publish]
 
 // NEXO 1.0.238: incluir el Beagle original de Chispa con rig y seis animaciones; fallback sin reemplazar cargas correctas. [publish]
+
+// NEXO 1.0.239: árbol navideño 3D, regalos y destellos animados en capa independiente. [publish]
