@@ -1827,41 +1827,44 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  async function syncAudioNow(){
   if(!token)throw new Error('Primero iniciá sesión.');
   const key=await readKey();if(!key)throw new Error('Iniciá sesión otra vez para habilitar el cifrado.');
-  const db=await openAudioDatabase();
-  const rows=await new Promise((resolve,reject)=>{
-   const tx=db.transaction('messages','readonly'),q=tx.objectStore('messages').getAll();
-   q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error);
-  });
-  const remote=await request('/api/audio/list',{method:'GET'});
-  const remoteMap=new Map((remote.audios||[]).map(x=>[String(x.audioId),x]));
-  const pending=[];
-  for(const row of rows||[]){
-   if(!row||!row.id||!row.blob)continue;
-   const existing=remoteMap.get(String(row.id));
-   if(existing){
-    if(await sha256Hex(await row.blob.arrayBuffer())!==existing.plaintextSha256){
-     throw new Error('El audio '+String(row.id)+' tiene una copia remota distinta. No se sobrescribió ninguna versión.');
-    }
-   }else pending.push(row);
-  }
-  if(!pending.length){
+  setBusy(true,'Preparando respaldo de audios cifrados…');
+  try{
+   const db=await openAudioDatabase();
+   const rows=await new Promise((resolve,reject)=>{
+    const tx=db.transaction('messages','readonly'),q=tx.objectStore('messages').getAll();
+    q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error);
+   });
+   const remote=await request('/api/audio/list',{method:'GET'});
+   const remoteMap=new Map((remote.audios||[]).map(x=>[String(x.audioId),x]));
+   const pending=[];
+   for(const row of rows||[]){
+    if(!row||!row.id||!row.blob)continue;
+    const existing=remoteMap.get(String(row.id));
+    if(existing){
+     if(await sha256Hex(await row.blob.arrayBuffer())!==existing.plaintextSha256){
+      throw new Error('El audio '+String(row.id)+' tiene una copia remota distinta. No se sobrescribió ninguna versión.');
+     }
+    }else pending.push(row);
+   }
+   if(!pending.length){
+    localStorage.setItem('nexo.audio.sync.enabled','1');
+    status.textContent='Audios locales al día. Los nuevos audios se respaldarán cifrados automáticamente.';
+    render();return {uploaded:0,total:rows.length};
+   }
+   if(!confirm('Se respaldarán '+pending.length+' audios en tu cuenta, cifrados con tu contraseña. El servidor no podrá escucharlos. ¿Continuar?'))return {uploaded:0,cancelled:true};
    localStorage.setItem('nexo.audio.sync.enabled','1');
-   status.textContent='Audios locales al día. Los nuevos audios se respaldarán cifrados automáticamente.';
-   render();return {uploaded:0,total:rows.length};
-  }
-  if(!confirm('Se respaldarán '+pending.length+' audios en tu cuenta, cifrados con tu contraseña. El servidor no podrá escucharlos. ¿Continuar?'))return {uploaded:0,cancelled:true};
-  localStorage.setItem('nexo.audio.sync.enabled','1');
-  let uploaded=0;
-  for(let i=0;i<pending.length;i+=2){
-   await Promise.all(pending.slice(i,i+2).map(row=>uploadAudio(String(row.id),row.blob,Number(row.savedAt)||Date.now())));
-   uploaded+=Math.min(2,pending.length-i);
-   status.textContent='RESPALDANDO AUDIOS CIFRADOS · '+uploaded+'/'+pending.length;
-  }
-  status.textContent='Audios respaldados: '+uploaded+'. Los nuevos audios se sincronizarán automáticamente.';
-  render();return {uploaded,total:rows.length};
+   let uploaded=0;
+   for(let i=0;i<pending.length;i+=2){
+    await Promise.all(pending.slice(i,i+2).map(row=>uploadAudio(String(row.id),row.blob,Number(row.savedAt)||Date.now())));
+    uploaded+=Math.min(2,pending.length-i);
+    status.textContent='RESPALDANDO AUDIOS CIFRADOS · '+uploaded+'/'+pending.length;
+   }
+   status.textContent='Audios respaldados: '+uploaded+'. Los nuevos audios se sincronizarán automáticamente.';
+   render();return {uploaded,total:rows.length};
+  }finally{setBusy(false);}
  }
  function setBusy(value,message){busy=value;['nexoAccountLogin','nexoAccountRegister','nexoAccountSync','nexoAccountAudioSync','nexoAccountLogout'].forEach(id=>{if($(id))$(id).disabled=value;});if(message)status.textContent=message;}
- function render(){const authenticated=!!token;emailLabel.textContent=authenticated?'SESIÓN ACTIVA · '+email:'';$('nexoAccountMail').hidden=authenticated;$('nexoAccountPass').hidden=authenticated;$('nexoAccountLogin').hidden=authenticated;$('nexoAccountRegister').hidden=authenticated;$('nexoAccountSync').hidden=!authenticated;$('nexoAccountAudioSync').hidden=!authenticated;$('nexoAccountAudioSync').textContent=localStorage.getItem('nexo.audio.sync.enabled')==='1'?'AUDIOS CIFRADOS ACTIVOS':'SINCRONIZAR AUDIOS CIFRADOS';$('nexoAccountLogout').hidden=!authenticated;$('nexoAccountClose').hidden=!authenticated;$('accountBtn').textContent=authenticated?'CUENTA · '+email.split('@')[0].slice(0,10):'INICIAR SESIÓN';document.body.classList.toggle('nexo-auth-locked',!authenticated);if(!authenticated)overlay.hidden=false;}
+ function render(){const authenticated=!!token;emailLabel.textContent=authenticated?'SESIÓN ACTIVA · '+email:'';$('nexoAccountMail').hidden=authenticated;$('nexoAccountPass').hidden=authenticated;$('nexoAccountLogin').hidden=authenticated;$('nexoAccountRegister').hidden=authenticated;$('nexoAccountSync').hidden=!authenticated;$('nexoAccountAudioSync').hidden=!authenticated;$('nexoAccountAudioSync').textContent=localStorage.getItem('nexo.audio.sync.enabled')==='1'?'ACTUALIZAR AUDIOS CIFRADOS':'SINCRONIZAR AUDIOS CIFRADOS';$('nexoAccountLogout').hidden=!authenticated;$('nexoAccountClose').hidden=!authenticated;$('accountBtn').textContent=authenticated?'CUENTA · '+email.split('@')[0].slice(0,10):'INICIAR SESIÓN';document.body.classList.toggle('nexo-auth-locked',!authenticated);if(!authenticated)overlay.hidden=false;}
  async function encryptText(key,text){const iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));return {iv:encode(iv),ciphertext:encode(new Uint8Array(cipher))};}
  async function decryptText(key,doc){const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(doc.iv)},key,decode(doc.ciphertext));return new TextDecoder().decode(plain);}
  function parseJson(value,fallback){try{return JSON.parse(value);}catch{return fallback;}}
