@@ -1,4 +1,4 @@
-name: NEXO migration backend tests
+name: NEXO migration backend tests # re-run after isolating UI tests
 
 on:
   push:
@@ -13,6 +13,7 @@ on:
       - nexo-migracion-supabase-llama
     paths:
       - "explorador/nexo-api/**"
+      - "supabase/**"
       - ".github/workflows/nexo-migration-tests.yml"
 
 permissions:
