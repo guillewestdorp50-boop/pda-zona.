@@ -1,3 +1,5 @@
+project_id = "nexo-migration-validation"
+
 # NEXO conserva su autenticación propia compatible con las cuentas existentes.
 # Las Edge Functions validan el Bearer token NEXO y usan service_role solo en servidor.
 [functions.nexo-api]
