@@ -182,3 +182,4 @@ dependencies {
 // NEXO 1.0.238: incluir el Beagle original de Chispa con rig y seis animaciones; fallback sin reemplazar cargas correctas. [publish]
 
 // NEXO 1.0.239: árbol navideño 3D, regalos y destellos animados en capa independiente. [publish]
+// NEXO 1.0.240: usar el árbol navideño original subido por WEST; chat y memoria intactos. [publish]
