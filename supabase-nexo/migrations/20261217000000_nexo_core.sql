@@ -167,3 +167,50 @@ grant all on public.nexo_users to service_role;
 grant all on public.nexo_sessions to service_role;
 grant all on public.nexo_sync_documents to service_role;
 grant all on public.nexo_simulation_devices to service_role;
+
+
+-- Audio from NEXO backups is local IndexedDB data, not part of the three
+-- encrypted sync documents. Store only client-encrypted audio in a private bucket.
+create table if not exists public.nexo_audio_messages (
+  user_id uuid not null references public.nexo_users(id) on delete cascade,
+  audio_id text not null,
+  storage_path text not null unique,
+  iv text not null,
+  mime_type text not null,
+  ciphertext_size bigint not null,
+  ciphertext_sha256 text not null,
+  plaintext_sha256 text not null,
+  saved_at bigint not null,
+  uploaded_at bigint not null,
+  primary key (user_id, audio_id),
+  constraint nexo_audio_id_format check (audio_id ~ '^[A-Za-z0-9_-]{1,100}$'),
+  constraint nexo_audio_iv_format check (iv ~ '^[A-Za-z0-9_-]{16,40}$'),
+  constraint nexo_audio_mime_allowed check (mime_type in (
+    'audio/webm','audio/mp4','audio/ogg','audio/wav','audio/mpeg',
+    'audio/aac','audio/3gpp','audio/mp3','application/octet-stream'
+  )),
+  constraint nexo_audio_ciphertext_size check (ciphertext_size between 17 and 26214400),
+  constraint nexo_audio_cipher_hash check (ciphertext_sha256 ~ '^[a-f0-9]{64}$'),
+  constraint nexo_audio_plain_hash check (plaintext_sha256 ~ '^[a-f0-9]{64}$')
+);
+
+create index if not exists nexo_audio_user_saved_idx
+  on public.nexo_audio_messages(user_id, saved_at desc);
+
+alter table public.nexo_audio_messages enable row level security;
+revoke all on public.nexo_audio_messages from anon, authenticated;
+grant all on public.nexo_audio_messages to service_role;
+
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values (
+  'nexo-audio',
+  'nexo-audio',
+  false,
+  26214400,
+  array['application/octet-stream']
+)
+on conflict (id) do update set
+  name=excluded.name,
+  public=false,
+  file_size_limit=excluded.file_size_limit,
+  allowed_mime_types=excluded.allowed_mime_types;
