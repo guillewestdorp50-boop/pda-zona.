@@ -369,28 +369,6 @@ html,body,body *{-webkit-user-select:none!important;user-select:none!important;-
 #nexoControlFrame{display:block;flex:1;width:100%;min-height:0;border:0;background:#030711}
 
 
-/* NEXO Christmas: fallback visual autónomo, no depende de WebGL ni de red. */
-.hero .nexo-christmas-fallback{position:absolute;z-index:6;right:3.5%;bottom:7%;width:25%;height:76%;pointer-events:none;filter:drop-shadow(0 0 9px #ffd66b88)}
-.nexo-christmas-fallback .xmas-star{position:absolute;top:0;left:50%;transform:translateX(-50%);font-size:clamp(15px,4vw,25px);line-height:1;color:#fff0a6;text-shadow:0 0 5px #fff,0 0 15px #ffd34d;animation:xmasStarPulse 1.7s ease-in-out infinite}
-.nexo-christmas-fallback .xmas-tree{position:absolute;inset:12% 0 20%}
-.nexo-christmas-fallback .xmas-layer{position:absolute;left:50%;transform:translateX(-50%);width:0;height:0;border-left:clamp(22px,7vw,45px) solid transparent;border-right:clamp(22px,7vw,45px) solid transparent;border-bottom:clamp(42px,13vw,82px) solid #176b48;filter:drop-shadow(0 2px 2px #062b20)}
-.nexo-christmas-fallback .xmas-layer.a{top:0;border-left-width:clamp(15px,5vw,32px);border-right-width:clamp(15px,5vw,32px);border-bottom-color:#27865b}
-.nexo-christmas-fallback .xmas-layer.b{top:22%;border-left-width:clamp(20px,6vw,39px);border-right-width:clamp(20px,6vw,39px);border-bottom-color:#1d7951}
-.nexo-christmas-fallback .xmas-layer.c{top:46%;border-left-width:clamp(26px,8vw,51px);border-right-width:clamp(26px,8vw,51px);border-bottom-color:#125b40}
-.nexo-christmas-fallback .xmas-trunk{position:absolute;left:45%;bottom:0;width:10%;height:22%;background:linear-gradient(90deg,#754326,#c18a4c,#6d3b22);border-radius:2px}
-.nexo-christmas-fallback .xmas-bulb{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffe28a;box-shadow:0 0 5px 2px #ffcf57;animation:xmasBlink 1.15s ease-in-out infinite alternate}
-.nexo-christmas-fallback .xmas-bulb.b1{left:36%;top:27%}.nexo-christmas-fallback .xmas-bulb.b2{left:62%;top:43%;animation-delay:.3s;background:#ff7777;box-shadow:0 0 6px #ff5555}.nexo-christmas-fallback .xmas-bulb.b3{left:26%;top:59%;animation-delay:.65s;background:#8ceaff;box-shadow:0 0 6px #53dfff}.nexo-christmas-fallback .xmas-bulb.b4{left:70%;top:69%;animation-delay:.2s}.nexo-christmas-fallback .xmas-bulb.b5{left:45%;top:78%;animation-delay:.8s;background:#ff8585;box-shadow:0 0 6px #ff5555}
-.nexo-christmas-fallback .xmas-gifts{position:absolute;bottom:0;left:8%;right:4%;height:20%;display:flex;align-items:flex-end;justify-content:center;gap:3px}
-.nexo-christmas-fallback .xmas-gift{position:relative;width:29%;height:65%;border-radius:3px;background:linear-gradient(135deg,#c52f43,#7f172d);border:1px solid #ffd68b;box-shadow:0 2px 5px #0008}
-.nexo-christmas-fallback .xmas-gift:nth-child(2){height:83%;background:linear-gradient(135deg,#e5b84e,#a66b20)}
-.nexo-christmas-fallback .xmas-gift:nth-child(3){height:55%;background:linear-gradient(135deg,#267e59,#14503a)}
-.nexo-christmas-fallback .xmas-gift:before{content:"";position:absolute;left:43%;top:0;bottom:0;width:14%;background:#ffe7a5}
-.nexo-christmas-fallback .xmas-gift:after{content:"";position:absolute;left:27%;top:-5px;width:46%;height:6px;border:2px solid #ffe7a5;border-radius:50%}
-@keyframes xmasBlink{from{opacity:.45;transform:scale(.75)}to{opacity:1;transform:scale(1.35)}}
-@keyframes xmasStarPulse{0%,100%{opacity:.75;filter:brightness(1)}50%{opacity:1;filter:brightness(1.6)}}
-@media(max-width:520px){.hero .nexo-christmas-fallback{right:2%;width:26%;height:70%;bottom:8%}}
-@media(prefers-reduced-motion:reduce){.nexo-christmas-fallback *{animation:none!important}}
-
 </style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 <!-- NEXO 1.0.175 · ventana realista integrada al laboratorio -->
@@ -415,7 +393,7 @@ body.nexo-auth-locked #shell{visibility:hidden!important;pointer-events:none!imp
 <body>
 <div id="shell">
 <header><div class="brand"><div class="mark">N</div><div><strong>NEXO</strong><small>UNIDAD AUTÓNOMA DE INTELIGENCIA</small></div></div><div style="display:flex;align-items:center;gap:8px"><div class="state">SISTEMA ACTIVO</div><button id="voiceBtn" type="button">♫ VOZ</button><button id="updateBtn" type="button">↻ ACTUALIZAR</button></div></header>
-<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="nexo-window-scene" aria-hidden="true"><div class="window-frame"><div class="garden-sky"><div class="sun"></div><div class="nexo-moon"></div><div class="nexo-cloud cloud-a"></div><div class="nexo-cloud cloud-b"></div><div class="nexo-cloud cloud-c"></div><div class="nexo-bird bird-a"></div><div class="nexo-bird bird-b"></div><div class="nexo-bird bird-c"></div><div class="distant-hills"></div><div class="lawn"></div><div class="tree one"></div><div class="tree two"></div><div class="shrub one"></div><div class="shrub two"></div><div class="flower a"></div><div class="flower b"></div></div><div class="window-mullion-v"></div><div class="window-mullion-h"></div><div class="glass-glint"></div><div class="rain"></div></div></div><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div><div class="nexo-christmas-fallback" role="img" aria-label="Árbol de Navidad con luces animadas y tres regalos"><span class="xmas-star">★</span><div class="xmas-tree"><i class="xmas-layer a"></i><i class="xmas-layer b"></i><i class="xmas-layer c"></i><i class="xmas-trunk"></i><i class="xmas-bulb b1"></i><i class="xmas-bulb b2"></i><i class="xmas-bulb b3"></i><i class="xmas-bulb b4"></i><i class="xmas-bulb b5"></i></div><div class="xmas-gifts"><i class="xmas-gift"></i><i class="xmas-gift"></i><i class="xmas-gift"></i></div></div></section>
+<section class="hero" aria-label="Avatar holográfico de NEXO"><div class="nexo-window-scene" aria-hidden="true"><div class="window-frame"><div class="garden-sky"><div class="sun"></div><div class="nexo-moon"></div><div class="nexo-cloud cloud-a"></div><div class="nexo-cloud cloud-b"></div><div class="nexo-cloud cloud-c"></div><div class="nexo-bird bird-a"></div><div class="nexo-bird bird-b"></div><div class="nexo-bird bird-c"></div><div class="distant-hills"></div><div class="lawn"></div><div class="tree one"></div><div class="tree two"></div><div class="shrub one"></div><div class="shrub two"></div><div class="flower a"></div><div class="flower b"></div></div><div class="window-mullion-v"></div><div class="window-mullion-h"></div><div class="glass-glint"></div><div class="rain"></div></div></div><div class="orbit"></div><model-viewer id="nexoModel" src="./models/Friendly-Round-Robot-animated%20(1).glb" alt="NEXO, robot amistoso VoxiGen animado" loop disable-zoom interaction-prompt="none" shadow-intensity="0" exposure="1.15" environment-image="neutral" loading="eager"></model-viewer><div class="hud left">NÚCLEO<br>ONLINE<br>01 / 04</div><div class="hud right">NEURAL LINK<br>STANDBY<br>ES-AR</div><div class="hero-label">INTERFAZ HOLOGRÁFICA · NEXO</div></section>
 <script>
 // Ventana ambiental pasiva: representa la hora local; no escribe memoria ni emite mensajes a NEXO.
 (function(){
