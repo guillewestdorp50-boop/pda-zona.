@@ -1,4 +1,4 @@
-name: NEXO migration full-stack validation
+name: NEXO migration full-stack validation # Android 231 baseline
 
 on:
   push:
