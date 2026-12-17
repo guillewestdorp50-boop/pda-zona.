@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 234
-        versionName '1.0.233'
+        versionCode 235
+        versionName '1.0.234'
     }
 
     signingConfigs {
@@ -94,3 +94,5 @@ dependencies {
 
 // Publicación estable autorizada NEXO 1.0.232. [publish]
 // Confirmación de release estable 1.0.232.
+
+// NEXO 1.0.234: reparación del puente de inferencia AI Horde. [publish]
