@@ -60,7 +60,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     scene.add(treeGroup);
 
     // El árbol y los regalos se cargan desde los GLB empaquetados en el APK.
-    loader.load('./models/christmas-tree-v1-lod0.glb', gltf => {
+    loader.load('./models/christmas-tree.glb', gltf => {
       const tree = gltf.scene;
       tree.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(tree);
