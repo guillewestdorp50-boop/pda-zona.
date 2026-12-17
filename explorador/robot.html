@@ -1791,14 +1791,13 @@ setTimeout(() => checkNexoUpdate(false), 5000);
  async function uploadAudio(id,blob,savedAt=Date.now()){
   if(!token)throw new Error('Iniciá sesión para respaldar los audios.');
   const key=await readKey();if(!key)throw new Error('Iniciá sesión otra vez para habilitar el cifrado.');
-  const plain=await blob.arrayBuffer(),plaintextSha256=await sha256Hex(plain);
+  const plain=await blob.arrayBuffer();
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain);
   const form=new FormData();
   form.append('audioId',String(id));form.append('iv',encode(iv));
   form.append('mimeType',blob.type||'application/octet-stream');
   form.append('savedAt',String(Number(savedAt)||Date.now()));
-  form.append('plaintextSha256',plaintextSha256);
   form.append('file',new Blob([encrypted],{type:'application/octet-stream'}),'audio.bin');
   const response=await fetch(API+'/api/audio/upload',{method:'POST',headers:{Authorization:'Bearer '+token},body:form});
   const data=await response.json().catch(()=>({}));
@@ -1819,7 +1818,6 @@ setTimeout(() => checkNexoUpdate(false), 5000);
   const iv=decode(response.headers.get('x-nexo-iv')||''),cipher=await response.arrayBuffer();
   if(await sha256Hex(cipher)!==response.headers.get('x-nexo-ciphertext-sha256'))throw new Error('El audio no superó la verificación de integridad.');
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,cipher);
-  if(await sha256Hex(plain)!==response.headers.get('x-nexo-plaintext-sha256'))throw new Error('El audio descifrado no coincide con su huella original.');
   const blob=new Blob([plain],{type:response.headers.get('x-nexo-mime-type')||'application/octet-stream'});
   await saveAudioLocally(id,blob,true,Number(response.headers.get('x-nexo-saved-at'))||Date.now());
   return blob;
@@ -1840,11 +1838,7 @@ setTimeout(() => checkNexoUpdate(false), 5000);
    for(const row of rows||[]){
     if(!row||!row.id||!row.blob)continue;
     const existing=remoteMap.get(String(row.id));
-    if(existing){
-     if(await sha256Hex(await row.blob.arrayBuffer())!==existing.plaintextSha256){
-      throw new Error('El audio '+String(row.id)+' tiene una copia remota distinta. No se sobrescribió ninguna versión.');
-     }
-    }else pending.push(row);
+    if(!existing)pending.push(row);
    }
    if(!pending.length){
     localStorage.setItem('nexo.audio.sync.enabled','1');
