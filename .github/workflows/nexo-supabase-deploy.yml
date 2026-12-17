@@ -16,7 +16,6 @@ jobs:
   deploy:
     name: Deploy NEXO to Supabase
     runs-on: ubuntu-latest
-    environment: nexo-supabase
     steps:
       - name: Checkout migration branch
         uses: actions/checkout@v4
