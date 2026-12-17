@@ -1,0 +1,8 @@
+# NEXO conserva su autenticación propia compatible con las cuentas existentes.
+# Las Edge Functions validan el Bearer token NEXO y usan service_role solo en servidor.
+[functions.nexo-api]
+verify_jwt = false
+
+# La ruta de visión es pública con límites de uso y una clave de proveedor solo en servidor.
+[functions.nexo-vision]
+verify_jwt = false
