@@ -363,3 +363,5 @@ Deno.serve(async (request: Request) => {
     });
   }
 });
+
+// NEXO deployment pipeline trigger: runtime logic unchanged.
