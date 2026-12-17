@@ -91,3 +91,5 @@ dependencies {
 // Reintento explícito de compilación APK estable NEXO 1.0.231. [publish]
 
 // NEXO 1.0.232: chat local directo a AI Horde, sin login ni backend Supabase/Cloudflare. [publish]
+
+// Publicación estable autorizada NEXO 1.0.232 — modo local sin inicio de sesión, Supabase ni Cloudflare. [publish]
