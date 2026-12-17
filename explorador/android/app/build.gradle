@@ -120,7 +120,14 @@ tasks.register('downloadChristmasModels') {
             }
             logger.lifecycle("NEXO Navidad: {} validado ({} bytes).", output.name, output.length())
         }
-        fetchGlb("https://tevy.dev/models/christmas-tree/v1/lod0.glb", christmasTreeFile.get().asFile, 500000L, 3000000L)
+        // Usar el árbol navideño original que WEST subió al repositorio.
+        def uploadedTree = file("$rootDir/../models/christmas-tree-v1-lod0.glb")
+        if (!uploadedTree.isFile()) {
+            throw new GradleException("No se encontró el árbol navideño original de WEST en explorador/models.")
+        }
+        java.nio.file.Files.copy(uploadedTree.toPath(), christmasTreeFile.get().asFile.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        fetchGlb("file://" + christmasTreeFile.get().asFile.absolutePath, christmasTreeFile.get().asFile, 500000L, 3000000L)
         fetchGlb("https://tevy.dev/models/gift-box-striped/v1/lod0.glb", christmasGiftFile.get().asFile, 50000L, 800000L)
     }
 }
