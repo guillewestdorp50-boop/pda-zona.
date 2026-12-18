@@ -40,7 +40,7 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   let mixer = null;
   let lastTime = 0;
   const twinkles = [];
-  const TREE_OFFSET_X = -1.12; // Ubicar el árbol en el espacio libre bajo NÚCLEO ONLINE, sin tapar robot ni ventana.
+  let TREE_OFFSET_X = -1.12; // Se calcula al cargar para acercarlo al borde izquierdo sin recortarlo.
   const clock = new THREE.Clock();
   const loader = new GLTFLoader();
   const ktx2Loader = new KTX2Loader();
@@ -183,6 +183,12 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
         const size = bounds.getSize(new THREE.Vector3());
         const scale = 1.52 / Math.max(0.01, size.y);
         tree.scale.setScalar(scale);
+        // Alinear el borde izquierdo real del GLB con un margen pequeño dentro del encuadre.
+        // Se calcula con el ancho visible de la cámara en el plano del árbol: no desplaza media malla fuera.
+        const viewDistance = Math.max(0.1, camera.position.z - 0.12);
+        const halfViewWidth = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * viewDistance * camera.aspect;
+        const safeMargin = 0.16;
+        TREE_OFFSET_X = -halfViewWidth + safeMargin - bounds.min.x * scale;
         tree.position.set(TREE_OFFSET_X, floorY - bounds.min.y * scale, 0.12);
         // Realzar únicamente materiales verdes del GLB original: misma geometría y mismo árbol.
         tree.traverse(node => {
