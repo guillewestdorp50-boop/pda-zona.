@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 243
-        versionName '1.0.242'
+        versionCode 244
+        versionName '1.0.243'
     }
 
     signingConfigs {
@@ -187,3 +187,5 @@ dependencies {
 // NEXO 1.0.241: cargar directamente el GLB navideño original empaquetado; chat intacto. [publish]
 
 // NEXO 1.0.242: arbolito original integrado en PETS, aislado de Chispa y del chat. [publish]
+
+// NEXO 1.0.243: igualar la capa de renderizado PETS del árbol a la solución visible de Chispa. [publish]
