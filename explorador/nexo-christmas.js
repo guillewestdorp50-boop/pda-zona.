@@ -40,6 +40,7 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   let mixer = null;
   let lastTime = 0;
   const twinkles = [];
+  const TREE_OFFSET_X = -1.12; // Ubicar el árbol en el espacio libre bajo NÚCLEO ONLINE, sin tapar robot ni ventana.
   const clock = new THREE.Clock();
   const loader = new GLTFLoader();
   const ktx2Loader = new KTX2Loader();
@@ -55,8 +56,8 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   }
 
   function addTwinkleLights(baseY) {
-    const colors = [0xffd77a, 0xfff2c4, 0xffb65e, 0xffe6a0];
-    const geometry = new THREE.SphereGeometry(0.018, 8, 6);
+    const colors = [0xffff9a, 0xffffff, 0xffc66b, 0xfff3b0];
+    const geometry = new THREE.SphereGeometry(0.025, 10, 8);
     for (let i = 0; i < 22; i++) {
       const fraction = (i + 0.5) / 22;
       const y = baseY + 0.16 + fraction * 1.27;
@@ -65,15 +66,21 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
       const material = new THREE.MeshBasicMaterial({
         color: colors[i % colors.length],
         transparent: true,
-        opacity: 0.82,
-        depthWrite: false
+        opacity: 1,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
       });
       const bulb = new THREE.Mesh(geometry, material);
-      bulb.position.set(Math.cos(angle) * radius, y, 0.12 + Math.sin(angle) * radius);
+      bulb.position.set(TREE_OFFSET_X + Math.cos(angle) * radius, y, 0.12 + Math.sin(angle) * radius);
       bulb.userData.phase = i * 0.71;
       bulb.userData.speed = 1.1 + (i % 5) * 0.27;
       bulb.userData.base = 0.72 + (i % 3) * 0.09;
       scene.add(bulb);
+      if (i % 4 === 0) {
+        const glow = new THREE.PointLight(colors[i % colors.length], 1.15, 0.9, 2);
+        glow.position.copy(bulb.position);
+        scene.add(glow);
+      }
       twinkles.push(bulb);
     }
   }
@@ -176,7 +183,25 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
         const size = bounds.getSize(new THREE.Vector3());
         const scale = 1.52 / Math.max(0.01, size.y);
         tree.scale.setScalar(scale);
-        tree.position.set(0, floorY - bounds.min.y * scale, 0.12);
+        tree.position.set(TREE_OFFSET_X, floorY - bounds.min.y * scale, 0.12);
+        // Realzar únicamente materiales verdes del GLB original: misma geometría y mismo árbol.
+        tree.traverse(node => {
+          if (!node.isMesh || !node.material) return;
+          const materials = Array.isArray(node.material) ? node.material : [node.material];
+          materials.forEach(material => {
+            if (!material.color || !material.color.isColor) return;
+            const hsl = {};
+            material.color.getHSL(hsl);
+            if (hsl.h >= 0.20 && hsl.h <= 0.46 && hsl.s >= 0.12) {
+              material.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.28), Math.min(0.72, hsl.l * 1.48 + 0.045));
+              if (material.emissive && material.emissive.isColor) {
+                material.emissive.set(0x0b7f25);
+                material.emissiveIntensity = Math.max(material.emissiveIntensity || 0, 0.28);
+              }
+              material.needsUpdate = true;
+            }
+          });
+        });
         scene.add(tree);
 
         // Conserva y reproduce los clips que vengan dentro del GLB original.
@@ -201,7 +226,7 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
           placements.forEach(place => {
             const gift = original.clone(true);
             gift.scale.setScalar(giftScale * place.s);
-            gift.position.set(place.x, floorY - giftBounds.min.y * giftScale * place.s, place.z);
+            gift.position.set(TREE_OFFSET_X + place.x, floorY - giftBounds.min.y * giftScale * place.s, place.z);
             gift.rotation.y = place.r;
             scene.add(gift);
           });
