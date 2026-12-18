@@ -162,7 +162,6 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
 
       const floorY = -0.78;
       loader.load('./models/christmas-tree.glb', gltf => {
-        if (!active) return;
         const tree = gltf.scene;
         tree.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(tree);
@@ -180,8 +179,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         addTwinkleLights(floorY);
 
         loader.load('./models/christmas-gift.glb', giftGltf => {
-          if (!active) return;
-          const original = giftGltf.scene;
+            const original = giftGltf.scene;
           original.updateMatrixWorld(true);
           const giftBounds = new THREE.Box3().setFromObject(original);
           const giftSize = giftBounds.getSize(new THREE.Vector3());
