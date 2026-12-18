@@ -1,6 +1,8 @@
-// NEXO 1.0.243: árbol PETS con la misma capa visible del renderizador autónomo de Chispa; escena independiente.
+// NEXO 1.0.244: decodificadores Meshopt + BasisU para el GLB original del árbol; escena PETS independiente.
 import * as THREE from 'three';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/meshopt_decoder.module.js';
 
 (() => {
   const hero = document.querySelector('.hero');
@@ -40,6 +42,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const twinkles = [];
   const clock = new THREE.Clock();
   const loader = new GLTFLoader();
+  const ktx2Loader = new KTX2Loader();
 
   function resize() {
     if (!renderer || !camera) return;
@@ -140,6 +143,11 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
+      // El GLB original de WEST exige Meshopt y BasisU; GLTFLoader no los decodifica sin estos módulos.
+      loader.setMeshoptDecoder(MeshoptDecoder);
+      ktx2Loader.setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/');
+      ktx2Loader.detectSupport(renderer);
+      loader.setKTX2Loader(ktx2Loader);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.0;
       renderer.domElement.id = 'nexoChristmasCanvas';
@@ -211,8 +219,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         });
       }, undefined, error => {
         loading = false;
-        status.textContent = 'No se pudo cargar el GLB del árbol';
-        console.error('NEXO Navidad: error al cargar el GLB original.', error);
+        const detail = error && error.message ? error.message : String(error || 'Error de carga desconocido');
+        status.textContent = 'No se pudo decodificar el GLB: ' + detail.slice(0, 110);
+        console.error('NEXO Navidad: falló la carga/decodificación del GLB original.', { error, url: './models/christmas-tree.glb', meshopt: !!MeshoptDecoder, ktx2: !!ktx2Loader });
       });
     } catch (error) {
       loading = false;
