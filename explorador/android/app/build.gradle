@@ -191,3 +191,5 @@ dependencies {
 // NEXO 1.0.243: igualar la capa de renderizado PETS del árbol a la solución visible de Chispa. [publish]
 
 // NEXO 1.0.244: decodificadores Meshopt y BasisU para el GLB navideño original. [publish]
+
+// Activar publicación de producción NEXO 1.0.244. [publish]
