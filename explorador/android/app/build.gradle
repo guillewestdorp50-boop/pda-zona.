@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 245
-        versionName '1.0.244'
+        versionCode 246
+        versionName '1.0.245'
     }
 
     signingConfigs {
@@ -193,3 +193,5 @@ dependencies {
 // NEXO 1.0.244: decodificadores Meshopt y BasisU para el GLB navideño original. [publish]
 
 // Activar publicación de producción NEXO 1.0.244. [publish]
+
+// NEXO 1.0.245: árbol original desplazado al espacio libre y follaje/luces más luminosos. [publish]
