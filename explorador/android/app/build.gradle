@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 246
-        versionName '1.0.245'
+        versionCode 247
+        versionName '1.0.246'
     }
 
     signingConfigs {
@@ -194,4 +194,4 @@ dependencies {
 
 // Activar publicación de producción NEXO 1.0.244. [publish]
 
-// NEXO 1.0.245: árbol original desplazado al espacio libre y follaje/luces más luminosos. [publish]
+// NEXO 1.0.246: anclaje izquierdo preciso sin recortar el árbol original. [publish]
