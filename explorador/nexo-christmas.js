@@ -1,4 +1,4 @@
-// NEXO 1.0.242: arbolito integrado en PETS; escena 3D independiente de Chispa y del chat.
+// NEXO 1.0.243: árbol PETS con la misma capa visible del renderizador autónomo de Chispa; escena independiente.
 import * as THREE from 'three';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
@@ -143,7 +143,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.0;
       renderer.domElement.id = 'nexoChristmasCanvas';
-      renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:block;';
+      renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;display:block;';
       hero.insertBefore(renderer.domElement, hero.querySelector('.hud'));
       resize();
       if ('ResizeObserver' in window) {
