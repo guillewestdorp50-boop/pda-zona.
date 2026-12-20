@@ -582,7 +582,7 @@ window.NexoLocalEngine = {
           { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + memoryRecall + getPetContext(pet) + getSimulationPrompt(simulationMode) + tvControlContext },
           ...conversation
         ],
-        max_tokens: 320,
+        max_tokens: 160,
         temperature: 0.75
       });
       const inferenceMs = Date.now() - inferenceStartedAt;
