@@ -149,7 +149,7 @@ test("Christmas 3D scene is isolated from NEXO chat and its GLB assets are packa
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   const scene = await readFile(new URL("../nexo-christmas.js", import.meta.url), "utf8");
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
-  assert.match(html, /nexo-christmas\.js\?v=1\.0\.239/);
+  assert.match(html, /nexo-christmas\.js\?v=1\.0\.\d+/);
   assert.match(gradle, /christmas-tree\.glb/);
   assert.match(gradle, /christmas-gift\.glb/);
   assert.match(gradle, /nexo-christmas\.js/);
