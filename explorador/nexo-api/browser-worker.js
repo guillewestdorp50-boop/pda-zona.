@@ -588,7 +588,7 @@ window.NexoLocalEngine = {
       const inferenceMs = Date.now() - inferenceStartedAt;
       const reply = sanitizeNexoReply(extractAnswer(result));
       if (!reply) return json({ error: "NEXO no recibió una respuesta de texto. Intentá nuevamente." }, 502);
-      return json({ ok: true, reply, controlAction: controlAvailable ? tvControlAction : null, timing: { inferenceMs, workerMs: Date.now() - requestStartedAt } });
+      return json({ ok: true, reply, controlAction: controlAvailable ? tvControlAction : null, timing: { inferenceMs, ...(runtime.AI.lastMetrics||{}), workerMs: Date.now() - requestStartedAt } });
     } catch (error) {
       const detail = String(error?.message || error || "");
       console.error("NEXO inference error:", detail.slice(0, 500));
@@ -605,6 +605,7 @@ window.NexoLocalEngine = {
 (()=>{
  const BASE="https://oai.aihorde.net/v1",KEY="0000000000";
  let modelListPromise=null;
+ let lastMetrics=null;
  async function getModels(){
   if(!modelListPromise)modelListPromise=fetch(BASE+"/models",{headers:{Authorization:"Bearer "+KEY}})
    .then(async r=>{if(!r.ok)throw new Error("No se pudo consultar AI Horde ("+r.status+").");return r.json();})
@@ -644,16 +645,24 @@ window.NexoLocalEngine = {
  }
  const AI={async run(model,input){
   if(String(model||"").toLowerCase().includes("whisper"))throw new Error("La transcripción de voz no está disponible sin servidor. Usá el dictado del teclado.");
+  const catalogueStartedAt=Date.now();
   const catalogue=await getModels();
+  const catalogueMs=Date.now()-catalogueStartedAt;
   const candidates=(Array.isArray(catalogue.data)?catalogue.data:[]).filter(item=>String(item.id||"").toLowerCase().includes("llama")&&Number(item.x_horde?.workers||0)>0&&Array.isArray(item.architecture?.input_modalities)&&item.architecture.input_modalities.includes("text"));
   candidates.sort((a,b)=>rank(a.id)-rank(b.id)||Number(b.x_horde?.workers||0)-Number(a.x_horde?.workers||0)||Number(a.x_horde?.queued||0)-Number(b.x_horde?.queued||0));
   if(!candidates.length)throw new Error("No hay workers Llama disponibles en AI Horde en este momento.");
   const selected=candidates[0],providerMax=Number(selected.top_provider?.max_completion_tokens||512),requestedMax=Number(input.max_tokens||650),maxTokens=Math.max(32,Math.min(900,providerMax,requestedMax));
-  const response=await fetch(BASE+"/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+KEY,"X-Title":"NEXO Local"},body:JSON.stringify({model:selected.id,messages:fitContext(input.messages),max_tokens:maxTokens,temperature:Number(input.temperature??0.7),top_p:0.9})});
+  const messages=fitContext(input.messages);
+  const inputChars=messages.reduce((total,item)=>total+item.content.length,0);
+  const completionStartedAt=Date.now();
+  const response=await fetch(BASE+"/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+KEY,"X-Title":"NEXO Local"},body:JSON.stringify({model:selected.id,messages,max_tokens:maxTokens,temperature:Number(input.temperature??0.7),top_p:0.9})});
   const result=await response.json().catch(()=>({}));
+  const completionMs=Date.now()-completionStartedAt;
   if(!response.ok)throw new Error("AI Horde "+response.status+": "+String(result.error?.message||result.message||"No se pudo generar la respuesta.").slice(0,220));
   const answer=result?.choices?.[0]?.message?.content;
   if(typeof answer!=="string"||!answer.trim())throw new Error("AI Horde devolvió una respuesta vacía.");
+  lastMetrics={catalogueMs,completionMs,model:String(selected.id||""),workers:Number(selected.x_horde?.workers||0),queued:Number(selected.x_horde?.queued||0),inputChars};
+  AI.lastMetrics=lastMetrics;
   return {response:answer.trim()};
  }};
  window.NexoBrowserAI=AI;
