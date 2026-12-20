@@ -643,7 +643,14 @@ window.NexoLocalEngine = {
   }
   return first?[first,...kept]:kept;
  }
- const AI={async run(model,input){
+ const AI={
+  async health(){
+   const catalogue=await getModels();
+   const candidates=(Array.isArray(catalogue.data)?catalogue.data:[]).filter(item=>String(item.id||"").toLowerCase().includes("llama")&&Number(item.x_horde?.workers||0)>0&&Array.isArray(item.architecture?.input_modalities)&&item.architecture.input_modalities.includes("text"));
+   const workers=candidates.reduce((total,item)=>total+Math.max(0,Number(item.x_horde?.workers||0)),0);
+   return {configured:candidates.length>0,models:candidates.length,workers};
+  },
+  async run(model,input){
   if(String(model||"").toLowerCase().includes("whisper"))throw new Error("La transcripción de voz no está disponible sin servidor. Usá el dictado del teclado.");
   const catalogueStartedAt=Date.now();
   const catalogue=await getModels();
@@ -677,9 +684,16 @@ window.NexoLocalEngine = {
   return {response:answer.trim()};
  }};
  window.NexoBrowserAI=AI;
- window.NexoLocalApi={request(path,options={}){
+ window.NexoLocalApi={async request(path,options={}){
   const route=String(path||"");
-  if(route==="/health")return Promise.resolve(new Response(JSON.stringify({ok:true,service:"NEXO",adapter:"local",provider:"AI Horde",status:"alive"}),{status:200,headers:{"content-type":"application/json"}}));
+  if(route==="/health"){
+   try{
+    const status=await AI.health();
+    return new Response(JSON.stringify({ok:true,service:"NEXO",adapter:"local",provider:"AI Horde",providerReachable:true,aiConfigured:status.configured,availableModels:status.models,availableWorkers:status.workers,status:status.configured?"ready":"no-workers"}),{status:200,headers:{"content-type":"application/json"}});
+   }catch(error){
+    return new Response(JSON.stringify({ok:false,service:"NEXO",adapter:"local",provider:"AI Horde",providerReachable:false,aiConfigured:false,status:"provider-unreachable",error:String(error?.message||error).slice(0,180)}),{status:503,headers:{"content-type":"application/json"}});
+   }
+  }
   if(route==="/api/voice")return Promise.resolve(new Response(JSON.stringify({error:"La voz no está disponible en modo sin servidor. Usá el dictado del teclado."}),{status:501,headers:{"content-type":"application/json"}}));
   return window.NexoLocalEngine.fetch(new Request(new URL(route,"https://nexo.local"),options),{AI});
  }};
