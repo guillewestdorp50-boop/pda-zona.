@@ -532,7 +532,7 @@ window.NexoLocalEngine = {
             ...priorMessages,
             { role: "user", content: transcript }
           ],
-          max_tokens: 320,
+          max_tokens: 160,
           temperature: 0.75
         });
         const inferenceMs = Date.now() - inferenceStartedAt;
@@ -624,13 +624,13 @@ window.NexoLocalEngine = {
   const source=Array.isArray(inputMessages)?inputMessages:[];
   const clean=source.filter(m=>m&&["system","user","assistant"].includes(m.role)&&typeof m.content==="string");
   if(!clean.length)return [];
-  const first=clean[0].role==="system"?{role:"system",content:clean[0].content.slice(0,18000)}:null;
+  const first=clean[0].role==="system"?{role:"system",content:clean[0].content.slice(0,12000)}:null;
   const recent=clean.slice(first?1:0);
-  const budget=10000;
+  const budget=6000;
   let used=first?first.content.length:0;
   const kept=[];
   for(let i=recent.length-1;i>=0;i--){
-   const item=recent[i],limit=i===recent.length-1?3000:700;
+   const item=recent[i],limit=i===recent.length-1?1800:450;
    let content=item.content.slice(-limit);
    const remaining=budget-used;
    if(content.length>remaining){
