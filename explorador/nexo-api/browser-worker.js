@@ -649,7 +649,18 @@ window.NexoLocalEngine = {
   const catalogue=await getModels();
   const catalogueMs=Date.now()-catalogueStartedAt;
   const candidates=(Array.isArray(catalogue.data)?catalogue.data:[]).filter(item=>String(item.id||"").toLowerCase().includes("llama")&&Number(item.x_horde?.workers||0)>0&&Array.isArray(item.architecture?.input_modalities)&&item.architecture.input_modalities.includes("text"));
-  candidates.sort((a,b)=>rank(a.id)-rank(b.id)||Number(b.x_horde?.workers||0)-Number(a.x_horde?.workers||0)||Number(a.x_horde?.queued||0)-Number(b.x_horde?.queued||0));
+  // Prioriza capacidad real disponible antes que preferencia nominal del modelo.
+  // AI Horde puede anunciar varios modelos; elegir por ranking fijo puede enviar la consulta
+  // a un grupo pequeño aunque otro modelo tenga muchos más workers libres.
+  function availability(item){
+   const workers=Math.max(0,Number(item?.x_horde?.workers||0));
+   const queued=Math.max(0,Number(item?.x_horde?.queued||0));
+   return workers/(queued+1);
+  }
+  candidates.sort((a,b)=>availability(b)-availability(a)
+   ||Number(b.x_horde?.workers||0)-Number(a.x_horde?.workers||0)
+   ||Number(a.x_horde?.queued||0)-Number(b.x_horde?.queued||0)
+   ||rank(a.id)-rank(b.id));
   if(!candidates.length)throw new Error("No hay workers Llama disponibles en AI Horde en este momento.");
   const selected=candidates[0],providerMax=Number(selected.top_provider?.max_completion_tokens||512),requestedMax=Number(input.max_tokens||650),maxTokens=Math.max(32,Math.min(900,providerMax,requestedMax));
   const messages=fitContext(input.messages);
