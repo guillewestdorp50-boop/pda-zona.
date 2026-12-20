@@ -1,5 +1,5 @@
 name: NEXO APK actualización
-# [publish] Publicación estable de Android 1.0.241 con el árbol navideño integrado.
+# [publish] Publicación estable NEXO: recompilar y publicar APK firmado.
 # La publicación estable se habilita explícitamente mediante el commit [publish].
 
 on:
