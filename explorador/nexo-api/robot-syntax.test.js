@@ -159,3 +159,10 @@ test("Christmas 3D scene is isolated from NEXO chat and its GLB assets are packa
   assert.match(scene, /requestAnimationFrame/);
   assert.doesNotMatch(scene, /sendToNexo|messagesEl|localStorage|history\.push|fetch\(/);
 });
+
+
+test("AI Horde selects the model with the strongest live worker availability before model preference", async () => {
+  const worker = await readFile(new URL("./browser-worker.js", import.meta.url), "utf8");
+  assert.match(worker, /function availability\(item\)[\s\S]*?return workers\/\(queued\+1\);/);
+  assert.match(worker, /candidates\.sort\(\(a,b\)=>availability\(b\)-availability\(a\)[\s\S]*?rank\(a\.id\)-rank\(b\.id\)/);
+});
