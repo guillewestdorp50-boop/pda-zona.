@@ -624,19 +624,24 @@ window.NexoLocalEngine = {
   const source=Array.isArray(inputMessages)?inputMessages:[];
   const clean=source.filter(m=>m&&["system","user","assistant"].includes(m.role)&&typeof m.content==="string");
   if(!clean.length)return [];
-  const first=clean[0].role==="system"?{role:"system",content:clean[0].content.slice(0,12000)}:null;
+  const first=clean[0].role==="system"?{role:"system",content:clean[0].content}:null;
   const recent=clean.slice(first?1:0);
   const budget=6000;
-  let used=first?first.content.length:0;
+  let used=0;
   const kept=[];
-  for(let i=recent.length-1;i>=0;i--){
-   const item=recent[i],limit=i===recent.length-1?1800:450;
+  const latestIndex=recent.length-1;
+  for(let i=latestIndex;i>=0;i--){
+   const item=recent[i],limit=i===latestIndex?1800:450;
    let content=item.content.slice(-limit);
-   const remaining=budget-used;
-   if(content.length>remaining){
-    if(remaining<250)break;
-    content=content.slice(-remaining);
+   if(i===latestIndex){
+    kept.unshift({role:item.role,content});
+    used+=content.length;
+    continue;
    }
+   const remaining=budget-used;
+   if(remaining<=0)break;
+   if(content.length>remaining)content=content.slice(-remaining);
+   if(!content.length)break;
    kept.unshift({role:item.role,content});
    used+=content.length;
    if(used>=budget)break;
