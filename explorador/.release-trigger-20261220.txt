@@ -1,0 +1,3 @@
+Disparador técnico de publicación estable NEXO 1.0.246.
+La publicación fue autorizada por WEST el 2026-12-20.
+Este archivo no forma parte del código ejecutable de la aplicación.
