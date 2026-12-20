@@ -25,6 +25,7 @@ test("AI context budget preserves the system instruction and newest turns", () =
   messages.push({ role: "user", content: "LATEST_OPERATOR_MESSAGE" });
   const result = fitContext(messages);
   assert.equal(result[0].role, "system");
+  assert.equal(result[0].content, "SYSTEM".repeat(1000));
   assert.ok(result.reduce((n, item) => n + item.content.length, 0) <= 30000);
   assert.equal(result.at(-1).content, "LATEST_OPERATOR_MESSAGE");
 });
