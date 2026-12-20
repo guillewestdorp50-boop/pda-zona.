@@ -1160,7 +1160,9 @@ async function sendToNexo(text){
   if(!profile.name&&!profile.onboardingDone){profile.onboardingDone=true;profile.awaitingName=false;}
   saveNexoState();
   const clientElapsedMs=Math.round(performance.now()-requestStartedAt);
-  const timingLabel=(clientElapsedMs/1000).toFixed(1).replace('.',',')+' s'+(Number.isFinite(data.timing?.inferenceMs)?' · IA '+(data.timing.inferenceMs/1000).toFixed(1).replace('.',',')+' s':'');
+  const timing=data.timing||{};
+  const seconds=value=>(value/1000).toFixed(1).replace('.',',')+' s';
+  const timingLabel=(clientElapsedMs/1000).toFixed(1).replace('.',',')+' s'+(Number.isFinite(timing.inferenceMs)?' · IA '+seconds(timing.inferenceMs):'')+(Number.isFinite(timing.catalogueMs)?' · CAT '+seconds(timing.catalogueMs):'')+(Number.isFinite(timing.completionMs)?' · HORDE '+seconds(timing.completionMs):'')+(timing.model?' · '+String(timing.model).slice(0,34):'')+(Number.isFinite(timing.workers)?' · W '+timing.workers+'/Q '+(Number(timing.queued)||0):'');
 
   connection.textContent='NÚCLEO IA · EN LÍNEA';
   queueNexoVoiceReply(data.reply,timingLabel);
