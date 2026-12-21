@@ -179,6 +179,8 @@ test("Android voice messages keep the original WAV clip and transcribe it with t
   assert.match(html, /window\.onNativeAudioTranscript/);
   assert.match(html, /sendVoiceMessage\(voicePendingBlob,voicePendingTranscript\)/);
   assert.match(html, /saveAudioLocally\(data\.audioId,blob\)/);
+  assert.match(html, /await saveAudioLocally\(audioId,blob\)/);
+  assert.match(html, /saveUntranscribedNativeVoice/);
   assert.match(worker, /form\.get\("transcript"\)/);
   assert.match(worker, /window\.NexoLocalEngine\.fetch/);
   assert.doesNotMatch(worker, /VOICE_MODEL|runtime\\.AI\\.run\\(VOICE_MODEL/);
