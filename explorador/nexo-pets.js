@@ -121,7 +121,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   // Chispa usa su GLB Beagle original: armature, pesos y clips del propio archivo.
   // No se crean huesos, no se resegmentan mallas y no se modifican vértices.
   // Modelo gratuito de Vinish.dev; licencia CC BY 4.0 (atribución al autor).
-  const pet=new THREE.Group();pet.position.set(-1.35,0,1.15);pet.scale.setScalar(.66);scene.add(pet);
+  const pet=new THREE.Group();pet.position.set(-1.35,0,1.15);pet.scale.setScalar(.54);scene.add(pet);
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
   // URL versionada: fuerza la descarga del Beagle nuevo y evita reutilizar respuestas HTTP del cuerpo anterior.
@@ -132,6 +132,10 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const barkAudio=new Audio('https://sfxmint.com/dl/animal-dog-bark-04.mp3');
   barkAudio.preload='auto';
   barkAudio.volume=0.58;
+  // Chispa es un cachorro: elevar suavemente el tono del ladrido sin cambiar el archivo original.
+  barkAudio.playbackRate=1.12;
+  if('preservesPitch' in barkAudio)barkAudio.preservesPitch=false;
+  if('webkitPreservesPitch' in barkAudio)barkAudio.webkitPreservesPitch=false;
   let barkMuted=false;
   try{barkMuted=localStorage.getItem('nexo.pet.chispa.barkMuted')==='1';}catch(_){}
   function setBarkMuted(muted){
