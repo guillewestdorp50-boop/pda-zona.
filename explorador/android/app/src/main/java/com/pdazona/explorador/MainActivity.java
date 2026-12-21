@@ -1292,6 +1292,10 @@ public class MainActivity extends Activity {
     }
 
     private void startNativeAudioTranscription() {
+        startNativeAudioTranscription("es-AR");
+    }
+
+    private void startNativeAudioTranscription(String language) {
         if (nativeAudioCancelled || nativeAudioRawFile == null || !nativeAudioRawFile.isFile()) return;
         try {
             nativeAudioSource = ParcelFileDescriptor.open(nativeAudioRawFile, ParcelFileDescriptor.MODE_READ_ONLY);
@@ -1303,7 +1307,14 @@ public class MainActivity extends Activity {
                 @Override public void onBufferReceived(byte[] buffer) {}
                 @Override public void onEndOfSpeech() {}
                 @Override public void onError(int error) {
-                    android.util.Log.w("NEXO_AUDIO", "SpeechRecognizer devolvió error " + error);
+                    android.util.Log.w("NEXO_AUDIO", "SpeechRecognizer devolvió error " + error + " para " + language);
+                    // Algunos reconocedores no aceptan es-AR aunque sí dispongan de español.
+                    // Reintentar una sola vez con es-ES, conservando el mismo audio grabado.
+                    if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED && "es-AR".equals(language)) {
+                        releaseNativeAudioTranscriber();
+                        startNativeAudioTranscription("es-ES");
+                        return;
+                    }
                     callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote(describeNativeSpeechError(error)));
                     releaseNativeAudioTranscriber();
                     // El WAV ya fue entregado a JavaScript como Blob y allí se conserva.
@@ -1325,8 +1336,8 @@ public class MainActivity extends Activity {
             });
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-AR");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
             intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, nativeAudioSource);
