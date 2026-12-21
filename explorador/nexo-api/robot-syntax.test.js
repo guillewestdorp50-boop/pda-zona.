@@ -168,13 +168,20 @@ test("AI Horde selects the model with the strongest live worker availability bef
 });
 
 
-test("Android voice messages keep the original WAV clip and transcribe it with the on-device recognizer", async () => {
+test("Android voice messages keep the original WAV clip and use the system recognizer without forcing offline mode", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   const worker = await readFile(new URL("./browser-worker.js", import.meta.url), "utf8");
+  const filePaths = await readFile(new URL("../android/app/src/main/res/xml/file_paths.xml", import.meta.url), "utf8");
   assert.match(java, /AudioRecord/);
-  assert.match(java, /SpeechRecognizer\.createOnDeviceSpeechRecognizer/);
+  assert.match(java, /SpeechRecognizer\.createSpeechRecognizer\(this\)/);
+  assert.doesNotMatch(java, /SpeechRecognizer\.createOnDeviceSpeechRecognizer/);
+  assert.match(java, /RecognizerIntent\.EXTRA_PREFER_OFFLINE, false/);
   assert.match(java, /RecognizerIntent\.EXTRA_AUDIO_SOURCE/);
+  assert.match(java, /RecognizerIntent\.EXTRA_AUDIO_INJECT_SOURCE/);
+  assert.match(java, /FileProvider\.getUriForFile/);
+  assert.match(filePaths, /<cache-path name="nexo_voice_cache" path="\."\s*\/>/);
+  assert.doesNotMatch(java, /isOnDeviceRecognitionAvailable\(this\)/);
   assert.match(java, /createNativeWavFile/);
   assert.match(html, /window\.onNativeAudioTranscript/);
   assert.match(html, /sendVoiceMessage\(voicePendingBlob,voicePendingTranscript\)/);
@@ -198,7 +205,7 @@ test("Chispa walks for 60 effective seconds, then sits facing the Christmas tree
 });
 
 
-test("saved WAV voice messages can be transcribed again locally and their text is persisted", async () => {
+test("saved WAV voice messages can be sent to the system recognizer again and their text is persisted", async () => {
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   assert.match(html, /transcribeSavedAudio\(id,transcript,transcriptButton\)/);
@@ -209,6 +216,19 @@ test("saved WAV voice messages can be transcribed again locally and their text i
   assert.match(java, /@JavascriptInterface public void transcribeSavedAudio\(String base64Wav, String audioId\)/);
   assert.match(java, /header\.getShort\(20\) != 1/);
   assert.match(java, /onSavedAudioTranscript/);
+});
+
+
+test("Chispa puppy GLB shaping preserves the original rig and six animation clips", async () => {
+  const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
+  const pets = await readFile(new URL("../nexo-pets.js", import.meta.url), "utf8");
+  assert.match(gradle, /shapeChispaPuppyModel/);
+  assert.match(gradle, /'Head': \[1\.18d, 1\.16d, 0\.86d\]/);
+  assert.match(gradle, /requiredClips = \['Idle', 'Walk', 'Trot', 'Run', 'Sit', 'Bark'\]/);
+  assert.match(gradle, /channel\.target\?\.path == 'scale'/);
+  assert.match(gradle, /chispaPuppyModelFile/);
+  assert.match(pets, /loadPetModel\('\.\/models\/chispa-beagle\.glb',true\)/);
+  assert.match(pets, /petModelFallbackAttempted/);
 });
 
 test("native audio transcription retries a no-match result once with Spanish from Spain", async () => {

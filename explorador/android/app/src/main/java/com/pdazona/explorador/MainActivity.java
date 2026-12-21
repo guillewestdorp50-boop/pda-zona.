@@ -1149,8 +1149,8 @@ public class MainActivity extends Activity {
             return;
         }
         pendingNativeAudioStart = false;
-        if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            callAudioCallback("onNativeAudioStarted", "false,'Este Android no tiene reconocimiento de voz sin conexión compatible. Instalá el paquete español sin conexión y volvé a intentar.'");
+        if (Build.VERSION.SDK_INT < 31) {
+            callAudioCallback("onNativeAudioStarted", "false,'Este Android no admite enviar el audio grabado al servicio de reconocimiento del sistema. El texto y los demás mensajes siguen disponibles.'");
             return;
         }
         try {
@@ -1300,8 +1300,8 @@ public class MainActivity extends Activity {
 
     private void startSavedAudioTranscription(String base64Wav, String audioId) {
         if (audioId == null || !audioId.matches("[a-zA-Z0-9_-]{1,80}")) return;
-        if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            callAudioCallback("onSavedAudioTranscriptionError", JSONObject.quote(audioId) + "," + JSONObject.quote("El reconocimiento local no está disponible en este Android."));
+        if (Build.VERSION.SDK_INT < 31) {
+            callAudioCallback("onSavedAudioTranscriptionError", JSONObject.quote(audioId) + "," + JSONObject.quote("Este Android no admite enviar el audio guardado al servicio de reconocimiento del sistema."));
             return;
         }
         if (nativeAudioCaptureActive || nativeAudioRecognizer != null) {
@@ -1326,7 +1326,12 @@ public class MainActivity extends Activity {
                 output.flush();
                 output.getFD().sync();
             }
-            nativeAudioFile = null;
+            nativeAudioFile = File.createTempFile("nexo_saved_voice_", ".wav", getCacheDir());
+            try (FileOutputStream output = new FileOutputStream(nativeAudioFile)) {
+                output.write(wav);
+                output.flush();
+                output.getFD().sync();
+            }
             nativeAudioCancelled = false;
             startNativeAudioTranscription("es-AR", audioId, true);
         } catch (Exception error) {
@@ -1343,8 +1348,10 @@ public class MainActivity extends Activity {
     private void startNativeAudioTranscription(String language, String savedAudioId, boolean allowLocaleFallback) {
         if (nativeAudioCancelled || nativeAudioRawFile == null || !nativeAudioRawFile.isFile()) return;
         try {
-            nativeAudioSource = ParcelFileDescriptor.open(nativeAudioRawFile, ParcelFileDescriptor.MODE_READ_ONLY);
-            nativeAudioRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            if (Build.VERSION.SDK_INT >= 33) {
+                nativeAudioSource = ParcelFileDescriptor.open(nativeAudioRawFile, ParcelFileDescriptor.MODE_READ_ONLY);
+            }
+            nativeAudioRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
             nativeAudioRecognizer.setRecognitionListener(new RecognitionListener() {
                 @Override public void onReadyForSpeech(Bundle params) {}
                 @Override public void onBeginningOfSpeech() {}
@@ -1403,12 +1410,18 @@ public class MainActivity extends Activity {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
-            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, nativeAudioSource);
-            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
-            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT);
-            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, NEXO_VOICE_SAMPLE_RATE);
+            if (Build.VERSION.SDK_INT >= 33) {
+                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, nativeAudioSource);
+                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
+                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT);
+                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, NEXO_VOICE_SAMPLE_RATE);
+            } else {
+                Uri audioUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", nativeAudioFile);
+                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_INJECT_SOURCE, audioUri);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
             nativeAudioRecognizer.startListening(intent);
         } catch (Exception error) {
             callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote("El servicio de reconocimiento nativo no pudo procesar el clip."));
