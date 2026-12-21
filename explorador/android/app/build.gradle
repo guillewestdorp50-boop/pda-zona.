@@ -317,3 +317,5 @@ dependencies {
 // NEXO 1.0.251: audio con reconocimiento del sistema en línea y Chispa con proporciones de cachorro. [publish]
 
 // NEXO 1.0.252: transcripción de voz independiente con Groq Whisper; AI Horde y Chispa sin cambios. [publish]
+
+// Disparo de publicación estable NEXO 1.0.252 [publish]
