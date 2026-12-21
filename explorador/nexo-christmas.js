@@ -273,6 +273,12 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   window.NexoChristmas = {
     show: () => setActive(true),
     hide: () => setActive(false),
-    isVisible: () => active
+    isVisible: () => active,
+    getChispaSeat: () => ({
+      x: TREE_OFFSET_X + 0.92,
+      z: 1.02,
+      facingX: TREE_OFFSET_X + 0.02,
+      facingZ: 0.12
+    })
   };
 })();
