@@ -707,18 +707,18 @@ window.NexoLocalEngine = {
     const audio=form.get("audio");
     if(!transcript)return new Response(JSON.stringify({error:"Android no entregó la transcripción del mensaje."}),{status:422,headers:{"content-type":"application/json"}});
     if(!audio||typeof audio.size!=="number"||audio.size<1500||!String(audio.type||"").startsWith("audio/"))return new Response(JSON.stringify({error:"No llegó un clip de audio válido."}),{status:400,headers:{"content-type":"application/json"}});
-    const normalizedVoiceCommand=transcript.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[.,!?¡¿;:]/g,"").split(/\\s+/).filter(Boolean).join(" ");
-    if(normalizedVoiceCommand==="silencio chispa"||normalizedVoiceCommand==="silencio chispa un ratito")return new Response(JSON.stringify({ok:true,controlCommand:"mute_chispa",transcript}),{status:200,headers:{"content-type":"application/json"}});
-    if(normalizedVoiceCommand==="gracias chispa")return new Response(JSON.stringify({ok:true,controlCommand:"unmute_chispa",transcript}),{status:200,headers:{"content-type":"application/json"}});
+    const normalizedVoiceCommand=transcript.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?¡¿;:]/g,"").split(/\s+/).filter(Boolean).join(" ");
+    if(normalizedVoiceCommand==="silencio chispa"||normalizedVoiceCommand==="silencio chispa un ratito")return new Response(JSON.stringify({ok:true,controlCommand:"mute_chispa",audioId:crypto.randomUUID(),transcript,mimeType:String(audio.type||"audio/wav"),size:audio.size}),{status:200,headers:{"content-type":"application/json"}});
+    if(normalizedVoiceCommand==="gracias chispa")return new Response(JSON.stringify({ok:true,controlCommand:"unmute_chispa",audioId:crypto.randomUUID(),transcript,mimeType:String(audio.type||"audio/wav"),size:audio.size}),{status:200,headers:{"content-type":"application/json"}});
     const parseFormJson=(key,fallback)=>{try{return JSON.parse(String(form.get(key)||JSON.stringify(fallback)));}catch{return fallback;}};
     const priorMessages=parseFormJson("messages",[]);
     const messages=(Array.isArray(priorMessages)?priorMessages:[]).filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string");
     messages.push({role:"user",content:transcript});
-    const normalized=transcript.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[¿?¡!,.;:]/g,"").replace(/\\s+/g," ").trim();
-    const mentionsPet=/\\b(chispa|perro|perrito|mascota)\\b/.test(normalized);
-    const addressesNexo=/\\b(nexo|podrias|podes|puedes|decile|decirle|pedile|pedirle|avisale|ordenale)\\b/.test(normalized);
+    const normalized=transcript.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[¿?¡!,.;:]/g,"").replace(/\s+/g," ").trim();
+    const mentionsPet=/\b(chispa|perro|perrito|mascota)\b/.test(normalized);
+    const addressesNexo=/\b(nexo|podrias|podes|puedes|decile|decirle|pedile|pedirle|avisale|ordenale)\b/.test(normalized);
     const petActionRequest=mentionsPet&&addressesNexo
-      ?(/\\b(silencio|callate|callado|callada|no ladres|no ladre|deje de ladrar|deja de ladrar|pare de ladrar|dejar de ladrar|no haga ruido|no hagas ruido)\\b/.test(normalized)?"mute":/\\b(vuelv[ae] a ladrar|pueda ladrar|puede ladrar|ladre libremente|ladra libremente|haga ruido|ladrar de nuevo|que ladre)\\b/.test(normalized)?"unmute":null)
+      ?(/\b(silencio|callate|callado|callada|no ladres|no ladre|deje de ladrar|deja de ladrar|pare de ladrar|dejar de ladrar|no haga ruido|no hagas ruido)\b/.test(normalized)?"mute":/\b(vuelv[ae] a ladrar|pueda ladrar|puede ladrar|ladre libremente|ladra libremente|haga ruido|ladrar de nuevo|que ladre)\b/.test(normalized)?"unmute":null)
       :null;
     const chatBody={
       messages,
