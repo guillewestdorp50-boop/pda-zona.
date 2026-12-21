@@ -1326,7 +1326,12 @@ public class MainActivity extends Activity {
                 output.flush();
                 output.getFD().sync();
             }
-            nativeAudioFile = null;
+            nativeAudioFile = File.createTempFile("nexo_saved_voice_", ".wav", getCacheDir());
+            try (FileOutputStream output = new FileOutputStream(nativeAudioFile)) {
+                output.write(wav);
+                output.flush();
+                output.getFD().sync();
+            }
             nativeAudioCancelled = false;
             startNativeAudioTranscription("es-AR", audioId, true);
         } catch (Exception error) {
@@ -1413,7 +1418,9 @@ public class MainActivity extends Activity {
                 intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT);
                 intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, NEXO_VOICE_SAMPLE_RATE);
             } else {
-                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_INJECT_SOURCE, Uri.fromFile(nativeAudioFile));
+                Uri audioUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", nativeAudioFile);
+                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_INJECT_SOURCE, audioUri);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             }
             nativeAudioRecognizer.startListening(intent);
         } catch (Exception error) {
