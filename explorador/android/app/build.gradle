@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 252
-        versionName '1.0.251'
+        versionCode 253
+        versionName '1.0.252'
     }
 
     signingConfigs {
@@ -315,3 +315,5 @@ dependencies {
 // Disparo de publicación estable NEXO 1.0.249, modelo Chispa desde APK GitHub. [publish]
 
 // NEXO 1.0.251: audio con reconocimiento del sistema en línea y Chispa con proporciones de cachorro. [publish]
+
+// NEXO 1.0.252: transcripción de voz independiente con Groq Whisper; AI Horde y Chispa sin cambios. [publish]

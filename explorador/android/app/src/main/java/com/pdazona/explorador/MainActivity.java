@@ -1,5 +1,14 @@
 package com.pdazona.explorador;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.text.InputType;
+import android.widget.EditText;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import java.security.KeyStore;
+import java.security.SecureRandom;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.speech.RecognizerIntent;
@@ -1044,6 +1053,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void seekReply(int positionMs) {
             runOnUiThread(() -> { if (replyPlayer != null) { replyPlayer.seekTo(Math.max(0, positionMs)); sendReplyProgress(); } });
         }
+        @JavascriptInterface public void configureGroqKey() {
+            runOnUiThread(() -> promptForGroqKey(null, false));
+        }
         @JavascriptInterface public void startRecording() {
             runOnUiThread(() -> startNativeAudioRecording());
         }
@@ -1333,7 +1345,7 @@ public class MainActivity extends Activity {
                 output.getFD().sync();
             }
             nativeAudioCancelled = false;
-            startNativeAudioTranscription("es-AR", audioId, true);
+            transcribeAudioWithGroq(audioId);
         } catch (Exception error) {
             deleteNativeAudioFiles();
             String message = error.getMessage() == null ? "No se pudo preparar el audio guardado para transcribir." : error.getMessage();
@@ -1342,7 +1354,7 @@ public class MainActivity extends Activity {
     }
 
     private void startNativeAudioTranscription() {
-        startNativeAudioTranscription("es-AR", null, true);
+        transcribeAudioWithGroq(null);
     }
 
     private void startNativeAudioTranscription(String language, String savedAudioId, boolean allowLocaleFallback) {
@@ -1428,6 +1440,166 @@ public class MainActivity extends Activity {
             releaseNativeAudioTranscriber();
             deleteNativeAudioFiles();
         }
+    }
+
+
+    // GROQ Whisper: la clave se cifra con una clave AES no exportable de Android Keystore.
+    private static final String GROQ_KEY_ALIAS = "NEXO_GROQ_AES_KEY";
+    private static final String GROQ_PREFS = "nexo_secure_voice";
+    private static final String GROQ_PREF_CIPHER = "groq_key_cipher";
+    private static final String GROQ_PREF_IV = "groq_key_iv";
+
+    private SecretKey getOrCreateGroqEncryptionKey() throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (store.containsAlias(GROQ_KEY_ALIAS)) {
+            return ((java.security.KeyStore.SecretKeyEntry) store.getEntry(GROQ_KEY_ALIAS, null)).getSecretKey();
+        }
+        KeyGenerator generator = KeyGenerator.getInstance("AES", "AndroidKeyStore");
+        android.security.keystore.KeyGenParameterSpec spec =
+            new android.security.keystore.KeyGenParameterSpec.Builder(
+                GROQ_KEY_ALIAS,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+            ).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+             .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+             .setRandomizedEncryptionRequired(true)
+             .build();
+        generator.init(spec);
+        return generator.generateKey();
+    }
+
+    private void saveGroqApiKey(String value) throws Exception {
+        String key = value == null ? "" : value.trim();
+        if (!key.startsWith("gsk_") || key.length() < 20) throw new IOException("La clave de Groq no parece válida.");
+        SecretKey secret = getOrCreateGroqEncryptionKey();
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, secret);
+        byte[] encrypted = cipher.doFinal(key.getBytes(StandardCharsets.UTF_8));
+        getSharedPreferences(GROQ_PREFS, MODE_PRIVATE).edit()
+            .putString(GROQ_PREF_IV, Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP))
+            .putString(GROQ_PREF_CIPHER, Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .apply();
+    }
+
+    private String readGroqApiKey() throws Exception {
+        SharedPreferences prefs = getSharedPreferences(GROQ_PREFS, MODE_PRIVATE);
+        String encoded = prefs.getString(GROQ_PREF_CIPHER, "");
+        String ivText = prefs.getString(GROQ_PREF_IV, "");
+        if (encoded.isEmpty() || ivText.isEmpty()) return "";
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateGroqEncryptionKey(),
+            new GCMParameterSpec(128, Base64.decode(ivText, Base64.NO_WRAP)));
+        return new String(cipher.doFinal(Base64.decode(encoded, Base64.NO_WRAP)), StandardCharsets.UTF_8);
+    }
+
+    private void promptForGroqKey(String savedAudioId, boolean retry) {
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setHint("gsk_…");
+        new AlertDialog.Builder(this)
+            .setTitle("Configurar transcripción de audio")
+            .setMessage("Pegá tu API key de Groq. Se guarda cifrada en este teléfono y no se envía a AI Horde ni a GitHub.")
+            .setView(input)
+            .setNegativeButton("Ahora no", (dialog, which) -> reportGroqError(savedAudioId, "Falta configurar la clave de Groq. El audio original se conserva."))
+            .setPositiveButton("Guardar y transcribir", (dialog, which) -> {
+                try {
+                    saveGroqApiKey(input.getText().toString());
+                    transcribeAudioWithGroq(savedAudioId);
+                } catch (Exception error) {
+                    reportGroqError(savedAudioId, error.getMessage() == null ? "No se pudo guardar la clave de Groq." : error.getMessage());
+                }
+            }).show();
+    }
+
+    private void reportGroqError(String savedAudioId, String message) {
+        if (savedAudioId != null) {
+            callAudioCallback("onSavedAudioTranscriptionError", JSONObject.quote(savedAudioId) + "," + JSONObject.quote(message));
+        } else {
+            callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote(message));
+        }
+        deleteNativeAudioFiles();
+    }
+
+    private void transcribeAudioWithGroq(String savedAudioId) {
+        if (nativeAudioFile == null || !nativeAudioFile.isFile()) {
+            reportGroqError(savedAudioId, "No se encontró el archivo WAV para transcribir.");
+            return;
+        }
+        final String apiKey;
+        try {
+            apiKey = readGroqApiKey();
+        } catch (Exception error) {
+            reportGroqError(savedAudioId, "No se pudo abrir la clave cifrada de Groq. Volvé a configurarla.");
+            return;
+        }
+        if (apiKey.isEmpty()) {
+            promptForGroqKey(savedAudioId, false);
+            return;
+        }
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                String boundary = "NexoGroq" + UUID.randomUUID().toString().replace("-", "");
+                URL endpoint = new URL("https://api.groq.com/openai/v1/audio/transcriptions");
+                connection = (HttpURLConnection) endpoint.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(90000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Authorization", "Bearer " + apiKey);
+                connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+                try (java.io.OutputStream output = connection.getOutputStream()) {
+                    writeGroqFormField(output, boundary, "model", "whisper-large-v3-turbo");
+                    writeGroqFormField(output, boundary, "language", "es");
+                    writeGroqFormField(output, boundary, "response_format", "json");
+                    writeGroqFormField(output, boundary, "temperature", "0");
+                    output.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"nexo-audio.wav\"\r\nContent-Type: audio/wav\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                    try (FileInputStream input = new FileInputStream(nativeAudioFile)) {
+                        byte[] buffer = new byte[8192];
+                        int count;
+                        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    }
+                    output.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+                    output.flush();
+                }
+                int status = connection.getResponseCode();
+                java.io.InputStream responseStream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder responseText = new StringBuilder();
+                if (responseStream != null) {
+                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(responseStream, StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) responseText.append(line);
+                    }
+                }
+                if (status < 200 || status >= 300) {
+                    String message = "Groq rechazó la transcripción (HTTP " + status + ").";
+                    try {
+                        JSONObject errorJson = new JSONObject(responseText.toString());
+                        JSONObject detail = errorJson.optJSONObject("error");
+                        if (detail != null && detail.has("message")) message = "Groq: " + detail.optString("message");
+                    } catch (Exception ignored) {}
+                    throw new IOException(message);
+                }
+                String transcript = new JSONObject(responseText.toString()).optString("text", "").trim();
+                if (transcript.isEmpty()) throw new IOException("Groq no encontró palabras en el audio. El clip original se conserva.");
+                if (savedAudioId != null) {
+                    callAudioCallback("onSavedAudioTranscript", JSONObject.quote(savedAudioId) + "," + JSONObject.quote(transcript));
+                } else {
+                    callAudioCallback("onNativeAudioTranscript", JSONObject.quote(transcript));
+                }
+            } catch (Exception error) {
+                reportGroqError(savedAudioId, error.getMessage() == null ? "No se pudo conectar con Groq para transcribir el audio." : error.getMessage());
+            } finally {
+                if (connection != null) connection.disconnect();
+                deleteNativeAudioFiles();
+            }
+        }, "NexoGroqTranscription").start();
+    }
+
+    private void writeGroqFormField(java.io.OutputStream output, String boundary, String name, String value) throws IOException {
+        String part = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n";
+        output.write(part.getBytes(StandardCharsets.UTF_8));
     }
 
     private void releaseNativeAudioTranscriber() {
