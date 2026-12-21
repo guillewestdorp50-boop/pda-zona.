@@ -42,3 +42,61 @@ jobs:
       - name: Compilar APK de verificación
         working-directory: explorador/android
         run: gradle --no-daemon --build-cache --console=plain :app:assembleDebug
+
+  # APK firmado de validación interna para probar la actualización en un dispositivo real.
+  # No crea releases ni modifica el catálogo del actualizador.
+  build-signed-validation:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Instalar plataforma Android
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Preparar firma estable sin exponer secretos
+        env:
+          KS: ${{ secrets.EXPLORER_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.EXPLORER_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.EXPLORER_KEY_ALIAS }}
+          KP: ${{ secrets.EXPLORER_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KS" ] || [ -z "$KSP" ] || [ -z "$ALIAS" ] || [ -z "$KP" ]; then
+            echo "::error::No están disponibles los secretos de firma estable; no se generará un APK alternativo."
+            exit 1
+          fi
+          printf '%s' "$KS" | base64 --decode > "$RUNNER_TEMP/exploradores-release.jks"
+          echo "EXPLORER_KEYSTORE_PATH=$RUNNER_TEMP/exploradores-release.jks" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEYSTORE_PASSWORD=$KSP" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+          echo "EXPLORER_KEY_PASSWORD=$KP" >> "$GITHUB_ENV"
+      - name: Compilar APK firmado sin publicar
+        working-directory: explorador/android
+        run: gradle --no-daemon --build-cache --console=plain --stacktrace :app:assembleRelease
+      - name: Verificar certificado de producción
+        working-directory: explorador/android
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep -F "Signer #1 certificate SHA-256 digest: aba2cc66555fe4f54e816467dd77cf8f3ec354765ce902c7a0661ec6758a5322"
+      - name: Adjuntar APK firmado para prueba en Moto G14
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXO-1.0.249-validacion-Moto-G14
+          path: explorador/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
