@@ -125,7 +125,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
   // URL versionada: fuerza la descarga del Beagle nuevo y evita reutilizar respuestas HTTP del cuerpo anterior.
-  const petModelUrl='https://nexo-api-core.guillewestdorp50.workers.dev/api/pet-model?v=1.0.157';
+  const petModelUrl='https://nexo-api-core.guillewestdorp50.workers.dev/api/pet-model?v=1.0.251';
   const petLoader=new GLTFLoader();
   let mixer=null,actions={},currentAction=null,modelReady=false;
   // Ladrido breve CC0, sincronizado exclusivamente con el clip Bark.
@@ -170,6 +170,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     if(key)playClip(key,fade);
   }
 
+  let petModelFallbackAttempted=false;
   function loadPetModel(sourceUrl,bundled=false){
     petLoader.load(sourceUrl,gltf=>{
       const model=gltf.scene;
@@ -208,10 +209,13 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         status.textContent=(bundled?'Leyendo Chispa incluida… ':'Recibiendo modelo original… ')+Math.round(progress.loaded/1024)+' KB';
       }
     },error=>{
-      if(!bundled){
-        console.warn('NEXO PET: la fuente habitual no respondió; se usa el Beagle original incluido en esta actualización.',error);
-        status.textContent='Activando Chispa incluida en la actualización…';
-        loadPetModel('./models/chispa-beagle.glb',true);
+      if(!petModelFallbackAttempted){
+        petModelFallbackAttempted=true;
+        const fallbackUrl=bundled?petModelUrl:'./models/chispa-beagle.glb';
+        const fallbackIsBundled=!bundled;
+        console.warn('NEXO PET: falla la primera fuente del modelo; se prueba la alternativa sin tocar el rig ni la identidad.',error);
+        status.textContent='Cargando modelo alternativo de Chispa…';
+        loadPetModel(fallbackUrl,fallbackIsBundled);
         return;
       }
       const target=error&&error.target?error.target:null;
@@ -233,8 +237,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       status.textContent='No se pudo cargar Chispa · '+diagnostic;
     });
   }
-  // Primero se conserva la carga que ya funciona. El GLB incluido solo se usa si falla.
-  loadPetModel(petModelUrl);
+  // Prioridad al GLB incluido y ajustado para proporciones de cachorro; el modelo remoto queda como respaldo.
+  loadPetModel('./models/chispa-beagle.glb',true);
 
   let routeIndex=0,routePhase='walk',routePauseUntil=0;
   let cycleElapsed=0;
