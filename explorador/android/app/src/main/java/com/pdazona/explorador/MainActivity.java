@@ -1325,7 +1325,6 @@ public class MainActivity extends Activity {
 
     private void releaseNativeAudioTranscriber() {
         if (nativeAudioRecognizer != null) {
-            try { nativeAudioRecognizer.cancel(); } catch (Exception ignored) {}
             try { nativeAudioRecognizer.destroy(); } catch (Exception ignored) {}
             nativeAudioRecognizer = null;
         }
