@@ -1213,11 +1213,11 @@ window.onNativeSpeechError=function(message){
  voiceState.textContent='MICRÓFONO LISTO';addMessage(message,'bot');
 };
 const micButton=document.getElementById('mic'),voiceSend=document.getElementById('voiceSend'),voiceCancel=document.getElementById('voiceCancel');
-let voiceHeld=false,voiceLocked=false,voicePointerId=null,voiceStartY=0,voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceSendOnStop=false,voiceStartPending=false;let voiceNativeStarting=false,voiceNativeRecording=false;
+let voiceHeld=false,voiceLocked=false,voicePointerId=null,voiceStartY=0,voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceSendOnStop=false,voiceStartPending=false;let voiceNativeStarting=false,voiceNativeRecording=false;let voicePendingBlob=null,voicePendingTranscript='',voicePendingAudioReady=false,voicePendingTranscriptReady=false,voicePendingSendStarted=false;
 function showVoiceControls(locked){voiceLocked=locked;micButton.classList.toggle('locked',locked);micButton.classList.toggle('recording',!locked);micButton.setAttribute('aria-pressed','true');voiceSend.hidden=!locked;voiceCancel.hidden=!locked;}
 async function beginVoice(){
  if(voiceHeld||voiceLocked)return;
- voiceHeld=true;voiceSendOnStop=false;voiceStartPending=true;voiceChunks=[];showVoiceControls(false);
+ voiceHeld=true;voiceSendOnStop=false;voiceStartPending=true;voiceChunks=[];voicePendingBlob=null;voicePendingTranscript='';voicePendingAudioReady=false;voicePendingTranscriptReady=false;voicePendingSendStarted=false;showVoiceControls(false);
  if(window.AndroidAudio&&typeof window.AndroidAudio.startRecording==='function'){
   voiceNativeStarting=true;window.AndroidAudio.startRecording();return;
  }
@@ -1252,17 +1252,39 @@ window.onNativeAudioStarted=(ok,error)=>{
  voiceNativeRecording=true;voiceState.textContent='GRABANDO AUDIO…';setNexoMode('listening');
  if(!voiceHeld&&!voiceLocked)stopVoiceRecording(voiceSendOnStop);
 };
+function trySendNativeVoice(){
+ if(voicePendingSendStarted||!voicePendingAudioReady||!voicePendingTranscriptReady)return;
+ voicePendingSendStarted=true;
+ if(voicePendingBlob&&voicePendingBlob.size>1800&&voicePendingTranscript.trim())sendVoiceMessage(voicePendingBlob,voicePendingTranscript);
+ else{
+  voiceState.textContent='NO SE PUDO PREPARAR EL MENSAJE';
+  addMessage('No se pudo obtener el clip y su transcripción. Podés volver a grabarlo.','bot');
+  setNexoMode('');
+ }
+}
 window.onNativeAudioReady=(base64,mimeType)=>{
  voiceNativeRecording=false;
  try{
   const raw=atob(base64),bytes=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-  const blob=new Blob([bytes],{type:mimeType||'audio/mp4'});
-  if(voiceSendOnStop&&blob.size>1800)sendVoiceMessage(blob);else voiceState.textContent='LISTO';
+  voicePendingBlob=new Blob([bytes],{type:mimeType||'audio/wav'});
+  voicePendingAudioReady=true;
+  trySendNativeVoice();
  }catch(error){voiceState.textContent='ERROR AL LEER EL AUDIO';}
 };
-window.onNativeAudioCancelled=()=>{voiceNativeRecording=false;voiceState.textContent='LISTO';setNexoMode('');};
-window.onNativeAudioError=message=>{voiceNativeRecording=false;voiceState.textContent=message||'ERROR AL GRABAR';setNexoMode('');};
+window.onNativeAudioTranscript=transcript=>{
+ voicePendingTranscript=String(transcript||'').trim();
+ voicePendingTranscriptReady=true;
+ trySendNativeVoice();
+};
+window.onNativeAudioTranscriptionError=message=>{
+ voicePendingTranscript='';voicePendingTranscriptReady=true;voicePendingSendStarted=true;
+ voiceState.textContent='ERROR DE TRANSCRIPCIÓN';
+ addMessage(String(message||'Android no pudo transcribir el mensaje.'),'bot');
+ setNexoMode('');
+};
+window.onNativeAudioCancelled=()=>{voiceNativeRecording=false;voicePendingBlob=null;voicePendingTranscript='';voiceState.textContent='LISTO';setNexoMode('');};
+window.onNativeAudioError=message=>{voiceNativeRecording=false;voicePendingBlob=null;voicePendingTranscript='';voiceState.textContent=message||'ERROR AL GRABAR';setNexoMode('');};
 function stopVoiceRecording(send){
  voiceHeld=false;voiceLocked=false;voiceSendOnStop=send;
  micButton.classList.remove('recording','locked');micButton.setAttribute('aria-pressed','false');voiceSend.hidden=true;voiceCancel.hidden=true;
@@ -1276,15 +1298,15 @@ function stopVoiceRecording(send){
   voiceStream&&voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null;voiceState.textContent='LISTO';setNexoMode('');
  }
 }
-async function sendVoiceMessage(blob){
+async function sendVoiceMessage(blob,transcript){
  try{if(window.AndroidControl&&typeof window.AndroidControl.stopVolumeBurst==="function"&&window.AndroidControl.hasActiveVolumeBurst())window.AndroidControl.stopVolumeBurst();}catch(e){}
  const installId=(()=>{try{return window.AndroidApp&&window.AndroidApp.getInstallId?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})();
  if(!installId){voiceState.textContent='DISPOSITIVO NO IDENTIFICADO';return;}
- busy=true;window.NexoChatBusy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · ESCUCHANDO AUDIO';
- const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está escuchando tu mensaje…';messagesEl.appendChild(pending);
+ if(!String(transcript||'').trim())throw new Error('Falta la transcripción nativa de Android.');\n busy=true;window.NexoChatBusy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · RECIBIENDO AUDIO + TEXTO';
+ const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está recibiendo tu mensaje de voz…';messagesEl.appendChild(pending);
  try{
   const requestStartedAt=performance.now();
-  const form=new FormData();form.append('audio',blob,'mensaje-voz.'+(blob.type.includes('mp4')?'m4a':'webm'));form.append('installId',installId);
+  const form=new FormData();form.append('audio',blob,'mensaje-voz.wav');form.append('transcript',String(transcript).trim());form.append('memoryMatches',buildNexoMemoryRecall(String(transcript).trim()));form.append('installId',installId);
   form.append('messages',JSON.stringify(history));form.append('memoryArchive',JSON.stringify(history.map(item=>({role:item.role,content:String(item.content||'')}))));form.append('encyclopediaArchive',JSON.stringify(typeof window.NexoEncyclopediaGetRecallArchive==='function'?window.NexoEncyclopediaGetRecallArchive():[]));form.append('profile',JSON.stringify(profile));form.append('memorySummary',memorySummary||'');form.append('pet',JSON.stringify(getActivePetContext()||{}));form.append('simulationMode',String((()=>{try{return localStorage.getItem('nexo.simulacro.enabled')==='1';}catch(e){return false;}})()));form.append('controlAvailable',String(isNexoTvControlReady()));form.append('controlCapabilities',JSON.stringify(getNexoControlCapabilities()));form.append('controlVolume',JSON.stringify(getNexoControlVolumeInfo()));form.append('activeTvApp',(()=>{try{return localStorage.getItem("nexo.control.activeTvApp")||"";}catch(e){return "";}})());
   const response=await window.NexoLocalApi.request('/api/voice',{method:'POST',body:form});
   const data=await response.json().catch(()=>({}));
@@ -1310,7 +1332,7 @@ async function sendVoiceMessage(blob){
   pending.remove();addMessage(data.transcript,'user',{audioId:data.audioId});
   const clientElapsedMs=Math.round(performance.now()-requestStartedAt);
   const timingLabel=(clientElapsedMs/1000).toFixed(1).replace('.',',')+' s'+(Number.isFinite(data.timing?.inferenceMs)?' · IA '+(data.timing.inferenceMs/1000).toFixed(1).replace('.',',')+' s':'')+(Number.isFinite(data.timing?.transcriptionMs)?' · voz '+(data.timing.transcriptionMs/1000).toFixed(1).replace('.',',')+' s':'');
-  connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='AUDIO ENVIADO';
+  connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='AUDIO + TRANSCRIPCIÓN ENVIADOS';
   queueNexoVoiceReply(data.reply,timingLabel);
   updateLongTermMemory();
  }catch(error){pending.remove();addMessage(error.message||'No se pudo enviar el audio.','bot');voiceState.textContent='ERROR AL ENVIAR';}
