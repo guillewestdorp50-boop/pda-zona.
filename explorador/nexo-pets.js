@@ -232,8 +232,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   // Primero se conserva la carga que ya funciona. El GLB incluido solo se usa si falla.
   loadPetModel(petModelUrl);
 
-  let nextInteraction=8+Math.random()*5;
   let routeIndex=0,routePhase='walk',routePauseUntil=0;
+  let cyclePhase='walk',cycleElapsed=0,cyclePauseUntil=0;
   let routeTargetYaw=0,heroVisible=true;
   // Ruta alrededor de NEXO: z positivo pasa delante y z negativo por detrás.
   const route=[
@@ -271,33 +271,66 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   function updatePet(dt,t){
     if(!active||!heroVisible||document.hidden||!modelReady)return;
     const waypoint=route[routeIndex];
-    if(routePhase==='walk'){
+
+    // Ciclo principal: 30 s caminando y 30 s detenido.
+    // El punto Sit es una pausa especial de 10 minutos; al terminar,
+    // Chispa retoma el ciclo con una nueva fase de caminata.
+    if(routePhase==='sit'){
+      if(t>=routePauseUntil){
+        routeIndex=(routeIndex+1)%route.length;
+        routePhase='walk';
+        cyclePhase='walk';
+        cycleElapsed=0;
+      }else{
+        playNamed('Sit',.25);
+      }
+    }else if(routePhase==='pause'){
+      if(t>=routePauseUntil){
+        routeIndex=(routeIndex+1)%route.length;
+        routePhase='walk';
+      }else playNamed(waypoint.action==='Bark'?'Bark':'Idle',.2);
+    }else if(cyclePhase==='rest'){
+      playNamed('Idle',.2);
+      if(t>=cyclePauseUntil){
+        cyclePhase='walk';
+        cycleElapsed=0;
+      }
+    }else{
+      cycleElapsed+=dt;
       const dx=waypoint.x-pet.position.x,dz=waypoint.z-pet.position.z;
       const distance=Math.hypot(dx,dz);
       if(distance<.045){
-        routePhase='pause';routePauseUntil=t+waypoint.pause;
         routeTargetYaw=Math.atan2(-pet.position.x,-pet.position.z);
-        playNamed(waypoint.action,.25);
-        if(waypoint.action==='Bark')playBarkSound();
+        if(waypoint.action==='Sit'){
+          routePhase='sit';
+          routePauseUntil=t+600;
+          playNamed('Sit',.25);
+        }else if(waypoint.action==='Bark'){
+          routePhase='pause';
+          routePauseUntil=t+waypoint.pause;
+          playNamed('Bark',.25);
+          playBarkSound();
+        }else{
+          routeIndex=(routeIndex+1)%route.length;
+        }
       }else{
-        const speed=waypoint.action==='Run'?.34:.20;
+        const speed=.20;
         const step=Math.min(distance,speed*dt);
         pet.position.x+=(dx/distance)*step;
         pet.position.z+=(dz/distance)*step;
         routeTargetYaw=Math.atan2(dx,dz);
         playNamed('Walk',.18);
       }
-    }else if(t>=routePauseUntil){
-      routeIndex=(routeIndex+1)%route.length;
-      routePhase='walk';
+      if(routePhase==='walk'&&cyclePhase==='walk'&&cycleElapsed>=30){
+        cyclePhase='rest';
+        cyclePauseUntil=t+30;
+        playNamed('Idle',.2);
+      }
     }
+
     const yawDelta=Math.atan2(Math.sin(routeTargetYaw-pet.rotation.y),Math.cos(routeTargetYaw-pet.rotation.y));
     pet.rotation.y+=yawDelta*(1-Math.exp(-dt*4.5));
     if(mixer)mixer.update(dt);
-    if(t>=nextInteraction){
-      if(routePhase==='walk'&&Math.random()<.35)playNamed(Math.random()<.5?'Trot':'Run',.2);
-      nextInteraction=t+10+Math.random()*8;
-    }
   }
   registerPetFrame(updatePet);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRenderLoop();else startRenderLoop();});
