@@ -1,5 +1,4 @@
 const MODEL = "nexo-ai-horde-chat";
-const VOICE_MODEL = "nexo-local-dictation-disabled";
 const SIMULACRO_INSTALL_IDS = new Set(["90bae7b3-afe1-4787-b8ce-893754fe2f63"]);
 const SYSTEM_PROMPT = [
   "Sos NEXO, el compañero virtual del operador. Hablás español rioplatense natural, cálido, cercano y con buena onda. Tenés personalidad amable, despierta, curiosa y un toque de humor; sos un robot compañero, no un asistente corporativo ni un personaje infantil exagerado.",
@@ -402,7 +401,7 @@ window.NexoLocalEngine = {
     }
 
     if (url.pathname === "/health" && request.method === "GET") {
-      return json({ ok: true, service: "NEXO", aiConfigured: Boolean(runtime.AI), provider: "AI Horde", model: MODEL, voiceModel: VOICE_MODEL });
+      return json({ ok: true, service: "NEXO", aiConfigured: Boolean(runtime.AI), provider: "AI Horde", model: MODEL });
     }
 
     if (url.pathname === "/api/device-authorized" && request.method === "POST") {
@@ -450,102 +449,7 @@ window.NexoLocalEngine = {
     }
 
     if (url.pathname === "/api/voice" && request.method === "POST") {
-      const ip = "local";
-      if (!allowed(ip)) return json({ error: "Hay muchas consultas seguidas. Esperá un momento y probá otra vez." }, 429);
-      try {
-        const form = await request.formData();
-        const audio = form.get("audio");
-        const installId = String(form.get("installId") || "").trim();
-        if (!(audio instanceof File) || !audio.type.startsWith("audio/")) return json({ error: "No llegó un archivo de audio válido." }, 400);
-        if (!/^[0-9a-f-]{36}$/i.test(installId)) return json({ error: "No se pudo identificar esta instalación de NEXO." }, 400);
-        if (audio.size < 1500) return json({ error: "La grabación está vacía o es demasiado corta." }, 400);
-        if (audio.size > 8 * 1024 * 1024) return json({ error: "El audio supera el límite de 8 MB." }, 413);
-
-        const bytes = await audio.arrayBuffer();
-        const audioBytes = new Uint8Array(bytes);
-        let binary = "";
-        for (let offset = 0; offset < audioBytes.length; offset += 0x8000) {
-          binary += String.fromCharCode(...audioBytes.subarray(offset, offset + 0x8000));
-        }
-        const transcriptionStartedAt = Date.now();
-        const transcription = await runtime.AI.run(VOICE_MODEL, { audio: btoa(binary), language: "es" });
-        const transcriptionMs = Date.now() - transcriptionStartedAt;
-        const transcript = String(transcription?.text || "").trim();
-        if (!transcript) return json({ error: "No pude reconocer palabras en el audio. Podés intentarlo otra vez." }, 422);
-
-        // Comandos locales exactos de Chispa: se procesan antes del historial y del modelo.
-        // Igual que los comandos de modo de NEXO, no generan respuesta ni consumen inferencia.
-        const normalizedVoiceCommand = transcript.toLocaleLowerCase("es-AR")
-          .replace(/[.,!?¡¿;:]/g, "").split(/\s+/).filter(Boolean).join(" ").trim();
-        if (normalizedVoiceCommand === "silencio chispa" || normalizedVoiceCommand === "silencio chispa un ratito") {
-          return json({ ok: true, controlCommand: "mute_chispa", transcript });
-        }
-        if (normalizedVoiceCommand === "gracias chispa") {
-          return json({ ok: true, controlCommand: "unmute_chispa", transcript });
-        }
-
-        const priorMessages = cleanMessages(
-          (() => { try { return JSON.parse(String(form.get("messages") || "[]")); } catch { return []; } })(),
-        );
-        let profile = {};
-        try { profile = JSON.parse(String(form.get("profile") || "{}")); } catch {}
-        profile = profile && typeof profile === "object" ? profile : {};
-        const memorySummary = sanitizeNexoReply(String(form.get("memorySummary") || ""));
-        let memoryArchive = [];
-        try {
-          const rawArchive = String(form.get("memoryArchive") || "");
-          memoryArchive = JSON.parse(rawArchive);
-        } catch {}
-        let encyclopediaArchive = [];
-        try {
-          const rawEncyclopedia = String(form.get("encyclopediaArchive") || "[]");
-          const parsedEncyclopedia = JSON.parse(rawEncyclopedia);
-          if (Array.isArray(parsedEncyclopedia)) {
-            encyclopediaArchive = parsedEncyclopedia.map(item => ({
-              role: "user",
-              content: [
-                item?.kind, item?.date, item?.title, item?.category,
-                item?.fact, item?.response, item?.interpretation, item?.source,
-                item?.summary,
-                ...(Array.isArray(item?.facts) ? item.facts.flatMap(fact => [fact?.title, fact?.fact, fact?.response, fact?.interpretation, fact?.source]) : [])
-              ].filter(value => typeof value === "string" || typeof value === "number").join(" ")
-            }));
-          }
-        } catch {}
-        const memoryRecall = retrieveMemoryContext(transcript, [...(Array.isArray(memoryArchive) ? memoryArchive : []), ...encyclopediaArchive]);
-        const simulationMode = form.get("simulationMode") === "true" && SIMULACRO_INSTALL_IDS.has(installId);
-        const petActionRequest = detectVoicePetAction(transcript);
-        const controlAvailable = form.get("controlAvailable") === "true";
-        let controlCapabilities = [];
-        try { controlCapabilities = JSON.parse(String(form.get("controlCapabilities") || "[]")); } catch {}
-        let controlVolume = null;
-        try { controlVolume = JSON.parse(String(form.get("controlVolume") || "null")); } catch {}
-        const activeTvApp = String(form.get("activeTvApp") || "").trim().toLowerCase();
-        const tvControlAction = await detectTvControlAction(env, [...priorMessages, { role: "user", content: transcript }], controlAvailable, controlCapabilities, activeTvApp);
-        const tvControlContext = getTvControlContext(tvControlAction, controlAvailable, controlCapabilities, [...priorMessages, { role: "user", content: transcript }], controlVolume);
-        let pet = {};
-        try { pet = JSON.parse(String(form.get("pet") || "{}")); } catch {}
-        const inferenceStartedAt = Date.now();
-        const replyResult = await runtime.AI.run(MODEL, {
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT + getIdentityContext(profile, memorySummary) + getMemoryRecallContext(memoryRecall) + getPetContext(pet) + (petActionRequest === "mute" ? "\n\nORDEN LOCAL DE CHISPA: El operador te pidió que le indiques a Chispa que haga silencio. Respondé únicamente con la frase exacta: Silencio, Chispa." : petActionRequest === "unmute" ? "\n\nORDEN LOCAL DE CHISPA: El operador te pidió que habilites nuevamente los ladridos de Chispa. Respondé únicamente con la frase exacta: Gracias, Chispa." : "") + getSimulationPrompt(simulationMode) + tvControlContext },
-            ...priorMessages,
-            { role: "user", content: transcript }
-          ],
-          max_tokens: 160,
-          temperature: 0.75
-        });
-        const inferenceMs = Date.now() - inferenceStartedAt;
-        const reply = sanitizeNexoReply(extractAnswer(replyResult));
-        if (!reply) return json({ error: "NEXO no pudo preparar una respuesta. Podés volver a enviar el mensaje." }, 502);
-        return json({ ok: true, audioId: crypto.randomUUID(), transcript, reply, mimeType: audio.type, size: audio.size, controlAction: controlAvailable ? tvControlAction : null, timing: { transcriptionMs, inferenceMs, workerMs: Date.now() - requestStartedAt } });
-      } catch (error) {
-        console.error("NEXO voice error:", String(error?.message || error).slice(0, 400));
-        if (/quota|daily|limit|neurons|billing|capacity|busy/i.test(String(error?.message || error))) {
-          return json({ error: "El servicio de IA alcanzó temporalmente su capacidad o cuota. Volvé a intentar más tarde." }, 429);
-        }
-        return json({ error: "No se pudo procesar el mensaje de voz. Probá otra vez." }, 502);
-      }
+      return json({ error: "Los mensajes de voz se transcriben localmente en Android. El servidor no recibe ni procesa clips de audio." }, 501);
     }
 
     if (url.pathname !== "/api/chat" || request.method !== "POST") {
@@ -699,7 +603,49 @@ window.NexoLocalEngine = {
     return new Response(JSON.stringify({ok:false,service:"NEXO",adapter:"local",provider:"AI Horde",providerReachable:false,aiConfigured:false,status:"provider-unreachable",error:String(error?.message||error).slice(0,180)}),{status:503,headers:{"content-type":"application/json"}});
    }
   }
-  if(route==="/api/voice")return Promise.resolve(new Response(JSON.stringify({error:"La voz no está disponible en modo sin servidor. Usá el dictado del teclado."}),{status:501,headers:{"content-type":"application/json"}}));
+  if(route==="/api/voice"){
+   try{
+    const form=options.body;
+    if(typeof FormData==="undefined"||!(form instanceof FormData))return new Response(JSON.stringify({error:"El mensaje de voz no llegó en el formato esperado."}),{status:400,headers:{"content-type":"application/json"}});
+    const transcript=String(form.get("transcript")||"").trim();
+    const audio=form.get("audio");
+    if(!transcript)return new Response(JSON.stringify({error:"Android no entregó la transcripción del mensaje."}),{status:422,headers:{"content-type":"application/json"}});
+    if(!audio||typeof audio.size!=="number"||audio.size<1500||!String(audio.type||"").startsWith("audio/"))return new Response(JSON.stringify({error:"No llegó un clip de audio válido."}),{status:400,headers:{"content-type":"application/json"}});
+    const normalizedVoiceCommand=transcript.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?¡¿;:]/g,"").split(/\s+/).filter(Boolean).join(" ");
+    if(normalizedVoiceCommand==="silencio chispa"||normalizedVoiceCommand==="silencio chispa un ratito")return new Response(JSON.stringify({ok:true,controlCommand:"mute_chispa",audioId:String(form.get("audioId")||crypto.randomUUID()),transcript,mimeType:String(audio.type||"audio/wav"),size:audio.size}),{status:200,headers:{"content-type":"application/json"}});
+    if(normalizedVoiceCommand==="gracias chispa")return new Response(JSON.stringify({ok:true,controlCommand:"unmute_chispa",audioId:String(form.get("audioId")||crypto.randomUUID()),transcript,mimeType:String(audio.type||"audio/wav"),size:audio.size}),{status:200,headers:{"content-type":"application/json"}});
+    const parseFormJson=(key,fallback)=>{try{return JSON.parse(String(form.get(key)||JSON.stringify(fallback)));}catch{return fallback;}};
+    const priorMessages=parseFormJson("messages",[]);
+    const messages=(Array.isArray(priorMessages)?priorMessages:[]).filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string");
+    messages.push({role:"user",content:transcript});
+    const normalized=transcript.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[¿?¡!,.;:]/g,"").replace(/\s+/g," ").trim();
+    const mentionsPet=/\b(chispa|perro|perrito|mascota)\b/.test(normalized);
+    const addressesNexo=/\b(nexo|podrias|podes|puedes|decile|decirle|pedile|pedirle|avisale|ordenale)\b/.test(normalized);
+    const petActionRequest=mentionsPet&&addressesNexo
+      ?(/\b(silencio|callate|callado|callada|no ladres|no ladre|deje de ladrar|deja de ladrar|pare de ladrar|dejar de ladrar|no haga ruido|no hagas ruido)\b/.test(normalized)?"mute":/\b(vuelv[ae] a ladrar|pueda ladrar|puede ladrar|ladre libremente|ladra libremente|haga ruido|ladrar de nuevo|que ladre)\b/.test(normalized)?"unmute":null)
+      :null;
+    const chatBody={
+      messages,
+      profile:parseFormJson("profile",{}),
+      memorySummary:String(form.get("memorySummary")||""),
+      memoryMatches:String(form.get("memoryMatches")||""),
+      pet:parseFormJson("pet",{}),
+      petActionRequest,
+      activeTvApp:String(form.get("activeTvApp")||""),
+      simulationMode:String(form.get("simulationMode"))==="true",
+      installId:String(form.get("installId")||""),
+      controlAvailable:String(form.get("controlAvailable"))==="true",
+      controlCapabilities:parseFormJson("controlCapabilities",[]),
+      controlVolume:parseFormJson("controlVolume",null)
+    };
+    const response=await window.NexoLocalEngine.fetch(new Request(new URL("/api/chat","https://nexo.local"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chatBody)}),{AI});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||!data.reply)return new Response(JSON.stringify({error:data.error||"NEXO no pudo responder al mensaje de voz."}),{status:response.status||502,headers:{"content-type":"application/json"}});
+    return new Response(JSON.stringify({ok:true,audioId:String(form.get("audioId")||crypto.randomUUID()),transcript,reply:data.reply,mimeType:String(audio.type||"audio/wav"),size:audio.size,controlAction:data.controlAction||null,timing:data.timing||{}}),{status:200,headers:{"content-type":"application/json"}});
+   }catch(error){
+    return new Response(JSON.stringify({error:String(error?.message||"No se pudo procesar el mensaje de voz.").slice(0,220)}),{status:502,headers:{"content-type":"application/json"}});
+   }
+  }
   return window.NexoLocalEngine.fetch(new Request(new URL(route,"https://nexo.local"),options),{AI});
  }};
 })();

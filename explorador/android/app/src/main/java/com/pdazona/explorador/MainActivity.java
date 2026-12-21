@@ -4,11 +4,15 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.speech.RecognizerIntent;
 import android.media.MediaRecorder;
+import android.media.AudioRecord;
+import android.media.AudioFormat;
 import android.media.MediaPlayer;
 import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognitionListener;
 import android.app.DownloadManager;
@@ -22,6 +26,7 @@ import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Environment;
@@ -76,8 +81,16 @@ public class MainActivity extends Activity {
         }
     };
     private PermissionRequest pendingAudioPermissionRequest;
-    private MediaRecorder nativeAudioRecorder;
+    private AudioRecord nativeAudioRecorder;
+    private File nativeAudioRawFile;
     private File nativeAudioFile;
+    private Thread nativeAudioCaptureThread;
+    private volatile boolean nativeAudioCaptureActive = false;
+    private volatile boolean nativeAudioSendRequested = false;
+    private volatile boolean nativeAudioCancelled = false;
+    private SpeechRecognizer nativeAudioRecognizer;
+    private ParcelFileDescriptor nativeAudioSource;
+    private static final int NEXO_VOICE_SAMPLE_RATE = 16000;
     private boolean pendingNativeAudioStart = false;
     private SpeechRecognizer speechRecognizer;
     private final Handler voiceHandler = new Handler(Looper.getMainLooper());
@@ -1129,66 +1142,232 @@ public class MainActivity extends Activity {
             return;
         }
         pendingNativeAudioStart = false;
+        if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            callAudioCallback("onNativeAudioStarted", "false,'Este Android no tiene reconocimiento de voz sin conexión compatible. Instalá el paquete español sin conexión y volvé a intentar.'");
+            return;
+        }
         try {
-            if (nativeAudioRecorder != null) stopNativeAudioRecording(false);
-            nativeAudioFile = File.createTempFile("nexo_voice_", ".m4a", getCacheDir());
-            nativeAudioRecorder = Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(this) : new MediaRecorder();
-            nativeAudioRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
-            nativeAudioRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
-            nativeAudioRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
-            nativeAudioRecorder.setAudioEncodingBitRate(96000);
-            nativeAudioRecorder.setAudioSamplingRate(44100);
-            nativeAudioRecorder.setOutputFile(nativeAudioFile.getAbsolutePath());
-            nativeAudioRecorder.prepare();
-            nativeAudioRecorder.start();
+            releaseNativeAudioRecorder();
+            nativeAudioCancelled = false;
+            nativeAudioSendRequested = false;
+            nativeAudioRawFile = File.createTempFile("nexo_voice_", ".pcm", getCacheDir());
+            int minimumBuffer = AudioRecord.getMinBufferSize(
+                NEXO_VOICE_SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            );
+            if (minimumBuffer <= 0) throw new IOException("Android no ofrece un formato de grabación compatible.");
+            nativeAudioRecorder = new AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                NEXO_VOICE_SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                Math.max(minimumBuffer * 2, 8192)
+            );
+            if (nativeAudioRecorder.getState() != AudioRecord.STATE_INITIALIZED) {
+                throw new IOException("Android no pudo inicializar el micrófono.");
+            }
+            nativeAudioCaptureActive = true;
+            nativeAudioRecorder.startRecording();
+            nativeAudioCaptureThread = new Thread(this::captureNativeAudio, "NexoNativeVoiceCapture");
+            nativeAudioCaptureThread.start();
             callAudioCallback("onNativeAudioStarted", "true,''");
         } catch (Exception error) {
             releaseNativeAudioRecorder();
-            callAudioCallback("onNativeAudioStarted", "false,'No se pudo iniciar la grabación nativa'");
+            callAudioCallback("onNativeAudioStarted", "false,'No se pudo iniciar la grabación nativa.'");
         }
     }
-    private void stopNativeAudioRecording(boolean send) {
-        try {
-            if (nativeAudioRecorder == null) {
-                if (!send && nativeAudioFile != null) nativeAudioFile.delete();
-                return;
-            }
-            nativeAudioRecorder.stop();
-            nativeAudioRecorder.reset();
-            nativeAudioRecorder.release();
-            nativeAudioRecorder = null;
-            if (send && nativeAudioFile != null && nativeAudioFile.isFile() && nativeAudioFile.length() > 1500) {
-                ByteArrayOutputStream output = new ByteArrayOutputStream();
-                try (FileInputStream input = new FileInputStream(nativeAudioFile)) {
-                    byte[] buffer = new byte[8192];
-                    int count;
-                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+
+    private void captureNativeAudio() {
+        String captureError = null;
+        byte[] buffer = new byte[8192];
+        try (FileOutputStream output = new FileOutputStream(nativeAudioRawFile)) {
+            while (nativeAudioCaptureActive) {
+                AudioRecord recorder = nativeAudioRecorder;
+                if (recorder == null) break;
+                int count = recorder.read(buffer, 0, buffer.length);
+                if (count > 0) {
+                    output.write(buffer, 0, count);
+                } else if (count < 0) {
+                    if (nativeAudioCaptureActive) throw new IOException("La captura de audio se interrumpió.");
+                    break;
                 }
-                String encoded = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
-                callAudioCallback("onNativeAudioReady", "'" + encoded + "','audio/mp4'");
-            } else {
-                callAudioCallback("onNativeAudioCancelled", "");
             }
+            output.flush();
+            output.getFD().sync();
         } catch (Exception error) {
-            if (nativeAudioFile == null || !nativeAudioFile.isFile() || nativeAudioFile.length() <= 1500) {
-                callAudioCallback("onNativeAudioCancelled", "");
-            } else {
-                callAudioCallback("onNativeAudioError", "'No se pudo finalizar la grabación'");
+            captureError = error.getMessage() == null ? "No se pudo guardar el audio." : error.getMessage();
+        }
+
+        AudioRecord recorder = nativeAudioRecorder;
+        nativeAudioRecorder = null;
+        if (recorder != null) {
+            try {
+                if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) recorder.stop();
+            } catch (Exception ignored) {}
+            try { recorder.release(); } catch (Exception ignored) {}
+        }
+
+        if (nativeAudioCancelled || !nativeAudioSendRequested) {
+            deleteNativeAudioFiles();
+            callAudioCallback("onNativeAudioCancelled", "");
+            return;
+        }
+        if (captureError != null || nativeAudioRawFile == null || !nativeAudioRawFile.isFile() || nativeAudioRawFile.length() < 1500) {
+            deleteNativeAudioFiles();
+            callAudioCallback("onNativeAudioError", JSONObject.quote(captureError == null ? "La grabación está vacía o es demasiado corta." : captureError));
+            return;
+        }
+        try {
+            nativeAudioFile = File.createTempFile("nexo_voice_", ".wav", getCacheDir());
+            createNativeWavFile(nativeAudioRawFile, nativeAudioFile);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (FileInputStream input = new FileInputStream(nativeAudioFile)) {
+                byte[] chunk = new byte[8192];
+                int count;
+                while ((count = input.read(chunk)) != -1) bytes.write(chunk, 0, count);
             }
-        } finally {
-            releaseNativeAudioRecorder();
+            String encoded = Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+            callAudioCallback("onNativeAudioReady", JSONObject.quote(encoded) + ",\"audio/wav\"");
+            runOnUiThread(this::startNativeAudioTranscription);
+        } catch (Exception error) {
+            deleteNativeAudioFiles();
+            callAudioCallback("onNativeAudioError", JSONObject.quote("No se pudo preparar el clip de audio."));
         }
     }
+
+    private void createNativeWavFile(File pcmFile, File wavFile) throws IOException {
+        long dataLength = pcmFile.length();
+        if (dataLength > 0x7ffff000L) throw new IOException("El mensaje de voz es demasiado largo.");
+        try (DataOutputStream output = new DataOutputStream(new FileOutputStream(wavFile))) {
+            output.writeBytes("RIFF");
+            writeLittleEndianInt(output, (int) (36 + dataLength));
+            output.writeBytes("WAVE");
+            output.writeBytes("fmt ");
+            writeLittleEndianInt(output, 16);
+            writeLittleEndianShort(output, 1);
+            writeLittleEndianShort(output, 1);
+            writeLittleEndianInt(output, NEXO_VOICE_SAMPLE_RATE);
+            writeLittleEndianInt(output, NEXO_VOICE_SAMPLE_RATE * 2);
+            writeLittleEndianShort(output, 2);
+            writeLittleEndianShort(output, 16);
+            output.writeBytes("data");
+            writeLittleEndianInt(output, (int) dataLength);
+            try (FileInputStream input = new FileInputStream(pcmFile)) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            }
+            output.flush();
+        }
+    }
+
+    private void writeLittleEndianInt(DataOutputStream output, int value) throws IOException {
+        output.write(value & 0xff);
+        output.write((value >>> 8) & 0xff);
+        output.write((value >>> 16) & 0xff);
+        output.write((value >>> 24) & 0xff);
+    }
+
+    private void writeLittleEndianShort(DataOutputStream output, int value) throws IOException {
+        output.write(value & 0xff);
+        output.write((value >>> 8) & 0xff);
+    }
+
+    private void startNativeAudioTranscription() {
+        if (nativeAudioCancelled || nativeAudioRawFile == null || !nativeAudioRawFile.isFile()) return;
+        try {
+            nativeAudioSource = ParcelFileDescriptor.open(nativeAudioRawFile, ParcelFileDescriptor.MODE_READ_ONLY);
+            nativeAudioRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            nativeAudioRecognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle params) {}
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float rmsdB) {}
+                @Override public void onBufferReceived(byte[] buffer) {}
+                @Override public void onEndOfSpeech() {}
+                @Override public void onError(int error) {
+                    callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote("Android no pudo transcribir el clip. Verificá que el reconocimiento sin conexión en español esté instalado."));
+                    releaseNativeAudioTranscriber();
+                    deleteNativeAudioFiles();
+                }
+                @Override public void onResults(Bundle results) {
+                    ArrayList<String> matches = results == null ? null : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    String transcript = matches == null || matches.isEmpty() ? "" : matches.get(0).trim();
+                    if (transcript.isEmpty()) {
+                        callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote("No se reconocieron palabras en el mensaje. Podés grabarlo otra vez."));
+                    } else {
+                        callAudioCallback("onNativeAudioTranscript", JSONObject.quote(transcript));
+                    }
+                    releaseNativeAudioTranscriber();
+                    deleteNativeAudioFiles();
+                }
+                @Override public void onPartialResults(Bundle partialResults) {}
+                @Override public void onEvent(int eventType, Bundle params) {}
+            });
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-AR");
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, nativeAudioSource);
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT);
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, NEXO_VOICE_SAMPLE_RATE);
+            nativeAudioRecognizer.startListening(intent);
+        } catch (Exception error) {
+            callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote("El servicio de reconocimiento nativo no pudo procesar el clip."));
+            releaseNativeAudioTranscriber();
+            deleteNativeAudioFiles();
+        }
+    }
+
+    private void releaseNativeAudioTranscriber() {
+        if (nativeAudioRecognizer != null) {
+            try { nativeAudioRecognizer.destroy(); } catch (Exception ignored) {}
+            nativeAudioRecognizer = null;
+        }
+        if (nativeAudioSource != null) {
+            try { nativeAudioSource.close(); } catch (Exception ignored) {}
+            nativeAudioSource = null;
+        }
+    }
+
+    private void deleteNativeAudioFiles() {
+        if (nativeAudioRawFile != null && nativeAudioRawFile.exists()) nativeAudioRawFile.delete();
+        if (nativeAudioFile != null && nativeAudioFile.exists()) nativeAudioFile.delete();
+        nativeAudioRawFile = null;
+        nativeAudioFile = null;
+    }
+
+    private void stopNativeAudioRecording(boolean send) {
+        nativeAudioSendRequested = send;
+        nativeAudioCancelled = !send;
+        nativeAudioCaptureActive = false;
+        AudioRecord recorder = nativeAudioRecorder;
+        if (recorder != null) {
+            try {
+                if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) recorder.stop();
+            } catch (Exception ignored) {}
+        } else if (!send) {
+            releaseNativeAudioRecorder();
+            callAudioCallback("onNativeAudioCancelled", "");
+        }
+        if (!send && nativeAudioRecognizer != null) releaseNativeAudioTranscriber();
+    }
+
     private void releaseNativeAudioRecorder() {
-        if (nativeAudioRecorder != null) {
-            try { nativeAudioRecorder.reset(); } catch (Exception ignored) {}
-            try { nativeAudioRecorder.release(); } catch (Exception ignored) {}
-            nativeAudioRecorder = null;
+        nativeAudioCaptureActive = false;
+        AudioRecord recorder = nativeAudioRecorder;
+        nativeAudioRecorder = null;
+        if (recorder != null) {
+            try {
+                if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) recorder.stop();
+            } catch (Exception ignored) {}
+            try { recorder.release(); } catch (Exception ignored) {}
         }
-        if (nativeAudioFile != null && nativeAudioFile.exists()) {
-            nativeAudioFile.delete();
-            nativeAudioFile = null;
-        }
+        releaseNativeAudioTranscriber();
+        deleteNativeAudioFiles();
     }
     public final class UpdateBridge {
         @JavascriptInterface public String getVersionName() { return appVersionName(); }
