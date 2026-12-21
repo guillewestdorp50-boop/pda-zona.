@@ -36,6 +36,9 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
   let renderer = null;
   let camera = null;
   let scene = null;
+  const sharedScene = window.NexoScene && window.NexoScene.scene && window.NexoScene.camera && window.NexoScene.renderer ? window.NexoScene : null;
+  const usesSharedScene = !!sharedScene;
+  let contentRoot = null;
   let frame = 0;
   let mixer = null;
   let lastTime = 0;
@@ -50,18 +53,18 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     const rect = hero.getBoundingClientRect();
     const width = Math.max(1, rect.width);
     const height = Math.max(1, rect.height);
-    renderer.setSize(width, height, false);
+    if (!usesSharedScene) renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
 
-  function addTwinkleLights(baseY) {
+  function addTwinkleLights(baseY, baseZ, treeHeight) {
     const colors = [0xffff9a, 0xffffff, 0xffc66b, 0xfff3b0];
-    const geometry = new THREE.SphereGeometry(0.025, 10, 8);
+    const geometry = new THREE.SphereGeometry(treeHeight * 0.016, 10, 8);
     for (let i = 0; i < 22; i++) {
       const fraction = (i + 0.5) / 22;
-      const y = baseY + 0.16 + fraction * 1.27;
-      const radius = 0.39 * (1 - fraction * 0.72);
+      const y = baseY + treeHeight * (0.08 + fraction * 0.82);
+      const radius = treeHeight * 0.26 * (1 - fraction * 0.72);
       const angle = i * 2.399963;
       const material = new THREE.MeshBasicMaterial({
         color: colors[i % colors.length],
@@ -71,22 +74,22 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
         blending: THREE.AdditiveBlending
       });
       const bulb = new THREE.Mesh(geometry, material);
-      bulb.position.set(TREE_OFFSET_X + Math.cos(angle) * radius, y, 0.12 + Math.sin(angle) * radius);
+      bulb.position.set(TREE_OFFSET_X + Math.cos(angle) * radius, y, (baseZ || 0) + 0.12 + Math.sin(angle) * radius);
       bulb.userData.phase = i * 0.71;
       bulb.userData.speed = 1.1 + (i % 5) * 0.27;
       bulb.userData.base = 0.72 + (i % 3) * 0.09;
-      scene.add(bulb);
+      contentRoot.add(bulb);
       if (i % 4 === 0) {
         const glow = new THREE.PointLight(colors[i % colors.length], 1.15, 0.9, 2);
         glow.position.copy(bulb.position);
-        scene.add(glow);
+        contentRoot.add(glow);
       }
       twinkles.push(bulb);
     }
   }
 
   function renderOnce() {
-    if (renderer && active && !document.hidden) renderer.render(scene, camera);
+    if (!usesSharedScene && renderer && active && !document.hidden) renderer.render(scene, camera);
   }
 
   function stopLoop() {
@@ -111,7 +114,7 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
         bulb.material.opacity = 0.28 + pulse * 0.72;
         bulb.scale.setScalar(0.72 + pulse * 0.48);
       });
-      renderer.render(scene, camera);
+      if (!usesSharedScene) renderer.render(scene, camera);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -119,7 +122,8 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
 
   function setActive(value) {
     active = !!value;
-    if (renderer) renderer.domElement.style.display = active ? 'block' : 'none';
+    if (contentRoot) contentRoot.visible = active;
+    if (!usesSharedScene && renderer) renderer.domElement.style.display = active ? 'block' : 'none';
     showButton.textContent = active ? '✓ ARBOLITO ACTIVO' : 'MOSTRAR ARBOLITO';
     hideButton.style.display = active ? 'block' : 'none';
     if (active) {
@@ -137,31 +141,43 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     loading = true;
     status.textContent = 'Preparando escena 3D…';
     try {
-      scene = new THREE.Scene();
-      camera = new THREE.PerspectiveCamera(34, 1, 0.01, 100);
-      camera.position.set(0, 1.12, 5.25);
-      camera.lookAt(0, 0, 0);
-      renderer = new THREE.WebGLRenderer({
+      if (usesSharedScene) {
+        scene = sharedScene.scene;
+        camera = sharedScene.camera;
+        renderer = sharedScene.renderer;
+      } else {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(34, 1, 0.01, 100);
+        camera.position.set(0, 1.12, 5.25);
+        camera.lookAt(0, 0, 0);
+        renderer = new THREE.WebGLRenderer({
         alpha: true,
         antialias: false,
         powerPreference: 'low-power',
         failIfMajorPerformanceCaveat: false
-      });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
-      renderer.setClearColor(0x000000, 0);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+        renderer.setClearColor(0x000000, 0);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+      }
       // El GLB original de WEST exige Meshopt y BasisU; GLTFLoader no los decodifica sin estos módulos.
       loader.setMeshoptDecoder(MeshoptDecoder);
       ktx2Loader.setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/');
       ktx2Loader.detectSupport(renderer);
       loader.setKTX2Loader(ktx2Loader);
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.0;
-      renderer.domElement.id = 'nexoChristmasCanvas';
-      renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:block;';
-      hero.insertBefore(renderer.domElement, hero.querySelector('.hud'));
+      if (!usesSharedScene) {
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        renderer.domElement.id = 'nexoChristmasCanvas';
+        renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:block;';
+        hero.insertBefore(renderer.domElement, hero.querySelector('.hud'));
+      }
+      contentRoot = new THREE.Group();
+      contentRoot.name = 'NEXO_CHRISTMAS_BACKGROUND';
+      contentRoot.visible = active;
+      scene.add(contentRoot);
       resize();
-      if ('ResizeObserver' in window) {
+      if ('ResizeObserver' in window && !usesSharedScene) {
         const observer = new ResizeObserver(resize);
         observer.observe(hero);
       } else {
@@ -175,21 +191,25 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
       cool.position.set(-3, 2, 3);
       scene.add(cool);
 
-      const floorY = -0.78;
+      // En la escena compartida, el árbol usa el mismo suelo que Chispa y queda en el plano profundo.
+      // Su altura se ajusta a la cabeza del cachorro (modelo de 0.58 unidades).
+      const floorY = usesSharedScene ? 0 : -0.78;
+      const treeHeight = usesSharedScene ? 0.62 : 1.52;
+      const treePlaneZ = usesSharedScene ? -0.72 : -0.22;
       loader.load('./models/christmas-tree.glb', gltf => {
         const tree = gltf.scene;
         tree.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(tree);
         const size = bounds.getSize(new THREE.Vector3());
-        const scale = 1.52 / Math.max(0.01, size.y);
+        const scale = treeHeight / Math.max(0.01, size.y);
         tree.scale.setScalar(scale);
         // Alinear el borde izquierdo real del GLB con un margen pequeño dentro del encuadre.
         // Se calcula con el ancho visible de la cámara en el plano del árbol: no desplaza media malla fuera.
-        const viewDistance = Math.max(0.1, camera.position.z - 0.12);
+        const viewDistance = Math.max(0.1, camera.position.z - treePlaneZ);
         const halfViewWidth = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * viewDistance * camera.aspect;
         const safeMargin = 0.16;
         TREE_OFFSET_X = -halfViewWidth + safeMargin - bounds.min.x * scale;
-        tree.position.set(TREE_OFFSET_X, floorY - bounds.min.y * scale, -0.22);
+        tree.position.set(TREE_OFFSET_X, floorY - bounds.min.y * scale, treePlaneZ);
         // Sombra de contacto suave: asienta visualmente el árbol sobre el suelo.
         const treeShadow = new THREE.Mesh(
           new THREE.CircleGeometry(0.5, 40),
@@ -200,9 +220,9 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
         treeShadow.position.set(
           TREE_OFFSET_X + ((bounds.min.x + bounds.max.x) * 0.5 * scale),
           floorY + 0.008,
-          -0.22
+          treePlaneZ
         );
-        scene.add(treeShadow);
+        contentRoot.add(treeShadow);
         // Realzar únicamente materiales verdes del GLB original: misma geometría y mismo árbol.
         tree.traverse(node => {
           if (!node.isMesh || !node.material) return;
@@ -221,22 +241,23 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
             }
           });
         });
-        scene.add(tree);
+        contentRoot.add(tree);
 
         // Conserva y reproduce los clips que vengan dentro del GLB original.
         if (gltf.animations && gltf.animations.length) {
           mixer = new THREE.AnimationMixer(tree);
           gltf.animations.forEach(clip => mixer.clipAction(clip).play());
         }
-        addTwinkleLights(floorY);
+        addTwinkleLights(floorY, treePlaneZ, treeHeight);
 
         loader.load('./models/christmas-gift.glb', giftGltf => {
             const original = giftGltf.scene;
           original.updateMatrixWorld(true);
           const giftBounds = new THREE.Box3().setFromObject(original);
           const giftSize = giftBounds.getSize(new THREE.Vector3());
-          const targetHeight = 0.31;
+          const targetHeight = usesSharedScene ? 0.12 : 0.31;
           const giftScale = targetHeight / Math.max(0.01, giftSize.y);
+          const placementScale = usesSharedScene ? treeHeight / 1.52 : 1;
           const placements = [
             { x: -0.36, z: 0.08, s: 1.0, r: -0.12 },
             { x: 0.02, z: 0.13, s: 0.88, r: 0.18 },
@@ -245,17 +266,17 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
           placements.forEach(place => {
             const gift = original.clone(true);
             gift.scale.setScalar(giftScale * place.s);
-            gift.position.set(TREE_OFFSET_X + place.x, floorY - giftBounds.min.y * giftScale * place.s, place.z - 0.22);
+            gift.position.set(TREE_OFFSET_X + place.x * placementScale, floorY - giftBounds.min.y * giftScale * place.s, usesSharedScene ? treePlaneZ + 0.12 + place.z * placementScale : place.z - 0.22);
             gift.rotation.y = place.r;
-            scene.add(gift);
+            contentRoot.add(gift);
           });
-          status.textContent = 'Árbol original cargado · luces animadas activas';
+          status.textContent = usesSharedScene ? 'Árbol anclado al suelo · detrás de Chispa' : 'Árbol original cargado · luces animadas activas';
           initialized = true;
           loading = false;
           renderOnce();
           startLoop();
         }, undefined, () => {
-          status.textContent = 'Árbol cargado · regalos no disponibles';
+          status.textContent = usesSharedScene ? 'Árbol anclado al suelo · detrás de Chispa' : 'Árbol cargado · regalos no disponibles';
           initialized = true;
           loading = false;
           renderOnce();
