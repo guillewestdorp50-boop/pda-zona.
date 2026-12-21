@@ -166,3 +166,31 @@ test("AI Horde selects the model with the strongest live worker availability bef
   assert.match(worker, /function availability\(item\)[\s\S]*?return workers\/\(queued\+1\);/);
   assert.match(worker, /candidates\.sort\(\(a,b\)=>availability\(b\)-availability\(a\)[\s\S]*?rank\(a\.id\)-rank\(b\.id\)/);
 });
+
+
+test("Android voice messages keep the original WAV clip and transcribe it with the on-device recognizer", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
+  const worker = await readFile(new URL("./browser-worker.js", import.meta.url), "utf8");
+  assert.match(java, /AudioRecord/);
+  assert.match(java, /SpeechRecognizer\.createOnDeviceSpeechRecognizer/);
+  assert.match(java, /RecognizerIntent\.EXTRA_AUDIO_SOURCE/);
+  assert.match(java, /createNativeWavFile/);
+  assert.match(html, /window\.onNativeAudioTranscript/);
+  assert.match(html, /sendVoiceMessage\(voicePendingBlob,voicePendingTranscript\)/);
+  assert.match(html, /saveAudioLocally\(data\.audioId,blob\)/);
+  assert.match(worker, /form\.get\("transcript"\)/);
+  assert.match(worker, /window\.NexoLocalEngine\.fetch/);
+  assert.doesNotMatch(worker, /La voz no está disponible en modo sin servidor/);
+});
+
+test("Chispa walks for 60 effective seconds, then sits facing the Christmas tree for ten minutes", async () => {
+  const pets = await readFile(new URL("../nexo-pets.js", import.meta.url), "utf8");
+  const christmas = await readFile(new URL("../nexo-christmas.js", import.meta.url), "utf8");
+  assert.match(pets, /cycleElapsed>=60/);
+  assert.match(pets, /routePauseUntil=t\+600/);
+  assert.match(pets, /getChispaSeat/);
+  assert.match(christmas, /getChispaSeat: \(\) =>/);
+  assert.match(christmas, /facingX: TREE_OFFSET_X \+ 0\.02/);
+  assert.doesNotMatch(pets, /cycleElapsed>=30/);
+});
