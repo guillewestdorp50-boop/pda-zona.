@@ -541,6 +541,22 @@ async function loadAudioLocally(id){
   request.onerror=()=>reject(request.error||new Error('No se pudo leer el audio local.'));
  });
 }
+async function transcribeSavedAudio(id,transcriptNode,button){
+ if(!window.AndroidAudio||typeof window.AndroidAudio.transcribeSavedAudio!=='function'){
+  button.disabled=false;button.textContent='TRANSCRIPCIÓN NO DISPONIBLE';return;
+ }
+ button.disabled=true;button.textContent='TRANSCRIBIENDO…';transcriptNode.textContent='Android está procesando el audio guardado…';
+ try{
+  const blob=await loadAudioLocally(id);
+  if(!blob)throw new Error('No se encontró el audio original en el almacenamiento local.');
+  if(!/^audio\\/wav(?:;|$)/i.test(blob.type||''))throw new Error('Este audio no está en WAV PCM compatible con la transcripción local.');
+  const base64=nexoBytesToBase64(await blob.arrayBuffer());
+  window.AndroidAudio.transcribeSavedAudio(base64,id);
+ }catch(error){
+  button.disabled=false;button.textContent='↻ REINTENTAR TRANSCRIPCIÓN';
+  transcriptNode.textContent=String(error&&error.message||'No se pudo iniciar la transcripción.');
+ }
+}
 
 // RESPALDO PORTÁTIL NEXO: memoria, perfil, historial, estado de Chispa y audios locales.
 function nexoBytesToBase64(buffer){
@@ -799,6 +815,7 @@ function formatVoiceTime(ms){
   el.appendChild(label);
   if(hasAudio){
    const id=hasReplyAudio?record.replyAudioId:record.audioId;
+   if(hasUserAudio)el.dataset.audioId=id;
    const player=document.createElement('div');player.className='voice-reply '+(who==='user'?'user-voice':'nexo-voice');player.dataset.replyId=hasReplyAudio?id:'';
    const play=document.createElement('button');play.type='button';play.className='voice-play';play.textContent='▶';play.setAttribute('aria-label','Reproducir mensaje de voz');
    const track=document.createElement('div');track.className='voice-track';
@@ -821,13 +838,43 @@ function formatVoiceTime(ms){
     loadAudioLocally(id).then(blob=>{if(blob){objectUrl=URL.createObjectURL(blob);userAudio.src=objectUrl;userAudio.load();time.textContent='0:00';}else time.textContent='AUDIO NO DISPONIBLE';}).catch(()=>{time.textContent='AUDIO NO DISPONIBLE';});
    }
    el.appendChild(player);
-   const transcriptButton=document.createElement('button');transcriptButton.type='button';transcriptButton.className='voice-transcript';transcriptButton.textContent='＋ VER TRANSCRIPCIÓN';
-   const transcript=document.createElement('div');transcript.className='voice-transcript-text';transcript.textContent=text||'';
-   transcriptButton.addEventListener('click',()=>{transcript.classList.toggle('open');transcriptButton.textContent=transcript.classList.contains('open')?'− OCULTAR TRANSCRIPCIÓN':'＋ VER TRANSCRIPCIÓN';});
+   const needsTranscription=who==='user'&&(!String(text||'').trim()||String(text).trim()==='Mensaje de voz (sin transcripción)');
+   const transcriptButton=document.createElement('button');transcriptButton.type='button';transcriptButton.className='voice-transcript';transcriptButton.dataset.transcribed=needsTranscription?'false':'true';transcriptButton.textContent=needsTranscription?'↻ TRANSCRIBIR AUDIO':'＋ VER TRANSCRIPCIÓN';
+   const transcript=document.createElement('div');transcript.className='voice-transcript-text';transcript.textContent=needsTranscription?'':(text||'');
+   transcriptButton.addEventListener('click',()=>{
+    if(transcriptButton.dataset.transcribed==='true'){
+     transcript.classList.toggle('open');transcriptButton.textContent=transcript.classList.contains('open')?'− OCULTAR TRANSCRIPCIÓN':'＋ VER TRANSCRIPCIÓN';
+    }else transcribeSavedAudio(id,transcript,transcriptButton);
+   });
    el.append(transcriptButton,transcript);
   }else if(text){if(who==='bot')appendNexoFormattedText(el,text);else el.appendChild(document.createTextNode(text));}
   messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;
  }
+function findSavedAudioMessage(id){
+ return Array.from(messagesEl.querySelectorAll('.msg[data-audio-id]')).find(node=>node.dataset.audioId===String(id))||null;
+}
+window.onSavedAudioTranscript=(id,transcript)=>{
+ const value=String(transcript||'').trim();
+ if(!value)return window.onSavedAudioTranscriptionError(id,'Android devolvió una transcripción vacía.');
+ const message=history.find(item=>item&&item.role==='user'&&item.audioId===String(id));
+ if(message){message.content=value;saveNexoState();}
+ const node=findSavedAudioMessage(id);
+ if(node){
+  const text=node.querySelector('.voice-transcript-text'),button=node.querySelector('button.voice-transcript');
+  if(text)text.textContent=value;
+  if(button){button.disabled=false;button.dataset.transcribed='true';button.textContent='＋ VER TRANSCRIPCIÓN';}
+ }
+ voiceState.textContent='TRANSCRIPCIÓN LISTA';
+};
+window.onSavedAudioTranscriptionError=(id,message)=>{
+ const node=findSavedAudioMessage(id);
+ if(node){
+  const text=node.querySelector('.voice-transcript-text'),button=node.querySelector('button.voice-transcript');
+  if(text)text.textContent=String(message||'No se pudo transcribir el audio.');
+  if(button){button.disabled=false;button.dataset.transcribed='false';button.textContent='↻ REINTENTAR TRANSCRIPCIÓN';}
+ }
+ voiceState.textContent='ERROR DE TRANSCRIPCIÓN';
+};
  window.onNexoReplyReady=function(id){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(p){const t=p.querySelector('time');if(t)t.textContent='LISTO';}};
  window.onNexoReplyStarted=function(id,total){setNexoMode('speaking');voiceState.textContent='NEXO HABLANDO';const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(!p)return;const b=p.querySelector('button');if(b){b.dataset.playing='true';b.textContent='Ⅱ';}const seek=p.querySelector('input');if(seek)seek.max=String(Math.max(1,total));const time=p.querySelector('time');if(time)time.textContent='0:00 / '+formatVoiceTime(total);};
  window.onNexoReplyProgress=function(id,position,total){const p=messagesEl.querySelector('[data-reply-id="'+id+'"]');if(!p)return;const seek=p.querySelector('input');if(seek){seek.max=String(Math.max(1,total));seek.value=String(position);}const time=p.querySelector('time');if(time)time.textContent=formatVoiceTime(position)+' / '+formatVoiceTime(total);};
