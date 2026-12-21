@@ -699,7 +699,49 @@ window.NexoLocalEngine = {
     return new Response(JSON.stringify({ok:false,service:"NEXO",adapter:"local",provider:"AI Horde",providerReachable:false,aiConfigured:false,status:"provider-unreachable",error:String(error?.message||error).slice(0,180)}),{status:503,headers:{"content-type":"application/json"}});
    }
   }
-  if(route==="/api/voice")return Promise.resolve(new Response(JSON.stringify({error:"La voz no está disponible en modo sin servidor. Usá el dictado del teclado."}),{status:501,headers:{"content-type":"application/json"}}));
+  if(route==="/api/voice"){
+   try{
+    const form=options.body;
+    if(typeof FormData==="undefined"||!(form instanceof FormData))return new Response(JSON.stringify({error:"El mensaje de voz no llegó en el formato esperado."}),{status:400,headers:{"content-type":"application/json"}});
+    const transcript=String(form.get("transcript")||"").trim();
+    const audio=form.get("audio");
+    if(!transcript)return new Response(JSON.stringify({error:"Android no entregó la transcripción del mensaje."}),{status:422,headers:{"content-type":"application/json"}});
+    if(!audio||typeof audio.size!=="number"||audio.size<1500||!String(audio.type||"").startsWith("audio/"))return new Response(JSON.stringify({error:"No llegó un clip de audio válido."}),{status:400,headers:{"content-type":"application/json"}});
+    const normalizedVoiceCommand=transcript.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[.,!?¡¿;:]/g,"").split(/\\s+/).filter(Boolean).join(" ");
+    if(normalizedVoiceCommand==="silencio chispa"||normalizedVoiceCommand==="silencio chispa un ratito")return new Response(JSON.stringify({ok:true,controlCommand:"mute_chispa",transcript}),{status:200,headers:{"content-type":"application/json"}});
+    if(normalizedVoiceCommand==="gracias chispa")return new Response(JSON.stringify({ok:true,controlCommand:"unmute_chispa",transcript}),{status:200,headers:{"content-type":"application/json"}});
+    const parseFormJson=(key,fallback)=>{try{return JSON.parse(String(form.get(key)||JSON.stringify(fallback)));}catch{return fallback;}};
+    const priorMessages=parseFormJson("messages",[]);
+    const messages=(Array.isArray(priorMessages)?priorMessages:[]).filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string");
+    messages.push({role:"user",content:transcript});
+    const normalized=transcript.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[¿?¡!,.;:]/g,"").replace(/\\s+/g," ").trim();
+    const mentionsPet=/\\b(chispa|perro|perrito|mascota)\\b/.test(normalized);
+    const addressesNexo=/\\b(nexo|podrias|podes|puedes|decile|decirle|pedile|pedirle|avisale|ordenale)\\b/.test(normalized);
+    const petActionRequest=mentionsPet&&addressesNexo
+      ?(/\\b(silencio|callate|callado|callada|no ladres|no ladre|deje de ladrar|deja de ladrar|pare de ladrar|dejar de ladrar|no haga ruido|no hagas ruido)\\b/.test(normalized)?"mute":/\\b(vuelv[ae] a ladrar|pueda ladrar|puede ladrar|ladre libremente|ladra libremente|haga ruido|ladrar de nuevo|que ladre)\\b/.test(normalized)?"unmute":null)
+      :null;
+    const chatBody={
+      messages,
+      profile:parseFormJson("profile",{}),
+      memorySummary:String(form.get("memorySummary")||""),
+      memoryMatches:String(form.get("memoryMatches")||""),
+      pet:parseFormJson("pet",{}),
+      petActionRequest,
+      activeTvApp:String(form.get("activeTvApp")||""),
+      simulationMode:String(form.get("simulationMode"))==="true",
+      installId:String(form.get("installId")||""),
+      controlAvailable:String(form.get("controlAvailable"))==="true",
+      controlCapabilities:parseFormJson("controlCapabilities",[]),
+      controlVolume:parseFormJson("controlVolume",null)
+    };
+    const response=await window.NexoLocalEngine.fetch(new Request(new URL("/api/chat","https://nexo.local"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chatBody)}),{AI});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||!data.reply)return new Response(JSON.stringify({error:data.error||"NEXO no pudo responder al mensaje de voz."}),{status:response.status||502,headers:{"content-type":"application/json"}});
+    return new Response(JSON.stringify({ok:true,audioId:crypto.randomUUID(),transcript,reply:data.reply,mimeType:String(audio.type||"audio/wav"),size:audio.size,controlAction:data.controlAction||null,timing:data.timing||{}}),{status:200,headers:{"content-type":"application/json"}});
+   }catch(error){
+    return new Response(JSON.stringify({error:String(error?.message||"No se pudo procesar el mensaje de voz.").slice(0,220)}),{status:502,headers:{"content-type":"application/json"}});
+   }
+  }
   return window.NexoLocalEngine.fetch(new Request(new URL(route,"https://nexo.local"),options),{AI});
  }};
 })();
