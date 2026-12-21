@@ -223,7 +223,7 @@ test("Chispa puppy GLB shaping preserves the original rig and six animation clip
   const gradle = await readFile(new URL("../android/app/build.gradle", import.meta.url), "utf8");
   const pets = await readFile(new URL("../nexo-pets.js", import.meta.url), "utf8");
   assert.match(gradle, /shapeChispaPuppyModel/);
-  assert.match(gradle, /'Head': \[1\.18d, 1\.16d, 0\.86d\]/);
+  assert.match(gradle, /'Head': \[1\.30d, 1\.28d, 1\.02d\]/);
   assert.match(gradle, /requiredClips = \['Idle', 'Walk', 'Trot', 'Run', 'Sit', 'Bark'\]/);
   assert.match(gradle, /channel\.target\?\.path == 'scale'/);
   assert.match(gradle, /chispaPuppyModelFile/);
