@@ -194,4 +194,6 @@ dependencies {
 
 // Activar publicación de producción NEXO 1.0.244. [publish]
 
-// NEXO 1.0.246: anclaje izquierdo preciso sin recortar el árbol original. [publish]\n// NEXO 1.0.248: audio nativo Android con clip y transcripción; Chispa camina 60 s y se sienta frente al árbol. [publish]
+// NEXO 1.0.246: anclaje izquierdo preciso sin recortar el árbol original. [publish]
+
+// NEXO 1.0.248: audio nativo Android con clip y transcripción; Chispa camina 60 s y se sienta frente al árbol. [publish]
