@@ -401,7 +401,7 @@ window.NexoLocalEngine = {
     }
 
     if (url.pathname === "/health" && request.method === "GET") {
-      return json({ ok: true, service: "NEXO", aiConfigured: Boolean(runtime.AI), provider: "AI Horde", model: MODEL, voiceModel: VOICE_MODEL });
+      return json({ ok: true, service: "NEXO", aiConfigured: Boolean(runtime.AI), provider: "AI Horde", model: MODEL });
     }
 
     if (url.pathname === "/api/device-authorized" && request.method === "POST") {
