@@ -196,3 +196,25 @@ test("Chispa walks for 60 effective seconds, then sits facing the Christmas tree
   assert.match(christmas, /facingX: TREE_OFFSET_X \+ 0\.02/);
   assert.doesNotMatch(pets, /cycleElapsed>=30/);
 });
+
+
+test("saved WAV voice messages can be transcribed again locally and their text is persisted", async () => {
+  const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
+  const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
+  assert.match(html, /transcribeSavedAudio\(id,transcript,transcriptButton\)/);
+  assert.match(html, /window\.AndroidAudio\.transcribeSavedAudio\(base64,id\)/);
+  assert.match(html, /window\.onSavedAudioTranscript=/);
+  assert.match(html, /message\.content=value;saveNexoState\(\)/);
+  assert.match(html, /button\.dataset\.transcribed='true'/);
+  assert.match(java, /@JavascriptInterface public void transcribeSavedAudio\(String base64Wav, String audioId\)/);
+  assert.match(java, /header\.getShort\(20\) != 1/);
+  assert.match(java, /onSavedAudioTranscript/);
+});
+
+test("native audio transcription retries a no-match result once with Spanish from Spain", async () => {
+  const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
+  assert.match(java, /error == SpeechRecognizer\.ERROR_NO_MATCH/);
+  assert.match(java, /transcript\.isEmpty\(\) && allowLocaleFallback/);
+  assert.match(java, /startNativeAudioTranscription\("es-ES", savedAudioId, false\)/);
+  assert.match(java, /No se reconocieron palabras en el mensaje con español argentino ni español de España/);
+});
