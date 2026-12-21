@@ -11,7 +11,6 @@ import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.OutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import android.speech.SpeechRecognizer;
@@ -1189,9 +1188,9 @@ public class MainActivity extends Activity {
                 int count = recorder.read(buffer, 0, buffer.length);
                 if (count > 0) {
                     output.write(buffer, 0, count);
-                } else if (count == AudioRecord.ERROR_INVALID_OPERATION || count == AudioRecord.ERROR_BAD_VALUE
-                        || count == AudioRecord.ERROR_DEAD_OBJECT) {
-                    throw new IOException("La captura de audio se interrumpió.");
+                } else if (count < 0) {
+                    if (nativeAudioCaptureActive) throw new IOException("La captura de audio se interrumpió.");
+                    break;
                 }
             }
             output.flush();
