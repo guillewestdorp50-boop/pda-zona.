@@ -285,8 +285,10 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         playNamed('Sit',.25);
       }
     }else if(routePhase==='pause'){
-      if(t>=routePauseUntil)routePhase='walk';
-      else playNamed(waypoint.action==='Bark'?'Bark':'Idle',.2);
+      if(t>=routePauseUntil){
+        routeIndex=(routeIndex+1)%route.length;
+        routePhase='walk';
+      }else playNamed(waypoint.action==='Bark'?'Bark':'Idle',.2);
     }else if(cyclePhase==='rest'){
       playNamed('Idle',.2);
       if(t>=cyclePauseUntil){
