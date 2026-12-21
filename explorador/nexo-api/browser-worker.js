@@ -612,7 +612,7 @@ window.NexoLocalEngine = {
     if(!transcript)return new Response(JSON.stringify({error:"Android no entregó la transcripción del mensaje."}),{status:422,headers:{"content-type":"application/json"}});
     if(!audio||typeof audio.size!=="number"||audio.size<1500||!String(audio.type||"").startsWith("audio/"))return new Response(JSON.stringify({error:"No llegó un clip de audio válido."}),{status:400,headers:{"content-type":"application/json"}});
     const normalizedVoiceCommand=transcript.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?¡¿;:]/g,"").split(/\s+/).filter(Boolean).join(" ");
-    if(normalizedVoiceCommand==="silencio chispa"||normalizedVoiceCommand==="silencio chispa un ratito")return new Response(JSON.stringify({ok:true,controlCommand:"mute_chispa",audioId:crypto.randomUUID(),transcript,mimeType:String(audio.type||"audio/wav"),size:audio.size}),{status:200,headers:{"content-type":"application/json"}});
+    if(normalizedVoiceCommand==="silencio chispa"||normalizedVoiceCommand==="silencio chispa un ratito")return new Response(JSON.stringify({ok:true,controlCommand:"mute_chispa",audioId:String(form.get("audioId")||crypto.randomUUID()),transcript,mimeType:String(audio.type||"audio/wav"),size:audio.size}),{status:200,headers:{"content-type":"application/json"}});
     if(normalizedVoiceCommand==="gracias chispa")return new Response(JSON.stringify({ok:true,controlCommand:"unmute_chispa",audioId:crypto.randomUUID(),transcript,mimeType:String(audio.type||"audio/wav"),size:audio.size}),{status:200,headers:{"content-type":"application/json"}});
     const parseFormJson=(key,fallback)=>{try{return JSON.parse(String(form.get(key)||JSON.stringify(fallback)));}catch{return fallback;}};
     const priorMessages=parseFormJson("messages",[]);
@@ -641,7 +641,7 @@ window.NexoLocalEngine = {
     const response=await window.NexoLocalEngine.fetch(new Request(new URL("/api/chat","https://nexo.local"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chatBody)}),{AI});
     const data=await response.json().catch(()=>({}));
     if(!response.ok||!data.reply)return new Response(JSON.stringify({error:data.error||"NEXO no pudo responder al mensaje de voz."}),{status:response.status||502,headers:{"content-type":"application/json"}});
-    return new Response(JSON.stringify({ok:true,audioId:crypto.randomUUID(),transcript,reply:data.reply,mimeType:String(audio.type||"audio/wav"),size:audio.size,controlAction:data.controlAction||null,timing:data.timing||{}}),{status:200,headers:{"content-type":"application/json"}});
+    return new Response(JSON.stringify({ok:true,audioId:String(form.get("audioId")||crypto.randomUUID()),transcript,reply:data.reply,mimeType:String(audio.type||"audio/wav"),size:audio.size,controlAction:data.controlAction||null,timing:data.timing||{}}),{status:200,headers:{"content-type":"application/json"}});
    }catch(error){
     return new Response(JSON.stringify({error:String(error?.message||"No se pudo procesar el mensaje de voz.").slice(0,220)}),{status:502,headers:{"content-type":"application/json"}});
    }
