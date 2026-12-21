@@ -172,6 +172,7 @@ test("Android voice messages keep the original WAV clip and use the system recog
   const html = await readFile(new URL("../robot.html", import.meta.url), "utf8");
   const java = await readFile(new URL("../android/app/src/main/java/com/pdazona/explorador/MainActivity.java", import.meta.url), "utf8");
   const worker = await readFile(new URL("./browser-worker.js", import.meta.url), "utf8");
+  const filePaths = await readFile(new URL("../android/app/src/main/res/xml/file_paths.xml", import.meta.url), "utf8");
   assert.match(java, /AudioRecord/);
   assert.match(java, /SpeechRecognizer\.createSpeechRecognizer\(this\)/);
   assert.doesNotMatch(java, /SpeechRecognizer\.createOnDeviceSpeechRecognizer/);
@@ -179,6 +180,7 @@ test("Android voice messages keep the original WAV clip and use the system recog
   assert.match(java, /RecognizerIntent\.EXTRA_AUDIO_SOURCE/);
   assert.match(java, /RecognizerIntent\.EXTRA_AUDIO_INJECT_SOURCE/);
   assert.match(java, /FileProvider\.getUriForFile/);
+  assert.match(filePaths, /<cache-path name="nexo_voice_cache" path="\."\s*\/>/);
   assert.doesNotMatch(java, /isOnDeviceRecognitionAvailable\(this\)/);
   assert.match(java, /createNativeWavFile/);
   assert.match(html, /window\.onNativeAudioTranscript/);
