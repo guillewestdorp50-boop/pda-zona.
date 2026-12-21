@@ -59,21 +59,45 @@ android {
     }
 }
 
-// El Beagle original de Chispa se incorpora al APK durante la compilación.
-// Así la app no depende de una descarga externa en el teléfono.
+// El Beagle original de Chispa se extrae del último APK estable publicado en GitHub.
+// Esto evita depender de hosts externos y conserva exactamente el modelo ya validado en producción.
 def chispaModelFile = layout.buildDirectory.file("generated/chispa-model/beagle.glb")
+def chispaSourceApk = layout.buildDirectory.file("generated/chispa-model/source-nexo-1.0.248.apk")
 tasks.register('downloadChispaModel') {
     outputs.file(chispaModelFile)
+    outputs.file(chispaSourceApk)
     doLast {
         def output = chispaModelFile.get().asFile
+        def sourceApk = chispaSourceApk.get().asFile
         output.parentFile.mkdirs()
         if (!output.isFile() || output.length() < 1024 * 1024) {
-            def connection = new URL("https://vinish-models.pages.dev/dogs/beagle.glb").openConnection()
-            connection.connectTimeout = 20000
-            connection.readTimeout = 60000
-            connection.setRequestProperty("User-Agent", "NEXO-Android-Build")
-            connection.inputStream.withCloseable { input ->
-                output.withOutputStream { stream -> stream << input }
+            sourceApk.parentFile.mkdirs()
+            if (!sourceApk.isFile() || sourceApk.length() < 20 * 1024 * 1024) {
+                sourceApk.delete()
+                def connection = new URL("https://github.com/guillewestdorp50-boop/pda-zona./releases/download/exploradores-v1.0.248-r2/Exploradores-NEXO-1.0.248.apk").openConnection()
+                connection.connectTimeout = 20000
+                connection.readTimeout = 120000
+                connection.setRequestProperty("User-Agent", "NEXO-Android-Build")
+                connection.instanceFollowRedirects = true
+                connection.inputStream.withCloseable { input ->
+                    sourceApk.withOutputStream { stream -> stream << input }
+                }
+            }
+            if (sourceApk.length() < 20 * 1024 * 1024) {
+                sourceApk.delete()
+                throw new GradleException("No se pudo recuperar el APK estable 1.0.248 para extraer el modelo original de Chispa.")
+            }
+            def archive = new java.util.zip.ZipFile(sourceApk)
+            try {
+                def entry = archive.getEntry("assets/models/chispa-beagle.glb")
+                if (entry == null || entry.size < 1024 * 1024 || entry.size > 5 * 1024 * 1024) {
+                    throw new GradleException("El APK estable no contiene el Beagle GLB esperado de Chispa.")
+                }
+                archive.getInputStream(entry).withCloseable { input ->
+                    output.withOutputStream { stream -> stream << input }
+                }
+            } finally {
+                archive.close()
             }
         }
         byte[] header = new byte[12]
@@ -84,12 +108,11 @@ tasks.register('downloadChispaModel') {
         def declaredLength = (header[8] & 0xff) | ((header[9] & 0xff) << 8) | ((header[10] & 0xff) << 16) | ((header[11] & 0xff) << 24)
         if (magic != "glTF" || declaredLength != output.length() || output.length() < 1024 * 1024 || output.length() > 5 * 1024 * 1024) {
             output.delete()
-            throw new GradleException("La descarga no es el GLB original válido de Chispa.")
+            throw new GradleException("El modelo extraído no es el GLB original válido de Chispa.")
         }
-        logger.lifecycle("Chispa: Beagle GLB original validado ({} bytes).", output.length())
+        logger.lifecycle("Chispa: Beagle GLB original extraído del APK estable y validado ({} bytes).", output.length())
     }
 }
-
 // Los dos modelos navideños se validan y empaquetan localmente: la app no los descarga al abrirse.
 def christmasTreeFile = layout.buildDirectory.file("generated/christmas-models/christmas-tree.glb")
 def christmasGiftFile = layout.buildDirectory.file("generated/christmas-models/christmas-gift.glb")
@@ -197,3 +220,6 @@ dependencies {
 // NEXO 1.0.246: anclaje izquierdo preciso sin recortar el árbol original. [publish]
 
 // NEXO 1.0.248: audio nativo Android con clip y transcripción; Chispa camina 60 s y se sienta frente al árbol. [publish]
+
+
+// NEXO 1.0.249: publicación estable con modelo original de Chispa desde APK GitHub. [publish]
