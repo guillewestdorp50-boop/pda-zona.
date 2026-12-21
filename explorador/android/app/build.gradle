@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 247
-        versionName '1.0.246'
+        versionCode 248
+        versionName '1.0.247'
     }
 
     signingConfigs {
