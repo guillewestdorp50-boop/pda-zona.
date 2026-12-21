@@ -192,9 +192,9 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
       scene.add(cool);
 
       // En la escena compartida, el árbol usa el mismo suelo que Chispa y queda en el plano profundo.
-      // Su altura se ajusta a la cabeza del cachorro (modelo de 0.58 unidades).
+      // Conserva la posición profunda y recupera la escala original de referencia (1.52 unidades).
       const floorY = usesSharedScene ? 0 : -0.78;
-      const treeHeight = usesSharedScene ? 0.62 : 1.52;
+      const treeHeight = 1.52;
       const treePlaneZ = usesSharedScene ? -0.72 : -0.22;
       loader.load('./models/christmas-tree.glb', gltf => {
         const tree = gltf.scene;
