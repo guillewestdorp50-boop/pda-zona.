@@ -1302,7 +1302,8 @@ async function sendVoiceMessage(blob,transcript){
  try{if(window.AndroidControl&&typeof window.AndroidControl.stopVolumeBurst==="function"&&window.AndroidControl.hasActiveVolumeBurst())window.AndroidControl.stopVolumeBurst();}catch(e){}
  const installId=(()=>{try{return window.AndroidApp&&window.AndroidApp.getInstallId?String(window.AndroidApp.getInstallId()):'';}catch(e){return '';}})();
  if(!installId){voiceState.textContent='DISPOSITIVO NO IDENTIFICADO';return;}
- if(!String(transcript||'').trim())throw new Error('Falta la transcripción nativa de Android.');\n busy=true;window.NexoChatBusy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · RECIBIENDO AUDIO + TEXTO';
+ if(!String(transcript||'').trim()){voiceState.textContent='FALTA TRANSCRIPCIÓN';addMessage('Android no entregó el texto del mensaje de voz. Volvé a grabarlo.','bot');return;}
+ busy=true;window.NexoChatBusy=true;document.getElementById('send').disabled=true;connection.textContent='NEXO · RECIBIENDO AUDIO + TEXTO';
  const pending=document.createElement('div');pending.className='msg bot';pending.textContent='NEXO está recibiendo tu mensaje de voz…';messagesEl.appendChild(pending);
  try{
   const requestStartedAt=performance.now();
@@ -1312,6 +1313,12 @@ async function sendVoiceMessage(blob,transcript){
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||'No se pudo procesar el audio.');
   if(data.controlCommand==="mute_chispa"||data.controlCommand==="unmute_chispa"){
+   if(data.audioId){
+    await saveAudioLocally(data.audioId,blob);
+    history.push({role:'user',content:data.transcript,audioId:data.audioId,mimeType:data.mimeType||blob.type});
+    saveNexoState();
+    pending.remove();addMessage(data.transcript,'user',{audioId:data.audioId});
+   }
    try{
     if(data.controlCommand==="mute_chispa"){
      if(window.NexoPet&&typeof window.NexoPet.muteBarking==="function")window.NexoPet.muteBarking();
@@ -1321,7 +1328,7 @@ async function sendVoiceMessage(blob,transcript){
      else localStorage.removeItem("nexo.pet.chispa.barkMuted");
     }
    }catch(e){}
-   pending.remove();connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='LISTO';
+   pending.remove();connection.textContent='NÚCLEO IA · EN LÍNEA';voiceState.textContent='AUDIO + TEXTO GUARDADOS';
    return;
   }
   if(data.controlAction&&!executeNexoTvAction(data.controlAction))data.reply="El enlace con la tele se perdió antes de ejecutar la orden. Conectá CONTROL otra vez y lo intento.";
