@@ -146,11 +146,11 @@ tasks.register('shapeChispaPuppyModel') {
             throw new GradleException("El rig contiene animaciones de escala; se cancela el ajuste para no deformar los clips.")
         }
         def factors = [
-            'Head': [1.18d, 1.16d, 0.86d],
+            'Head': [1.30d, 1.28d, 1.02d],
             'Neck1': [1.07d, 1.05d, 0.94d],
             'Neck2': [1.07d, 1.05d, 0.94d],
-            'Spine': [1.04d, 1.02d, 0.94d],
-            'Chest': [1.04d, 1.02d, 0.94d],
+            'Spine': [0.98d, 0.98d, 0.94d],
+            'Chest': [0.98d, 0.98d, 0.94d],
             'Front_Upper_L': [1.0d, 0.91d, 1.0d],
             'Front_Lower_L': [1.0d, 0.92d, 1.0d],
             'Front_Pastern_L': [1.0d, 0.94d, 1.0d],
@@ -197,7 +197,7 @@ tasks.register('shapeChispaPuppyModel') {
             output.delete()
             throw new GradleException("No se pudo validar el GLB ajustado de Chispa.")
         }
-        logger.lifecycle("Chispa: GLB Beagle ajustado con cabeza más grande, hocico más corto y extremidades más compactas; seis clips originales preservados ({} bytes).", rebuilt.length)
+        logger.lifecycle("Chispa: GLB Beagle ajustado con cabeza más proporcionada, torso ligeramente más compacto y extremidades originales preservadas; seis clips originales preservados ({} bytes).", rebuilt.length)
     }
 }
 
