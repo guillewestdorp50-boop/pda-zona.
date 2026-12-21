@@ -549,7 +549,7 @@ async function transcribeSavedAudio(id,transcriptNode,button){
  try{
   const blob=await loadAudioLocally(id);
   if(!blob)throw new Error('No se encontró el audio original en el almacenamiento local.');
-  if(!/^audio\\/wav(?:;|$)/i.test(blob.type||''))throw new Error('Este audio no está en WAV PCM compatible con la transcripción local.');
+  if(!/^audio\/wav(?:;|$)/i.test(blob.type||''))throw new Error('Este audio no está en WAV PCM compatible con la transcripción local.');
   const base64=nexoBytesToBase64(await blob.arrayBuffer());
   window.AndroidAudio.transcribeSavedAudio(base64,id);
  }catch(error){
