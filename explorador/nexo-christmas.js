@@ -58,13 +58,13 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     camera.updateProjectionMatrix();
   }
 
-  function addTwinkleLights(baseY, baseZ) {
+  function addTwinkleLights(baseY, baseZ, treeHeight) {
     const colors = [0xffff9a, 0xffffff, 0xffc66b, 0xfff3b0];
-    const geometry = new THREE.SphereGeometry(0.025, 10, 8);
+    const geometry = new THREE.SphereGeometry(treeHeight * 0.016, 10, 8);
     for (let i = 0; i < 22; i++) {
       const fraction = (i + 0.5) / 22;
-      const y = baseY + 0.16 + fraction * 1.27;
-      const radius = 0.39 * (1 - fraction * 0.72);
+      const y = baseY + treeHeight * (0.08 + fraction * 0.82);
+      const radius = treeHeight * 0.26 * (1 - fraction * 0.72);
       const angle = i * 2.399963;
       const material = new THREE.MeshBasicMaterial({
         color: colors[i % colors.length],
@@ -220,7 +220,7 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
         treeShadow.position.set(
           TREE_OFFSET_X + ((bounds.min.x + bounds.max.x) * 0.5 * scale),
           floorY + 0.008,
-          -0.22
+          treePlaneZ
         );
         contentRoot.add(treeShadow);
         // Realzar únicamente materiales verdes del GLB original: misma geometría y mismo árbol.
@@ -248,15 +248,16 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
           mixer = new THREE.AnimationMixer(tree);
           gltf.animations.forEach(clip => mixer.clipAction(clip).play());
         }
-        addTwinkleLights(floorY, treePlaneZ);
+        addTwinkleLights(floorY, treePlaneZ, treeHeight);
 
         loader.load('./models/christmas-gift.glb', giftGltf => {
             const original = giftGltf.scene;
           original.updateMatrixWorld(true);
           const giftBounds = new THREE.Box3().setFromObject(original);
           const giftSize = giftBounds.getSize(new THREE.Vector3());
-          const targetHeight = 0.31;
+          const targetHeight = usesSharedScene ? 0.12 : 0.31;
           const giftScale = targetHeight / Math.max(0.01, giftSize.y);
+          const placementScale = usesSharedScene ? treeHeight / 1.52 : 1;
           const placements = [
             { x: -0.36, z: 0.08, s: 1.0, r: -0.12 },
             { x: 0.02, z: 0.13, s: 0.88, r: 0.18 },
@@ -265,7 +266,7 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
           placements.forEach(place => {
             const gift = original.clone(true);
             gift.scale.setScalar(giftScale * place.s);
-            gift.position.set(TREE_OFFSET_X + place.x, floorY - giftBounds.min.y * giftScale * place.s, usesSharedScene ? treePlaneZ + 0.12 + place.z : place.z - 0.22);
+            gift.position.set(TREE_OFFSET_X + place.x * placementScale, floorY - giftBounds.min.y * giftScale * place.s, usesSharedScene ? treePlaneZ + 0.12 + place.z * placementScale : place.z - 0.22);
             gift.rotation.y = place.r;
             contentRoot.add(gift);
           });
