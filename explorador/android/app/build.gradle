@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 248
-        versionName '1.0.247'
+        versionCode 249
+        versionName '1.0.248'
     }
 
     signingConfigs {
@@ -194,4 +194,4 @@ dependencies {
 
 // Activar publicación de producción NEXO 1.0.244. [publish]
 
-// NEXO 1.0.246: anclaje izquierdo preciso sin recortar el árbol original. [publish]
+// NEXO 1.0.246: anclaje izquierdo preciso sin recortar el árbol original. [publish]\n// NEXO 1.0.248: audio nativo Android con clip y transcripción; Chispa camina 60 s y se sienta frente al árbol. [publish]
