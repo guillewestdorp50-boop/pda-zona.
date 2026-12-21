@@ -613,7 +613,7 @@ window.NexoLocalEngine = {
     if(!audio||typeof audio.size!=="number"||audio.size<1500||!String(audio.type||"").startsWith("audio/"))return new Response(JSON.stringify({error:"No llegó un clip de audio válido."}),{status:400,headers:{"content-type":"application/json"}});
     const normalizedVoiceCommand=transcript.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?¡¿;:]/g,"").split(/\s+/).filter(Boolean).join(" ");
     if(normalizedVoiceCommand==="silencio chispa"||normalizedVoiceCommand==="silencio chispa un ratito")return new Response(JSON.stringify({ok:true,controlCommand:"mute_chispa",audioId:String(form.get("audioId")||crypto.randomUUID()),transcript,mimeType:String(audio.type||"audio/wav"),size:audio.size}),{status:200,headers:{"content-type":"application/json"}});
-    if(normalizedVoiceCommand==="gracias chispa")return new Response(JSON.stringify({ok:true,controlCommand:"unmute_chispa",audioId:crypto.randomUUID(),transcript,mimeType:String(audio.type||"audio/wav"),size:audio.size}),{status:200,headers:{"content-type":"application/json"}});
+    if(normalizedVoiceCommand==="gracias chispa")return new Response(JSON.stringify({ok:true,controlCommand:"unmute_chispa",audioId:String(form.get("audioId")||crypto.randomUUID()),transcript,mimeType:String(audio.type||"audio/wav"),size:audio.size}),{status:200,headers:{"content-type":"application/json"}});
     const parseFormJson=(key,fallback)=>{try{return JSON.parse(String(form.get(key)||JSON.stringify(fallback)));}catch{return fallback;}};
     const priorMessages=parseFormJson("messages",[]);
     const messages=(Array.isArray(priorMessages)?priorMessages:[]).filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string");
