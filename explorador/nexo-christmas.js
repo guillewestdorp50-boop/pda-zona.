@@ -158,7 +158,7 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.0;
       renderer.domElement.id = 'nexoChristmasCanvas';
-      renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;display:block;';
+      renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:block;';
       hero.insertBefore(renderer.domElement, hero.querySelector('.hud'));
       resize();
       if ('ResizeObserver' in window) {
@@ -189,7 +189,20 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
         const halfViewWidth = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * viewDistance * camera.aspect;
         const safeMargin = 0.16;
         TREE_OFFSET_X = -halfViewWidth + safeMargin - bounds.min.x * scale;
-        tree.position.set(TREE_OFFSET_X, floorY - bounds.min.y * scale, 0.12);
+        tree.position.set(TREE_OFFSET_X, floorY - bounds.min.y * scale, -0.22);
+        // Sombra de contacto suave: asienta visualmente el árbol sobre el suelo.
+        const treeShadow = new THREE.Mesh(
+          new THREE.CircleGeometry(0.5, 40),
+          new THREE.MeshBasicMaterial({ color: 0x080d13, transparent: true, opacity: 0.24, depthWrite: false })
+        );
+        treeShadow.rotation.x = -Math.PI / 2;
+        treeShadow.scale.set(Math.max(0.7, size.x * scale * 0.58), 0.34, 1);
+        treeShadow.position.set(
+          TREE_OFFSET_X + ((bounds.min.x + bounds.max.x) * 0.5 * scale),
+          floorY + 0.008,
+          -0.22
+        );
+        scene.add(treeShadow);
         // Realzar únicamente materiales verdes del GLB original: misma geometría y mismo árbol.
         tree.traverse(node => {
           if (!node.isMesh || !node.material) return;
@@ -225,14 +238,14 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
           const targetHeight = 0.31;
           const giftScale = targetHeight / Math.max(0.01, giftSize.y);
           const placements = [
-            { x: -0.36, z: 0.48, s: 1.0, r: -0.12 },
-            { x: 0.02, z: 0.53, s: 0.88, r: 0.18 },
-            { x: 0.37, z: 0.42, s: 0.76, r: -0.22 }
+            { x: -0.36, z: 0.08, s: 1.0, r: -0.12 },
+            { x: 0.02, z: 0.13, s: 0.88, r: 0.18 },
+            { x: 0.37, z: 0.02, s: 0.76, r: -0.22 }
           ];
           placements.forEach(place => {
             const gift = original.clone(true);
             gift.scale.setScalar(giftScale * place.s);
-            gift.position.set(TREE_OFFSET_X + place.x, floorY - giftBounds.min.y * giftScale * place.s, place.z);
+            gift.position.set(TREE_OFFSET_X + place.x, floorY - giftBounds.min.y * giftScale * place.s, place.z - 0.22);
             gift.rotation.y = place.r;
             scene.add(gift);
           });
