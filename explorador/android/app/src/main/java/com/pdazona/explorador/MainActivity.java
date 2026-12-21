@@ -1053,6 +1053,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cancelRecording() {
             runOnUiThread(() -> stopNativeAudioRecording(false));
         }
+        @JavascriptInterface public void transcribeSavedAudio(String base64Wav, String audioId) {
+            if (base64Wav == null || base64Wav.isEmpty() || base64Wav.length() > 24_000_000) {
+                callAudioCallback("onSavedAudioTranscriptionError", JSONObject.quote(audioId == null ? "" : audioId) + "," + JSONObject.quote("El audio está vacío o supera el tamaño permitido para transcribir."));
+                return;
+            }
+            runOnUiThread(() -> startSavedAudioTranscription(base64Wav, audioId));
+        }
     }
     private File getReplyAudioFile(String replyId) {
         File directory = new File(getFilesDir(), "nexo_replies");
@@ -1291,11 +1298,49 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void startNativeAudioTranscription() {
-        startNativeAudioTranscription("es-AR");
+    private void startSavedAudioTranscription(String base64Wav, String audioId) {
+        if (audioId == null || !audioId.matches("[a-zA-Z0-9_-]{1,80}")) return;
+        if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            callAudioCallback("onSavedAudioTranscriptionError", JSONObject.quote(audioId) + "," + JSONObject.quote("El reconocimiento local no está disponible en este Android."));
+            return;
+        }
+        if (nativeAudioCaptureActive || nativeAudioRecognizer != null) {
+            callAudioCallback("onSavedAudioTranscriptionError", JSONObject.quote(audioId) + "," + JSONObject.quote("Hay otra operación de audio en curso. Probá nuevamente."));
+            return;
+        }
+        try {
+            byte[] wav = Base64.decode(base64Wav, Base64.DEFAULT);
+            if (wav.length <= 44 || wav[0] != 'R' || wav[1] != 'I' || wav[2] != 'F' || wav[3] != 'F'
+                || wav[8] != 'W' || wav[9] != 'A' || wav[10] != 'V' || wav[11] != 'E') {
+                throw new IOException("El audio guardado no tiene un encabezado WAV válido.");
+            }
+            java.nio.ByteBuffer header = java.nio.ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            if (header.getShort(20) != 1 || header.getShort(22) != 1
+                || header.getInt(24) != NEXO_VOICE_SAMPLE_RATE || header.getShort(34) != 16
+                || wav.length - 44 < 1500) {
+                throw new IOException("El audio no usa el formato PCM local compatible para transcripción.");
+            }
+            nativeAudioRawFile = File.createTempFile("nexo_saved_voice_", ".pcm", getCacheDir());
+            try (FileOutputStream output = new FileOutputStream(nativeAudioRawFile)) {
+                output.write(wav, 44, wav.length - 44);
+                output.flush();
+                output.getFD().sync();
+            }
+            nativeAudioFile = null;
+            nativeAudioCancelled = false;
+            startNativeAudioTranscription("es-AR", audioId, true);
+        } catch (Exception error) {
+            deleteNativeAudioFiles();
+            String message = error.getMessage() == null ? "No se pudo preparar el audio guardado para transcribir." : error.getMessage();
+            callAudioCallback("onSavedAudioTranscriptionError", JSONObject.quote(audioId) + "," + JSONObject.quote(message));
+        }
     }
 
-    private void startNativeAudioTranscription(String language) {
+    private void startNativeAudioTranscription() {
+        startNativeAudioTranscription("es-AR", null, true);
+    }
+
+    private void startNativeAudioTranscription(String language, String savedAudioId, boolean allowLocaleFallback) {
         if (nativeAudioCancelled || nativeAudioRawFile == null || !nativeAudioRawFile.isFile()) return;
         try {
             nativeAudioSource = ParcelFileDescriptor.open(nativeAudioRawFile, ParcelFileDescriptor.MODE_READ_ONLY);
@@ -1310,12 +1355,20 @@ public class MainActivity extends Activity {
                     android.util.Log.w("NEXO_AUDIO", "SpeechRecognizer devolvió error " + error + " para " + language);
                     // Algunos reconocedores no aceptan es-AR aunque sí dispongan de español.
                     // Reintentar una sola vez con es-ES, conservando el mismo audio grabado.
-                    if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED && "es-AR".equals(language)) {
+                    if (allowLocaleFallback && "es-AR".equals(language)
+                        && (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+                            || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+                            || error == SpeechRecognizer.ERROR_NO_MATCH)) {
                         releaseNativeAudioTranscriber();
-                        startNativeAudioTranscription("es-ES");
+                        startNativeAudioTranscription("es-ES", savedAudioId, false);
                         return;
                     }
-                    callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote(describeNativeSpeechError(error)));
+                    String message = describeNativeSpeechError(error);
+                    if (savedAudioId != null) {
+                        callAudioCallback("onSavedAudioTranscriptionError", JSONObject.quote(savedAudioId) + "," + JSONObject.quote(message));
+                    } else {
+                        callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote(message));
+                    }
                     releaseNativeAudioTranscriber();
                     // El WAV ya fue entregado a JavaScript como Blob y allí se conserva.
                     deleteNativeAudioFiles();
@@ -1323,8 +1376,20 @@ public class MainActivity extends Activity {
                 @Override public void onResults(Bundle results) {
                     ArrayList<String> matches = results == null ? null : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     String transcript = matches == null || matches.isEmpty() ? "" : matches.get(0).trim();
+                    if (transcript.isEmpty() && allowLocaleFallback && "es-AR".equals(language)) {
+                        releaseNativeAudioTranscriber();
+                        startNativeAudioTranscription("es-ES", savedAudioId, false);
+                        return;
+                    }
                     if (transcript.isEmpty()) {
-                        callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote("No se reconocieron palabras en el mensaje. Podés grabarlo otra vez."));
+                        String message = "No se reconocieron palabras en el mensaje con español argentino ni español de España. El audio original sigue guardado.";
+                        if (savedAudioId != null) {
+                            callAudioCallback("onSavedAudioTranscriptionError", JSONObject.quote(savedAudioId) + "," + JSONObject.quote(message));
+                        } else {
+                            callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote(message));
+                        }
+                    } else if (savedAudioId != null) {
+                        callAudioCallback("onSavedAudioTranscript", JSONObject.quote(savedAudioId) + "," + JSONObject.quote(transcript));
                     } else {
                         callAudioCallback("onNativeAudioTranscript", JSONObject.quote(transcript));
                     }
