@@ -121,7 +121,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   // Chispa usa su GLB Beagle original: armature, pesos y clips del propio archivo.
   // No se crean huesos, no se resegmentan mallas y no se modifican vértices.
   // Modelo gratuito de Vinish.dev; licencia CC BY 4.0 (atribución al autor).
-  const pet=new THREE.Group();pet.position.set(-1.35,0,1.15);pet.scale.setScalar(.54);scene.add(pet);
+  const pet=new THREE.Group();pet.position.set(-1.35,0,1.47);pet.scale.setScalar(.54);scene.add(pet);
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
   // URL versionada: fuerza la descarga del Beagle nuevo y evita reutilizar respuestas HTTP del cuerpo anterior.
@@ -243,18 +243,18 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   let routeIndex=0,routePhase='walk',routePauseUntil=0;
   let cycleElapsed=0;
   let routeTargetYaw=0,heroVisible=true;
-  // Recorrido en el semicírculo delantero: mantiene una zona libre alrededor de NEXO.
-  // Todos los puntos quedan del lado de la cámara; no hay cruces por detrás del avatar.
+  // Recorrido adelantado 0.32 unidades hacia la cámara para despejar los pies de NEXO.
+  // Chispa conserva su GLB, escala, rig y clips; todos los puntos permanecen delante del avatar.
   const route=[
-    {x:-1.42,z:1.18,pause:1.0,action:'Idle'},
-    {x:-1.28,z:1.62,pause:1.0,action:'Bark'},
-    {x:-.72,z:1.88,pause:1.0,action:'Idle'},
-    {x:.02,z:1.96,pause:1.0,action:'Idle'},
-    {x:.82,z:1.82,pause:1.0,action:'Idle'},
-    {x:1.38,z:1.42,pause:1.0,action:'Idle'},
-    {x:1.48,z:1.02,pause:1.0,action:'Idle'},
-    {x:.72,z:.98,pause:1.0,action:'Idle'},
-    {x:-.18,z:1.02,pause:1.0,action:'Sit'}
+    {x:-1.42,z:1.50,pause:1.0,action:'Idle'},
+    {x:-1.28,z:1.94,pause:1.0,action:'Bark'},
+    {x:-.72,z:2.10,pause:1.0,action:'Idle'},
+    {x:.02,z:2.10,pause:1.0,action:'Idle'},
+    {x:.82,z:2.10,pause:1.0,action:'Idle'},
+    {x:1.38,z:1.74,pause:1.0,action:'Idle'},
+    {x:1.48,z:1.34,pause:1.0,action:'Idle'},
+    {x:.72,z:1.30,pause:1.0,action:'Idle'},
+    {x:-.18,z:1.34,pause:1.0,action:'Sit'}
   ];
   function startRenderLoop(){
     if(active&&modelReady)pet.visible=true;

@@ -194,20 +194,28 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
       // En la escena compartida, el árbol usa el mismo suelo que Chispa y queda en el plano profundo.
       // Conserva la posición profunda y recupera la escala original de referencia (1.52 unidades).
       const floorY = usesSharedScene ? 0 : -0.78;
-      const treeHeight = 1.52;
+      const desiredTreeHeight = 2.20; // Aumento visible y generoso; la escala final se limita al marco del teléfono.
       const treePlaneZ = usesSharedScene ? -0.72 : -0.22;
       loader.load('./models/christmas-tree.glb', gltf => {
         const tree = gltf.scene;
         tree.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(tree);
         const size = bounds.getSize(new THREE.Vector3());
-        const scale = treeHeight / Math.max(0.01, size.y);
-        tree.scale.setScalar(scale);
-        // Alinear el borde izquierdo real del GLB con un margen pequeño dentro del encuadre.
-        // Se calcula con el ancho visible de la cámara en el plano del árbol: no desplaza media malla fuera.
+        // Ajustar al encuadre real de la cámara sin cambiar el lugar del árbol ni recortar copa/base.
         const viewDistance = Math.max(0.1, camera.position.z - treePlaneZ);
         const halfViewWidth = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * viewDistance * camera.aspect;
+        const halfViewHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * viewDistance;
         const safeMargin = 0.16;
+        const availableWidth = Math.max(0.1, halfViewWidth * 2 - safeMargin * 2);
+        const availableHeight = Math.max(0.1, camera.position.y + halfViewHeight - 0.18);
+        const scale = Math.min(
+          desiredTreeHeight / Math.max(0.01, size.y),
+          availableWidth / Math.max(0.01, size.x),
+          availableHeight / Math.max(0.01, size.y)
+        );
+        const treeHeight = size.y * scale;
+        tree.scale.setScalar(scale);
+        // Conserva el mismo margen izquierdo: el árbol crece hacia dentro del encuadre, sin desplazarse de sitio.
         TREE_OFFSET_X = -halfViewWidth + safeMargin - bounds.min.x * scale;
         tree.position.set(TREE_OFFSET_X, floorY - bounds.min.y * scale, treePlaneZ);
         // Sombra de contacto suave: asienta visualmente el árbol sobre el suelo.
@@ -310,7 +318,7 @@ import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examp
     isVisible: () => active,
     getChispaSeat: () => ({
       x: TREE_OFFSET_X + 0.92,
-      z: 1.02,
+      z: 1.34,
       facingX: TREE_OFFSET_X + 0.02,
       facingZ: 0.12
     })
