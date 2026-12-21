@@ -233,7 +233,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   loadPetModel(petModelUrl);
 
   let routeIndex=0,routePhase='walk',routePauseUntil=0;
-  let cyclePhase='walk',cycleElapsed=0,cyclePauseUntil=0;
+  let cycleElapsed=0;
   let routeTargetYaw=0,heroVisible=true;
   // Ruta alrededor de NEXO: z positivo pasa delante y z negativo por detrás.
   const route=[
@@ -279,7 +279,6 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       if(t>=routePauseUntil){
         routeIndex=(routeIndex+1)%route.length;
         routePhase='walk';
-        cyclePhase='walk';
         cycleElapsed=0;
       }else{
         playNamed('Sit',.25);
@@ -289,22 +288,24 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         routeIndex=(routeIndex+1)%route.length;
         routePhase='walk';
       }else playNamed(waypoint.action==='Bark'?'Bark':'Idle',.2);
-    }else if(cyclePhase==='rest'){
-      playNamed('Idle',.2);
-      if(t>=cyclePauseUntil){
-        cyclePhase='walk';
-        cycleElapsed=0;
-      }
     }else{
       cycleElapsed+=dt;
-      const dx=waypoint.x-pet.position.x,dz=waypoint.z-pet.position.z;
+      const christmasSeat=waypoint.action==='Sit'&&window.NexoChristmas&&typeof window.NexoChristmas.getChispaSeat==='function'
+        ?window.NexoChristmas.getChispaSeat():null;
+      const target=christmasSeat?{x:christmasSeat.x,z:christmasSeat.z}:waypoint;
+      const dx=target.x-pet.position.x,dz=target.z-pet.position.z;
       const distance=Math.hypot(dx,dz);
       if(distance<.045){
-        routeTargetYaw=Math.atan2(-pet.position.x,-pet.position.z);
         if(waypoint.action==='Sit'){
-          routePhase='sit';
-          routePauseUntil=t+600;
-          playNamed('Sit',.25);
+          if(cycleElapsed>=60){
+            routePhase='sit';
+            routePauseUntil=t+600;
+            if(christmasSeat)routeTargetYaw=Math.atan2(christmasSeat.facingX-pet.position.x,christmasSeat.facingZ-pet.position.z);
+            else routeTargetYaw=Math.atan2(-pet.position.x,-pet.position.z);
+            playNamed('Sit',.25);
+          }else{
+            routeIndex=(routeIndex+1)%route.length;
+          }
         }else if(waypoint.action==='Bark'){
           routePhase='pause';
           routePauseUntil=t+waypoint.pause;
@@ -320,11 +321,6 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
         pet.position.z+=(dz/distance)*step;
         routeTargetYaw=Math.atan2(dx,dz);
         playNamed('Walk',.18);
-      }
-      if(routePhase==='walk'&&cyclePhase==='walk'&&cycleElapsed>=30){
-        cyclePhase='rest';
-        cyclePauseUntil=t+30;
-        playNamed('Idle',.2);
       }
     }
 
