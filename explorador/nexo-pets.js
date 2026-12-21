@@ -272,9 +272,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
     if(!active||!heroVisible||document.hidden||!modelReady)return;
     const waypoint=route[routeIndex];
 
-    // Ciclo principal: 30 s caminando y 30 s detenido.
-    // El punto Sit es una pausa especial de 10 minutos; al terminar,
-    // Chispa retoma el ciclo con una nueva fase de caminata.
+    // Ciclo principal: 60 s de caminata efectiva hasta alcanzar el lugar frente al árbol.
+    // Luego Chispa permanece sentado durante 10 minutos; el ladrido conserva su pausa original.
     if(routePhase==='sit'){
       if(t>=routePauseUntil){
         routeIndex=(routeIndex+1)%route.length;
