@@ -121,7 +121,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   // Chispa usa su GLB Beagle original: armature, pesos y clips del propio archivo.
   // No se crean huesos, no se resegmentan mallas y no se modifican vértices.
   // Modelo gratuito de Vinish.dev; licencia CC BY 4.0 (atribución al autor).
-  const pet=new THREE.Group();pet.position.set(-1.05,0,.28);pet.scale.setScalar(.66);scene.add(pet);
+  const pet=new THREE.Group();pet.position.set(-1.35,0,1.15);pet.scale.setScalar(.54);scene.add(pet);
   pet.visible=active;
   if(active)hero.classList.add('pet-active');
   // URL versionada: fuerza la descarga del Beagle nuevo y evita reutilizar respuestas HTTP del cuerpo anterior.
@@ -132,6 +132,10 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   const barkAudio=new Audio('https://sfxmint.com/dl/animal-dog-bark-04.mp3');
   barkAudio.preload='auto';
   barkAudio.volume=0.58;
+  // Chispa es un cachorro: elevar suavemente el tono del ladrido sin cambiar el archivo original.
+  barkAudio.playbackRate=1.12;
+  if('preservesPitch' in barkAudio)barkAudio.preservesPitch=false;
+  if('webkitPreservesPitch' in barkAudio)barkAudio.webkitPreservesPitch=false;
   let barkMuted=false;
   try{barkMuted=localStorage.getItem('nexo.pet.chispa.barkMuted')==='1';}catch(_){}
   function setBarkMuted(muted){
@@ -235,16 +239,18 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   let routeIndex=0,routePhase='walk',routePauseUntil=0;
   let cycleElapsed=0;
   let routeTargetYaw=0,heroVisible=true;
-  // Ruta alrededor de NEXO: z positivo pasa delante y z negativo por detrás.
+  // Recorrido en el semicírculo delantero: mantiene una zona libre alrededor de NEXO.
+  // Todos los puntos quedan del lado de la cámara; no hay cruces por detrás del avatar.
   const route=[
-    {x:-1.00,z:.28,pause:1.4,action:'Idle'},
-    {x:-.72,z:1.02,pause:1.1,action:'Bark'},
-    {x:-.22,z:1.10,pause:1.0,action:'Idle'},
-    {x:.55,z:1.02,pause:1.2,action:'Idle'},
-    {x:1.02,z:.25,pause:1.4,action:'Idle'},
-    {x:.78,z:-.42,pause:1.2,action:'Sit'},
-    {x:.22,z:-.58,pause:1.0,action:'Idle'},
-    {x:-.55,z:-.48,pause:1.3,action:'Idle'}
+    {x:-1.42,z:1.18,pause:1.0,action:'Idle'},
+    {x:-1.28,z:1.62,pause:1.0,action:'Bark'},
+    {x:-.72,z:1.88,pause:1.0,action:'Idle'},
+    {x:.02,z:1.96,pause:1.0,action:'Idle'},
+    {x:.82,z:1.82,pause:1.0,action:'Idle'},
+    {x:1.38,z:1.42,pause:1.0,action:'Idle'},
+    {x:1.48,z:1.02,pause:1.0,action:'Idle'},
+    {x:.72,z:.98,pause:1.0,action:'Idle'},
+    {x:-.18,z:1.02,pause:1.0,action:'Sit'}
   ];
   function startRenderLoop(){
     if(active&&modelReady)pet.visible=true;
@@ -299,8 +305,9 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
           if(cycleElapsed>=60){
             routePhase='sit';
             routePauseUntil=t+600;
-            if(christmasSeat)routeTargetYaw=Math.atan2(christmasSeat.facingX-pet.position.x,christmasSeat.facingZ-pet.position.z);
-            else routeTargetYaw=Math.atan2(-pet.position.x,-pet.position.z);
+            // El pecho queda orientado hacia el usuario/cámara (+Z).
+            // No forzamos huesos del cuello/cabeza sin conocer el rig real del GLB.
+            routeTargetYaw=0;
             playNamed('Sit',.25);
           }else{
             routeIndex=(routeIndex+1)%route.length;
@@ -316,8 +323,24 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
       }else{
         const speed=.20;
         const step=Math.min(distance,speed*dt);
-        pet.position.x+=(dx/distance)*step;
-        pet.position.z+=(dz/distance)*step;
+        const nextX=pet.position.x+(dx/distance)*step;
+        const nextZ=pet.position.z+(dz/distance)*step;
+        // Colisión conservadora con el volumen central de NEXO.
+        const minNexoRadius=.94;
+        const nextRadius=Math.hypot(nextX,nextZ);
+        if(nextRadius>=minNexoRadius){
+          pet.position.x=nextX;
+          pet.position.z=nextZ;
+        }else{
+          // Desvío tangencial sin teletransportar ni cruzar el centro del avatar.
+          const currentRadius=Math.hypot(pet.position.x,pet.position.z)||1;
+          const radialX=pet.position.x/currentRadius;
+          const radialZ=pet.position.z/currentRadius;
+          const tangentX=-radialZ,tangentZ=radialX;
+          const sign=(dx*tangentX+dz*tangentZ)>=0?1:-1;
+          pet.position.x+=tangentX*sign*step;
+          pet.position.z+=tangentZ*sign*step;
+        }
         routeTargetYaw=Math.atan2(dx,dz);
         playNamed('Walk',.18);
       }

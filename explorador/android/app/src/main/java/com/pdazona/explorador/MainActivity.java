@@ -1274,7 +1274,28 @@ public class MainActivity extends Activity {
         output.write((value >>> 8) & 0xff);
     }
 
+    private String describeNativeSpeechError(int error) {
+        switch (error) {
+            case SpeechRecognizer.ERROR_AUDIO: return "Android recibió un error de audio al leer el clip (código " + error + "). El mensaje grabado se conserva.";
+            case SpeechRecognizer.ERROR_CLIENT: return "El servicio de voz rechazó la solicitud de transcripción (código " + error + "). El clip grabado se conserva.";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Android informó que falta permiso para el reconocimiento de voz (código " + error + "). El clip se conserva.";
+            case SpeechRecognizer.ERROR_NETWORK: return "El servicio de reconocimiento informó un problema de red (código " + error + "). El clip se conserva.";
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: return "El servicio de reconocimiento agotó el tiempo de espera (código " + error + "). El clip se conserva.";
+            case SpeechRecognizer.ERROR_NO_MATCH: return "El reconocedor no encontró palabras en el audio (código " + error + "). El clip se conserva.";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "El servicio de voz estaba ocupado (código " + error + "). El clip se conserva.";
+            case SpeechRecognizer.ERROR_SERVER: return "El servicio de reconocimiento devolvió un error interno (código " + error + "). El clip se conserva.";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "Android no detectó voz suficiente en el clip (código " + error + "). El clip se conserva.";
+            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED: return "El servicio no admite el idioma solicitado para esta transcripción (código " + error + "). Esto no significa que falte instalar español; el clip se conserva.";
+            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE: return "El servicio no tiene disponible ese modelo de idioma en este momento (código " + error + "). El clip se conserva.";
+            default: return "Android no pudo transcribir el clip (código " + error + "). El audio grabado se conserva para reproducirlo.";
+        }
+    }
+
     private void startNativeAudioTranscription() {
+        startNativeAudioTranscription("es-AR");
+    }
+
+    private void startNativeAudioTranscription(String language) {
         if (nativeAudioCancelled || nativeAudioRawFile == null || !nativeAudioRawFile.isFile()) return;
         try {
             nativeAudioSource = ParcelFileDescriptor.open(nativeAudioRawFile, ParcelFileDescriptor.MODE_READ_ONLY);
@@ -1286,8 +1307,17 @@ public class MainActivity extends Activity {
                 @Override public void onBufferReceived(byte[] buffer) {}
                 @Override public void onEndOfSpeech() {}
                 @Override public void onError(int error) {
-                    callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote("Android no pudo transcribir el clip. Verificá que el reconocimiento sin conexión en español esté instalado."));
+                    android.util.Log.w("NEXO_AUDIO", "SpeechRecognizer devolvió error " + error + " para " + language);
+                    // Algunos reconocedores no aceptan es-AR aunque sí dispongan de español.
+                    // Reintentar una sola vez con es-ES, conservando el mismo audio grabado.
+                    if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED && "es-AR".equals(language)) {
+                        releaseNativeAudioTranscriber();
+                        startNativeAudioTranscription("es-ES");
+                        return;
+                    }
+                    callAudioCallback("onNativeAudioTranscriptionError", JSONObject.quote(describeNativeSpeechError(error)));
                     releaseNativeAudioTranscriber();
+                    // El WAV ya fue entregado a JavaScript como Blob y allí se conserva.
                     deleteNativeAudioFiles();
                 }
                 @Override public void onResults(Bundle results) {
@@ -1306,8 +1336,8 @@ public class MainActivity extends Activity {
             });
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-AR");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
             intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, nativeAudioSource);
