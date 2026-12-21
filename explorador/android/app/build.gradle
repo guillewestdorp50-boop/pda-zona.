@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 251
-        versionName '1.0.250'
+        versionCode 252
+        versionName '1.0.251'
     }
 
     signingConfigs {
@@ -113,6 +113,94 @@ tasks.register('downloadChispaModel') {
         logger.lifecycle("Chispa: Beagle GLB original extraído del APK estable y validado ({} bytes).", output.length())
     }
 }
+// Chispa: ajuste conservador de proporciones de cachorro sobre el rig Beagle original.
+// Las seis animaciones existentes solo animan rotación/traslación; las escalas de huesos quedan estables.
+def chispaPuppyModelFile = layout.buildDirectory.file("generated/chispa-model/chispa-beagle-puppy.glb")
+tasks.register('shapeChispaPuppyModel') {
+    dependsOn tasks.named('downloadChispaModel')
+    inputs.file(chispaModelFile)
+    outputs.file(chispaPuppyModelFile)
+    doLast {
+        byte[] source = chispaModelFile.get().asFile.bytes
+        if (source.length < 20 || new String(source, 0, 4, "US-ASCII") != "glTF") {
+            throw new GradleException("El modelo base de Chispa no es un GLB válido.")
+        }
+        def header = java.nio.ByteBuffer.wrap(source).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        if (header.getInt(4) != 2 || header.getInt(8) != source.length) {
+            throw new GradleException("La cabecera GLB de Chispa no coincide con el archivo.")
+        }
+        int jsonLength = header.getInt(12)
+        int jsonType = header.getInt(16)
+        if (jsonType != 0x4E4F534A || jsonLength <= 0 || 20 + jsonLength > source.length) {
+            throw new GradleException("El bloque JSON del Beagle GLB no es válido.")
+        }
+        def gltf = new groovy.json.JsonSlurper().parseText(new String(source, 20, jsonLength, java.nio.charset.StandardCharsets.UTF_8).trim())
+        def requiredClips = ['Idle', 'Walk', 'Trot', 'Run', 'Sit', 'Bark']
+        def clips = (gltf.animations ?: []).collect { it.name }
+        if (!requiredClips.every { clips.contains(it) }) {
+            throw new GradleException("El Beagle original no conserva las seis animaciones esperadas: " + clips)
+        }
+        if ((gltf.animations ?: []).any { animation ->
+            (animation.channels ?: []).any { channel -> channel.target?.path == 'scale' }
+        }) {
+            throw new GradleException("El rig contiene animaciones de escala; se cancela el ajuste para no deformar los clips.")
+        }
+        def factors = [
+            'Head': [1.18d, 1.16d, 0.86d],
+            'Neck1': [1.07d, 1.05d, 0.94d],
+            'Neck2': [1.07d, 1.05d, 0.94d],
+            'Spine': [1.04d, 1.02d, 0.94d],
+            'Chest': [1.04d, 1.02d, 0.94d],
+            'Front_Upper_L': [1.0d, 0.91d, 1.0d],
+            'Front_Lower_L': [1.0d, 0.92d, 1.0d],
+            'Front_Pastern_L': [1.0d, 0.94d, 1.0d],
+            'Front_Upper_R': [1.0d, 0.91d, 1.0d],
+            'Front_Lower_R': [1.0d, 0.92d, 1.0d],
+            'Front_Pastern_R': [1.0d, 0.94d, 1.0d],
+            'Hind_Upper_L': [1.0d, 0.91d, 1.0d],
+            'Hind_Lower_L': [1.0d, 0.92d, 1.0d],
+            'Hind_Pastern_L': [1.0d, 0.94d, 1.0d],
+            'Hind_Upper_R': [1.0d, 0.91d, 1.0d],
+            'Hind_Lower_R': [1.0d, 0.92d, 1.0d],
+            'Hind_Pastern_R': [1.0d, 0.94d, 1.0d]
+        ]
+        def nodesByName = (gltf.nodes ?: []).collectEntries { node -> [(node.name): node] }
+        def missingBones = factors.keySet().findAll { !nodesByName.containsKey(it) }
+        if (!missingBones.isEmpty()) {
+            throw new GradleException("No se reconoce el rig Beagle esperado; no se modifica Chispa: " + missingBones)
+        }
+        factors.each { name, factor ->
+            def node = nodesByName[name]
+            def previous = node.scale ?: [1.0d, 1.0d, 1.0d]
+            node.scale = [0, 1, 2].collect { axis -> (previous[axis] as Number).doubleValue() * factor[axis] }
+        }
+        byte[] json = groovy.json.JsonOutput.toJson(gltf).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+        int paddedJsonLength = (json.length + 3) & ~3
+        int binaryOffset = 20 + jsonLength
+        int remainingLength = source.length - binaryOffset
+        if (remainingLength < 8) throw new GradleException("El bloque binario del Beagle GLB está incompleto.")
+        byte[] rebuilt = new byte[12 + 8 + paddedJsonLength + remainingLength]
+        def out = java.nio.ByteBuffer.wrap(rebuilt).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        out.put("glTF".getBytes("US-ASCII"))
+        out.putInt(2)
+        out.putInt(rebuilt.length)
+        out.putInt(paddedJsonLength)
+        out.putInt(0x4E4F534A)
+        out.put(json)
+        while (out.position() < 20 + paddedJsonLength) out.put((byte) 0x20)
+        System.arraycopy(source, binaryOffset, rebuilt, 20 + paddedJsonLength, remainingLength)
+        def output = chispaPuppyModelFile.get().asFile
+        output.parentFile.mkdirs()
+        output.bytes = rebuilt
+        def check = java.nio.ByteBuffer.wrap(rebuilt).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        if (new String(rebuilt, 0, 4, "US-ASCII") != "glTF" || check.getInt(8) != rebuilt.length) {
+            output.delete()
+            throw new GradleException("No se pudo validar el GLB ajustado de Chispa.")
+        }
+        logger.lifecycle("Chispa: GLB Beagle ajustado con cabeza más grande, hocico más corto y extremidades más compactas; seis clips originales preservados ({} bytes).", rebuilt.length)
+    }
+}
+
 // Los dos modelos navideños se validan y empaquetan localmente: la app no los descarga al abrirse.
 def christmasTreeFile = layout.buildDirectory.file("generated/christmas-models/christmas-tree.glb")
 def christmasGiftFile = layout.buildDirectory.file("generated/christmas-models/christmas-gift.glb")
@@ -156,8 +244,8 @@ tasks.register('downloadChristmasModels') {
 }
 
 tasks.register('copyExplorerAssets', Copy) {
-    dependsOn tasks.named('downloadChispaModel'), tasks.named('downloadChristmasModels')
-    from(chispaModelFile) { into "models"; rename { "chispa-beagle.glb" } }
+    dependsOn tasks.named('shapeChispaPuppyModel'), tasks.named('downloadChristmasModels')
+    from(chispaPuppyModelFile) { into "models"; rename { "chispa-beagle.glb" } }
     from(christmasTreeFile) { into "models"; rename { "christmas-tree.glb" } }
     from(christmasGiftFile) { into "models"; rename { "christmas-gift.glb" } }
     from("$rootDir/../index.html") { rename { "index.html" } }
@@ -225,3 +313,5 @@ dependencies {
 // NEXO 1.0.249: publicación estable con modelo original de Chispa desde APK GitHub. [publish]
 
 // Disparo de publicación estable NEXO 1.0.249, modelo Chispa desde APK GitHub. [publish]
+
+// NEXO 1.0.251: audio con reconocimiento del sistema en línea y Chispa con proporciones de cachorro. [publish]
