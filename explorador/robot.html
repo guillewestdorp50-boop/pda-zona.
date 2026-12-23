@@ -855,6 +855,11 @@ function formatVoiceTime(ms){
    });
    el.append(transcriptButton,transcript);
   }else if(text){if(who==='bot')appendNexoFormattedText(el,text);else el.appendChild(document.createTextNode(text));}
+  if(record&&record.imageDataUrl&&who==='user'){
+   const photo=document.createElement('img');photo.src=record.imageDataUrl;photo.alt='Foto enviada a NEXO';photo.loading='lazy';
+   photo.style.display='block';photo.style.maxWidth='min(220px,65vw)';photo.style.maxHeight='220px';photo.style.objectFit='contain';photo.style.borderRadius='12px';photo.style.marginTop='8px';
+   el.appendChild(photo);
+  }
   messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;
  }
 function findSavedAudioMessage(id){
@@ -1256,8 +1261,9 @@ window.onNexoVisionResult=function(ok,prompt,result){
  if(!ok){addMessage(String(result||'No se pudo leer la foto.'),'bot');return;}
  const userText=(String(prompt||'').trim()||'Mirá esta foto.')+' [Imagen adjunta]';
  const visualContext=String(result||'').trim();
+ const sentImage=pendingVisionPreview;
  showNexoImagePreview("");
- addMessage(userText,'user');
+ addMessage(userText,'user',{imageDataUrl:sentImage});
  sendToNexo(userText,visualContext);
 };
 visionButton.addEventListener('click',()=>{
