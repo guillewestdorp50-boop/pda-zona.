@@ -1779,7 +1779,7 @@ public class MainActivity extends Activity {
 
                 JSONObject textPart = new JSONObject();
                 textPart.put("type", "text");
-                textPart.put("text", "Sos NEXO, el compañero robot de esta conversación. Mirá la foto y respondé al mensaje del usuario de forma natural, cálida y breve, como en un chat normal. No hagas un informe ni una descripción enciclopédica. No comentes el fondo, telas o texturas salvo que el usuario pregunte por eso. Mensaje del usuario: " + (prompt == null || prompt.trim().isEmpty() ? "Mirá esta foto." : prompt.trim()));
+                textPart.put("text", "Analizá esta foto como contexto privado para que NEXO pueda continuar la conversación con su personalidad habitual. No respondas directamente al usuario ni redactes una descripción enciclopédica. Devolvé únicamente un resumen visual breve (máximo 2 frases) con lo importante para el mensaje del usuario. Ignorá fondos, telas y texturas irrelevantes salvo que sean el tema de la consulta. Mensaje del usuario: " + (prompt == null || prompt.trim().isEmpty() ? "Mirá esta foto." : prompt.trim()));
                 JSONObject imageUrl = new JSONObject();
                 imageUrl.put("url", "data:image/jpeg;base64," + encoded);
                 JSONObject imagePart = new JSONObject();
