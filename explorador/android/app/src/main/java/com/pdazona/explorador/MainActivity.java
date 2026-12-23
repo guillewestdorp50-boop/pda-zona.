@@ -1655,26 +1655,6 @@ public class MainActivity extends Activity {
         }, "NexoGroqTranscription").start();
     }
 
-    private void promptForVisionGroqKey() {
-        final EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setHint("gsk_…");
-        new AlertDialog.Builder(this)
-            .setTitle("Activar visión de NEXO")
-            .setMessage("NEXO reutiliza la clave de Groq que ya usa para voz. Se guarda cifrada en este teléfono. El análisis envía la imagen a Groq; el servicio tiene límites gratuitos y también tarifas según el plan.")
-            .setView(input)
-            .setNegativeButton("Cancelar", (dialog, which) -> notifyVisionResult(false, pendingVisionPrompt, "Análisis cancelado. La imagen no se envió."))
-            .setPositiveButton("Guardar y analizar", (dialog, which) -> {
-                try {
-                    saveGroqApiKey(input.getText().toString());
-                    runVisionRequest(pendingVisionImageUri, pendingVisionPrompt);
-                } catch (Exception error) {
-                    notifyVisionResult(false, pendingVisionPrompt, error.getMessage() == null ? "No se pudo guardar la clave de Groq." : error.getMessage());
-                }
-            }).show();
-    }
-
     private void analyzePendingVisionImage() {
         if (pendingVisionImageUri == null) return;
         runVisionRequest(pendingVisionImageUri, pendingVisionPrompt);
