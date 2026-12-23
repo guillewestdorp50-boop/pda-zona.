@@ -170,7 +170,17 @@ public class MainActivity extends Activity {
                 notifyVisionResult(false, pendingVisionPrompt, "No se seleccionó ninguna imagen.");
             } else {
                 pendingVisionImageUri = selected;
-                analyzePendingVisionImage();
+                try {
+                    byte[] previewBytes = prepareVisionJpeg(selected);
+                    String preview = "data:image/jpeg;base64," + Base64.encodeToString(previewBytes, Base64.NO_WRAP);
+                    runOnUiThread(() -> {
+                        if (webView != null) webView.evaluateJavascript(
+                            "window.onNexoVisionImagePicked && window.onNexoVisionImagePicked(" + JSONObject.quote(preview) + ");", null
+                        );
+                    });
+                } catch (Exception error) {
+                    notifyVisionResult(false, pendingVisionPrompt, error.getMessage() == null ? "No se pudo preparar la vista previa." : error.getMessage());
+                }
             }
             return;
         }
@@ -1059,7 +1069,7 @@ public class MainActivity extends Activity {
     private final class VisionBridge {
         @JavascriptInterface public void pickAndAnalyze(String prompt) {
             runOnUiThread(() -> {
-                if (pendingVisionImageUri != null) pendingVisionImageUri = null;
+                pendingVisionImageUri = null;
                 pendingVisionPrompt = prompt == null ? "" : prompt.trim().substring(0, Math.min(1200, prompt.trim().length()));
                 try {
                     Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -1071,6 +1081,20 @@ public class MainActivity extends Activity {
                     notifyVisionResult(false, pendingVisionPrompt, "No se pudo abrir la galería de imágenes.");
                 }
             });
+        }
+        @JavascriptInterface public void analyzeAttached(String prompt) {
+            runOnUiThread(() -> {
+                if (pendingVisionImageUri == null) {
+                    notifyVisionResult(false, prompt, "No hay una foto adjunta. Elegí una imagen nuevamente.");
+                    return;
+                }
+                pendingVisionPrompt = prompt == null ? "" : prompt.trim().substring(0, Math.min(1200, prompt.trim().length()));
+                analyzePendingVisionImage();
+            });
+        }
+        @JavascriptInterface public void clearAttached() {
+            pendingVisionImageUri = null;
+            pendingVisionPrompt = "";
         }
     }
 
@@ -1711,7 +1735,7 @@ public class MainActivity extends Activity {
                 String encoded = Base64.encodeToString(imageBytes, Base64.NO_WRAP);
                 JSONObject textPart = new JSONObject();
                 textPart.put("type", "text");
-                textPart.put("text", prompt == null || prompt.trim().isEmpty() ? "Describí esta imagen con precisión. Indicá qué observás y aclarame cualquier incertidumbre." : prompt.trim());
+                textPart.put("text", "Observá esta foto como información privada para ayudar a NEXO a continuar una conversación natural. No respondas al usuario ni redactes una descripción enciclopédica. Devolvé únicamente un resumen visual breve (máximo 2 frases) con lo importante para el mensaje del usuario. Ignorá fondos, telas, texturas y detalles irrelevantes salvo que sean el tema de la consulta. Si no hay pregunta, mencioná solo lo más evidente y dejá espacio para que NEXO converse. Mensaje del usuario: " + (prompt == null || prompt.trim().isEmpty() ? "Mirá esta foto." : prompt.trim()));
                 JSONObject imageUrl = new JSONObject();
                 imageUrl.put("url", "data:image/jpeg;base64," + encoded);
                 JSONObject imagePart = new JSONObject();
