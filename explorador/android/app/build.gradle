@@ -27,8 +27,8 @@ android {
         applicationId 'com.pdazona.explorador'
         minSdk 24
         targetSdk 35
-        versionCode 257
-        versionName '1.0.256'
+        versionCode 258
+        versionName '1.0.257'
     }
 
     signingConfigs {
@@ -322,3 +322,5 @@ dependencies {
 
 // NEXO 1.0.255: pino notablemente más grande y Chispa adelantado para no pisar los pies de NEXO; modelos intactos. [publish]
 // NEXO 1.0.256: análisis visual de imágenes mediante Groq Vision; chat, memoria y Chispa preservados. [publish]
+
+// NEXO 1.0.257: fotos en vista previa y conversación natural con NEXO. [publish]
