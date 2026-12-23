@@ -16,6 +16,8 @@ import android.media.MediaRecorder;
 import android.media.AudioRecord;
 import android.media.AudioFormat;
 import android.media.MediaPlayer;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
@@ -74,6 +76,9 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView webView;
     private static final int REQUEST_CREATE_NEXO_BACKUP = 9402;
+    private static final int REQUEST_NEXO_VISION_IMAGE = 9404;
+    private String pendingVisionPrompt = "";
+    private Uri pendingVisionImageUri;
     private static final int REQUEST_OPEN_NEXO_BACKUP = 9403;
     private ValueCallback<Uri[]> pendingNexoBackupPicker;
     private volatile String pendingNexoBackupContent = null;
@@ -159,6 +164,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_NEXO_VISION_IMAGE) {
+            Uri selected = resultCode == RESULT_OK && data != null ? data.getData() : null;
+            if (selected == null) {
+                notifyVisionResult(false, pendingVisionPrompt, "No se seleccionó ninguna imagen.");
+            } else {
+                pendingVisionImageUri = selected;
+                analyzePendingVisionImage();
+            }
+            return;
+        }
         if (requestCode == REQUEST_OPEN_NEXO_BACKUP) {
             ValueCallback<Uri[]> callback = pendingNexoBackupPicker;
             pendingNexoBackupPicker = null;
@@ -292,6 +307,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         webView.addJavascriptInterface(new SpeechBridge(), "AndroidSpeech");
+        webView.addJavascriptInterface(new VisionBridge(), "AndroidVision");
         webView.addJavascriptInterface(new AudioBridge(), "AndroidAudio");
         webView.addJavascriptInterface(new AppBridge(), "AndroidApp");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdater");
@@ -1040,6 +1056,24 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> stopVoiceSession(false));
         }
     }
+    private final class VisionBridge {
+        @JavascriptInterface public void pickAndAnalyze(String prompt) {
+            runOnUiThread(() -> {
+                if (pendingVisionImageUri != null) pendingVisionImageUri = null;
+                pendingVisionPrompt = prompt == null ? "" : prompt.trim().substring(0, Math.min(1200, prompt.trim().length()));
+                try {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("image/*");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(intent, REQUEST_NEXO_VISION_IMAGE);
+                } catch (Exception error) {
+                    notifyVisionResult(false, pendingVisionPrompt, "No se pudo abrir la galería de imágenes.");
+                }
+            });
+        }
+    }
+
     private final class AudioBridge {
         @JavascriptInterface public void synthesizeReply(String text, String replyId) {
             runOnUiThread(() -> synthesizeNexoReply(text, replyId));
@@ -1595,6 +1629,131 @@ public class MainActivity extends Activity {
                 deleteNativeAudioFiles();
             }
         }, "NexoGroqTranscription").start();
+    }
+
+    private void promptForVisionGroqKey() {
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setHint("gsk_…");
+        new AlertDialog.Builder(this)
+            .setTitle("Activar visión de NEXO")
+            .setMessage("NEXO reutiliza la clave de Groq que ya usa para voz. Se guarda cifrada en este teléfono. El análisis envía la imagen a Groq; el servicio tiene límites gratuitos y también tarifas según el plan.")
+            .setView(input)
+            .setNegativeButton("Cancelar", (dialog, which) -> notifyVisionResult(false, pendingVisionPrompt, "Análisis cancelado. La imagen no se envió."))
+            .setPositiveButton("Guardar y analizar", (dialog, which) -> {
+                try {
+                    saveGroqApiKey(input.getText().toString());
+                    runVisionRequest(pendingVisionImageUri, pendingVisionPrompt);
+                } catch (Exception error) {
+                    notifyVisionResult(false, pendingVisionPrompt, error.getMessage() == null ? "No se pudo guardar la clave de Groq." : error.getMessage());
+                }
+            }).show();
+    }
+
+    private void analyzePendingVisionImage() {
+        if (pendingVisionImageUri == null) return;
+        try {
+            String key = readGroqApiKey();
+            if (key == null || key.isEmpty()) { promptForVisionGroqKey(); return; }
+            runVisionRequest(pendingVisionImageUri, pendingVisionPrompt);
+        } catch (Exception error) {
+            notifyVisionResult(false, pendingVisionPrompt, "No se pudo leer la clave cifrada de Groq. Configurala nuevamente desde VOZ.");
+        }
+    }
+
+    private void notifyVisionResult(boolean ok, String prompt, String message) {
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(
+                "window.onNexoVisionResult && window.onNexoVisionResult(" + ok + "," + JSONObject.quote(prompt == null ? "" : prompt) + "," + JSONObject.quote(message == null ? "" : message) + ");",
+                null
+            );
+        });
+    }
+
+    private byte[] prepareVisionJpeg(Uri uri) throws IOException {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) throw new IOException("No se pudo abrir la imagen seleccionada.");
+            BitmapFactory.decodeStream(input, null, bounds);
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException("El archivo seleccionado no es una imagen compatible.");
+        int sample = 1;
+        while (Math.max(bounds.outWidth / sample, bounds.outHeight / sample) > 1600) sample *= 2;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sample;
+        options.inPreferredConfig = Bitmap.Config.RGB_565;
+        Bitmap bitmap;
+        try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) throw new IOException("No se pudo volver a leer la imagen.");
+            bitmap = BitmapFactory.decodeStream(input, null, options);
+        }
+        if (bitmap == null) throw new IOException("Android no pudo decodificar esta imagen.");
+        try {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw new IOException("No se pudo preparar la imagen.");
+            byte[] bytes = output.toByteArray();
+            if (bytes.length > 8 * 1024 * 1024) throw new IOException("La imagen sigue siendo demasiado grande después de comprimirla.");
+            return bytes;
+        } finally { bitmap.recycle(); }
+    }
+
+    private void runVisionRequest(Uri uri, String prompt) {
+        final String apiKey;
+        try { apiKey = readGroqApiKey(); }
+        catch (Exception error) { notifyVisionResult(false, prompt, "No se pudo abrir la clave cifrada de Groq."); return; }
+        if (apiKey == null || apiKey.isEmpty()) { promptForVisionGroqKey(); return; }
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                byte[] imageBytes = prepareVisionJpeg(uri);
+                String encoded = Base64.encodeToString(imageBytes, Base64.NO_WRAP);
+                JSONObject textPart = new JSONObject();
+                textPart.put("type", "text");
+                textPart.put("text", prompt == null || prompt.trim().isEmpty() ? "Describí esta imagen con precisión. Indicá qué observás y aclarame cualquier incertidumbre." : prompt.trim());
+                JSONObject imageUrl = new JSONObject();
+                imageUrl.put("url", "data:image/jpeg;base64," + encoded);
+                JSONObject imagePart = new JSONObject();
+                imagePart.put("type", "image_url");
+                imagePart.put("image_url", imageUrl);
+                JSONArray content = new JSONArray(); content.put(textPart); content.put(imagePart);
+                JSONObject userMessage = new JSONObject(); userMessage.put("role", "user"); userMessage.put("content", content);
+                JSONArray messages = new JSONArray(); messages.put(userMessage);
+                JSONObject body = new JSONObject();
+                body.put("model", "qwen/qwen3.8-27b");
+                body.put("messages", messages);
+                body.put("temperature", 0.2);
+                body.put("max_completion_tokens", 1200);
+                URL endpoint = new URL("https://api.groq.com/openai/v1/chat/completions");
+                connection = (HttpURLConnection) endpoint.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(90000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Authorization", "Bearer " + apiKey);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                try (java.io.OutputStream output = connection.getOutputStream()) { output.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+                int status = connection.getResponseCode();
+                java.io.InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder response = new StringBuilder();
+                if (stream != null) try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) { String line; while ((line = reader.readLine()) != null) response.append(line); }
+                if (status < 200 || status >= 300) {
+                    String detail = "Groq rechazó el análisis de imagen (HTTP " + status + ").";
+                    try { JSONObject error = new JSONObject(response.toString()).optJSONObject("error"); if (error != null) detail = "Groq: " + error.optString("message", detail); } catch (Exception ignored) {}
+                    throw new IOException(detail);
+                }
+                JSONObject result = new JSONObject(response.toString());
+                JSONArray choices = result.optJSONArray("choices");
+                JSONObject first = choices == null ? null : choices.optJSONObject(0);
+                JSONObject answer = first == null ? null : first.optJSONObject("message");
+                String reply = answer == null ? "" : answer.optString("content", "").trim();
+                if (reply.isEmpty()) throw new IOException("Groq no devolvió una descripción para esta imagen.");
+                notifyVisionResult(true, prompt, reply);
+            } catch (Exception error) {
+                notifyVisionResult(false, prompt, error.getMessage() == null ? "No se pudo analizar la imagen." : error.getMessage());
+            } finally { if (connection != null) connection.disconnect(); }
+        }, "NexoVisionAnalysis").start();
     }
 
     private void writeGroqFormField(java.io.OutputStream output, String boundary, String name, String value) throws IOException {

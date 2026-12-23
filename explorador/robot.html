@@ -404,7 +404,7 @@ body.nexo-auth-locked #shell{visibility:hidden!important;pointer-events:none!imp
 </script>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
-<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
+<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="vision" type="button" aria-label="Analizar una foto con NEXO" title="Elegir una foto para que NEXO la analice">▧ FOTO</button><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div id="voicePicker" role="dialog" aria-modal="true" aria-label="Selector de voz de NEXO">
  <div id="voicePanel">
   <h2>SELECCIÓN DE VOZ · NEXO</h2>
@@ -1225,6 +1225,24 @@ async function sendToNexo(text){
   busy=false;window.NexoChatBusy=false;document.getElementById('send').disabled=false;
  }
 }
+const visionButton=document.getElementById('vision');
+window.onNexoVisionResult=function(ok,prompt,result){
+ visionButton.disabled=false;busy=false;window.NexoChatBusy=false;document.getElementById('send').disabled=false;
+ connection.textContent=ok?'NÚCLEO VISUAL · EN LÍNEA':'NÚCLEO VISUAL · REVISAR';
+ if(!ok){addMessage(String(result||'No se pudo analizar la imagen.'),'bot');return;}
+ const userText=(String(prompt||'').trim()||'Analizá esta imagen.')+' [Imagen adjunta]';
+ history.push({role:'user',content:userText},{role:'assistant',content:String(result)});
+ saveNexoState();addMessage(userText,'user');addMessage(String(result),'bot');queueNexoVoiceReply(String(result));updateLongTermMemory();
+};
+visionButton.addEventListener('click',()=>{
+ if(busy)return;
+ if(!window.AndroidVision||typeof window.AndroidVision.pickAndAnalyze!=='function'){
+  addMessage('El análisis de imágenes requiere la versión Android de NEXO.','bot');return;
+ }
+ visionButton.disabled=true;busy=true;window.NexoChatBusy=true;document.getElementById('send').disabled=true;
+ connection.textContent='NEXO · ESPERANDO FOTO';
+ window.AndroidVision.pickAndAnalyze(entry.value.trim());
+});
 document.getElementById('form').addEventListener('submit',e=>{
  e.preventDefault();const text=entry.value.trim();if(!text||busy)return;
  addMessage(text,'user');entry.value='';sendToNexo(text);
