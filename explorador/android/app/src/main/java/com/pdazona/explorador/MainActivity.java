@@ -1690,10 +1690,13 @@ public class MainActivity extends Activity {
         if (bitmap == null) throw new IOException("Android no pudo decodificar esta imagen.");
         try {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw new IOException("No se pudo preparar la imagen.");
-            byte[] bytes = output.toByteArray();
-            if (bytes.length > 4 * 1024 * 1024) throw new IOException("La imagen supera el límite gratuito de AI Horde (4 MB). Elegí una versión más liviana.");
-            return bytes;
+            for (int quality = 82; quality >= 42; quality -= 8) {
+                output.reset();
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)) throw new IOException("No se pudo preparar la imagen.");
+                byte[] bytes = output.toByteArray();
+                if (bytes.length <= 4 * 1024 * 1024) return bytes;
+            }
+            throw new IOException("La imagen supera el límite gratuito de AI Horde incluso después de comprimirla.");
         } finally { bitmap.recycle(); }
     }
 
