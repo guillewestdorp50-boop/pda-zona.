@@ -1655,35 +1655,9 @@ public class MainActivity extends Activity {
         }, "NexoGroqTranscription").start();
     }
 
-    private void promptForVisionGroqKey() {
-        final EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setHint("gsk_…");
-        new AlertDialog.Builder(this)
-            .setTitle("Activar visión de NEXO")
-            .setMessage("NEXO reutiliza la clave de Groq que ya usa para voz. Se guarda cifrada en este teléfono. El análisis envía la imagen a Groq; el servicio tiene límites gratuitos y también tarifas según el plan.")
-            .setView(input)
-            .setNegativeButton("Cancelar", (dialog, which) -> notifyVisionResult(false, pendingVisionPrompt, "Análisis cancelado. La imagen no se envió."))
-            .setPositiveButton("Guardar y analizar", (dialog, which) -> {
-                try {
-                    saveGroqApiKey(input.getText().toString());
-                    runVisionRequest(pendingVisionImageUri, pendingVisionPrompt);
-                } catch (Exception error) {
-                    notifyVisionResult(false, pendingVisionPrompt, error.getMessage() == null ? "No se pudo guardar la clave de Groq." : error.getMessage());
-                }
-            }).show();
-    }
-
     private void analyzePendingVisionImage() {
         if (pendingVisionImageUri == null) return;
-        try {
-            String key = readGroqApiKey();
-            if (key == null || key.isEmpty()) { promptForVisionGroqKey(); return; }
-            runVisionRequest(pendingVisionImageUri, pendingVisionPrompt);
-        } catch (Exception error) {
-            notifyVisionResult(false, pendingVisionPrompt, "No se pudo leer la clave cifrada de Groq. Configurala nuevamente desde VOZ.");
-        }
+        runVisionRequest(pendingVisionImageUri, pendingVisionPrompt);
     }
 
     private void notifyVisionResult(boolean ok, String prompt, String message) {
@@ -1716,55 +1690,123 @@ public class MainActivity extends Activity {
         if (bitmap == null) throw new IOException("Android no pudo decodificar esta imagen.");
         try {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw new IOException("No se pudo preparar la imagen.");
-            byte[] bytes = output.toByteArray();
-            if (bytes.length > 8 * 1024 * 1024) throw new IOException("La imagen sigue siendo demasiado grande después de comprimirla.");
-            return bytes;
+            for (int quality = 82; quality >= 42; quality -= 8) {
+                output.reset();
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)) throw new IOException("No se pudo preparar la imagen.");
+                byte[] bytes = output.toByteArray();
+                if (bytes.length <= 4 * 1024 * 1024) return bytes;
+            }
+            throw new IOException("La imagen supera el límite gratuito de AI Horde incluso después de comprimirla.");
         } finally { bitmap.recycle(); }
     }
 
+    private String findAvailableVisionModel() throws IOException {
+        HttpURLConnection modelsConnection = null;
+        try {
+            URL modelsUrl = new URL("https://oai.aihorde.net/v1/models");
+            modelsConnection = (HttpURLConnection) modelsUrl.openConnection();
+            modelsConnection.setRequestMethod("GET");
+            modelsConnection.setConnectTimeout(15000);
+            modelsConnection.setReadTimeout(20000);
+            modelsConnection.setRequestProperty("Authorization", "Bearer 0000000000");
+            int status = modelsConnection.getResponseCode();
+            java.io.InputStream stream = status >= 200 && status < 300 ? modelsConnection.getInputStream() : modelsConnection.getErrorStream();
+            StringBuilder response = new StringBuilder();
+            if (stream != null) try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) response.append(line);
+            }
+            if (status < 200 || status >= 300) throw new IOException("AI Horde no pudo consultar los modelos disponibles (HTTP " + status + ").");
+            JSONArray models = new JSONObject(response.toString()).optJSONArray("data");
+            if (models == null) throw new IOException("AI Horde no devolvió su lista de modelos.");
+            String bestModel = null;
+            double bestQueue = Double.MAX_VALUE;
+            for (int i = 0; i < models.length(); i++) {
+                JSONObject model = models.optJSONObject(i);
+                if (model == null) continue;
+                JSONObject architecture = model.optJSONObject("architecture");
+                JSONArray modalities = architecture == null ? null : architecture.optJSONArray("input_modalities");
+                boolean acceptsImages = false;
+                if (modalities != null) {
+                    for (int m = 0; m < modalities.length(); m++) {
+                        if ("image".equalsIgnoreCase(modalities.optString(m))) { acceptsImages = true; break; }
+                    }
+                }
+                JSONObject horde = model.optJSONObject("x_horde");
+                int workers = horde == null ? 0 : horde.optInt("workers", 0);
+                if (!acceptsImages || workers < 1) continue;
+                double queued = horde.has("queued") && !horde.isNull("queued") ? horde.optDouble("queued", Double.MAX_VALUE) : Double.MAX_VALUE;
+                if (bestModel == null || queued < bestQueue) {
+                    bestModel = model.optString("id", "");
+                    bestQueue = queued;
+                }
+            }
+            if (bestModel == null || bestModel.trim().isEmpty()) {
+                throw new IOException("AI Horde no tiene ahora trabajadores de visión disponibles. No necesitás token; probá nuevamente más tarde.");
+            }
+            return bestModel;
+        } catch (org.json.JSONException error) {
+            throw new IOException("AI Horde devolvió una lista de modelos inválida.", error);
+        } finally {
+            if (modelsConnection != null) modelsConnection.disconnect();
+        }
+    }
+
     private void runVisionRequest(Uri uri, String prompt) {
-        final String apiKey;
-        try { apiKey = readGroqApiKey(); }
-        catch (Exception error) { notifyVisionResult(false, prompt, "No se pudo abrir la clave cifrada de Groq."); return; }
-        if (apiKey == null || apiKey.isEmpty()) { promptForVisionGroqKey(); return; }
         new Thread(() -> {
             HttpURLConnection connection = null;
             try {
                 byte[] imageBytes = prepareVisionJpeg(uri);
                 String encoded = Base64.encodeToString(imageBytes, Base64.NO_WRAP);
+                String model = findAvailableVisionModel();
+
                 JSONObject textPart = new JSONObject();
                 textPart.put("type", "text");
-                textPart.put("text", "Observá esta foto como información privada para ayudar a NEXO a continuar una conversación natural. No respondas al usuario ni redactes una descripción enciclopédica. Devolvé únicamente un resumen visual breve (máximo 2 frases) con lo importante para el mensaje del usuario. Ignorá fondos, telas, texturas y detalles irrelevantes salvo que sean el tema de la consulta. Si no hay pregunta, mencioná solo lo más evidente y dejá espacio para que NEXO converse. Mensaje del usuario: " + (prompt == null || prompt.trim().isEmpty() ? "Mirá esta foto." : prompt.trim()));
+                textPart.put("text", "Analizá esta foto como contexto privado para que NEXO pueda continuar la conversación con su personalidad habitual. No respondas directamente al usuario ni redactes una descripción enciclopédica. Devolvé únicamente un resumen visual breve (máximo 2 frases) con lo importante para el mensaje del usuario. Ignorá fondos, telas y texturas irrelevantes salvo que sean el tema de la consulta. Mensaje del usuario: " + (prompt == null || prompt.trim().isEmpty() ? "Mirá esta foto." : prompt.trim()));
                 JSONObject imageUrl = new JSONObject();
                 imageUrl.put("url", "data:image/jpeg;base64," + encoded);
                 JSONObject imagePart = new JSONObject();
                 imagePart.put("type", "image_url");
                 imagePart.put("image_url", imageUrl);
-                JSONArray content = new JSONArray(); content.put(textPart); content.put(imagePart);
-                JSONObject userMessage = new JSONObject(); userMessage.put("role", "user"); userMessage.put("content", content);
-                JSONArray messages = new JSONArray(); messages.put(userMessage);
+                JSONArray content = new JSONArray();
+                content.put(textPart);
+                content.put(imagePart);
+                JSONObject userMessage = new JSONObject();
+                userMessage.put("role", "user");
+                userMessage.put("content", content);
+                JSONArray messages = new JSONArray();
+                messages.put(userMessage);
                 JSONObject body = new JSONObject();
-                body.put("model", "qwen/qwen3.8-27b");
+                body.put("model", model);
                 body.put("messages", messages);
-                body.put("temperature", 0.2);
-                body.put("max_completion_tokens", 1200);
-                URL endpoint = new URL("https://api.groq.com/openai/v1/chat/completions");
+                body.put("temperature", 0.35);
+                body.put("max_tokens", 320);
+
+                URL endpoint = new URL("https://oai.aihorde.net/v1/chat/completions");
                 connection = (HttpURLConnection) endpoint.openConnection();
                 connection.setRequestMethod("POST");
                 connection.setConnectTimeout(20000);
-                connection.setReadTimeout(90000);
+                connection.setReadTimeout(120000);
                 connection.setDoOutput(true);
-                connection.setRequestProperty("Authorization", "Bearer " + apiKey);
+                connection.setRequestProperty("Authorization", "Bearer 0000000000");
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                try (java.io.OutputStream output = connection.getOutputStream()) { output.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+                try (java.io.OutputStream output = connection.getOutputStream()) {
+                    output.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
                 int status = connection.getResponseCode();
                 java.io.InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
                 StringBuilder response = new StringBuilder();
-                if (stream != null) try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) { String line; while ((line = reader.readLine()) != null) response.append(line); }
+                if (stream != null) try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) response.append(line);
+                }
                 if (status < 200 || status >= 300) {
-                    String detail = "Groq rechazó el análisis de imagen (HTTP " + status + ").";
-                    try { JSONObject error = new JSONObject(response.toString()).optJSONObject("error"); if (error != null) detail = "Groq: " + error.optString("message", detail); } catch (Exception ignored) {}
+                    String detail = "AI Horde rechazó la imagen (HTTP " + status + ").";
+                    try {
+                        JSONObject error = new JSONObject(response.toString());
+                        detail = error.optString("error", error.optString("message", detail));
+                    } catch (Exception ignored) {}
+                    if (status == 404 || status == 503) detail = "AI Horde no tiene en este momento un trabajador compatible con visión. No hace falta token; probá más tarde.";
                     throw new IOException(detail);
                 }
                 JSONObject result = new JSONObject(response.toString());
@@ -1772,12 +1814,14 @@ public class MainActivity extends Activity {
                 JSONObject first = choices == null ? null : choices.optJSONObject(0);
                 JSONObject answer = first == null ? null : first.optJSONObject("message");
                 String reply = answer == null ? "" : answer.optString("content", "").trim();
-                if (reply.isEmpty()) throw new IOException("Groq no devolvió una descripción para esta imagen.");
+                if (reply.isEmpty()) throw new IOException("AI Horde no devolvió una respuesta sobre la foto.");
                 notifyVisionResult(true, prompt, reply);
             } catch (Exception error) {
-                notifyVisionResult(false, prompt, error.getMessage() == null ? "No se pudo analizar la imagen." : error.getMessage());
-            } finally { if (connection != null) connection.disconnect(); }
-        }, "NexoVisionAnalysis").start();
+                notifyVisionResult(false, prompt, error.getMessage() == null ? "No se pudo analizar la imagen con AI Horde." : error.getMessage());
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }, "NexoVisionAIHorde").start();
     }
 
     private void writeGroqFormField(java.io.OutputStream output, String boundary, String name, String value) throws IOException {
