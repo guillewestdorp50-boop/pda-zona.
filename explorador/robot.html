@@ -369,6 +369,13 @@ html,body,body *{-webkit-user-select:none!important;user-select:none!important;-
 #nexoControlFrame{display:block;flex:1;width:100%;min-height:0;border:0;background:#030711}
 
 
+
+/* NEXO VISION · vista previa integrada al compositor */
+#nexoImagePreview{display:none;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid #36d9ff55;border-radius:14px;background:#071626;margin:0 0 8px}
+#nexoImagePreview.visible{display:flex}
+#nexoImagePreview img{display:block;max-width:min(180px,42vw);max-height:150px;object-fit:contain;border-radius:10px;border:1px solid #54edff55}
+#nexoImagePreview .preview-meta{flex:1;min-width:0;color:#9cc6d8;font-size:12px;align-self:center}
+#nexoImagePreview button{border:1px solid #54edff66;border-radius:9px;background:#10283b;color:#d8f7ff;padding:7px 10px}
 </style>
 <!-- NEXO cloud chat reconnection release 1.0.99 -->
 <!-- NEXO 1.0.175 · ventana realista integrada al laboratorio -->
@@ -404,7 +411,7 @@ body.nexo-auth-locked #shell{visibility:hidden!important;pointer-events:none!imp
 </script>
 
 <div class="statusline"><span>CANAL DE VOZ: <b id="voiceState">LISTO</b></span><span>SESIÓN LOCAL</span></div>
-<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="vision" type="button" aria-label="Analizar una foto con NEXO" title="Elegir una foto para que NEXO la analice">▧ FOTO</button><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
+<section class="chat"><div class="chat-head"><strong>CANAL DE CONVERSACIÓN</strong><span id="connection">NÚCLEO IA · CONECTANDO</span></div><div id="messages" aria-live="polite"><div class="msg bot"><small>NEXO · INICIO</small>Unidad NEXO en línea. Interfaz holográfica inicial activa. Estoy verificando la conexión con mi núcleo conversacional.</div></div><div id="nexoImagePreview" aria-live="polite"><img id="nexoImagePreviewImg" alt="Vista previa de la foto adjunta"><div class="preview-meta">FOTO ADJUNTA<br>Lista para conversar con NEXO</div><button id="removeNexoImage" type="button">QUITAR</button></div><form class="composer" id="form"><input id="entry" autocomplete="off" placeholder="Escribí un mensaje para NEXO…" aria-label="Mensaje"><button class="control" id="vision" type="button" aria-label="Adjuntar una foto a la conversación con NEXO" title="Adjuntar una foto a la conversación">▧ FOTO</button><button class="control" id="mic" type="button" aria-label="Mantener para grabar audio; deslizar hacia arriba para bloquear" title="Mantené para grabar · Deslizá hacia arriba para bloquear">◉</button><button class="control" id="voiceSend" type="button" hidden>ENVIAR AUDIO</button><button class="control" id="voiceCancel" type="button" hidden>CANCELAR</button><button class="control" id="send" type="submit">ENVIAR</button></form></section>
 <div id="voicePicker" role="dialog" aria-modal="true" aria-label="Selector de voz de NEXO">
  <div id="voicePanel">
   <h2>SELECCIÓN DE VOZ · NEXO</h2>
@@ -1120,7 +1127,7 @@ function executeNexoTvAction(command){
   log(command.action+(count>1?" · "+count+" pasos":"") ,true);return true;
  }catch(e){log(command.action,false);return false;}
 }
-async function sendToNexo(text){
+async function sendToNexo(text, hiddenContext=""){
  const stopText=String(text||"").toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[¿?¡!,.;:]/g,"").replace(/\s+/g," ").trim();
  const stopRequested=/^(ahi esta|asi esta bien|asi esta perfecto|para|detene|detenelo|listo|ya esta|hasta ahi|dejalo ahi|deja ahi|para ahi)$/.test(stopText);
  try{
@@ -1193,7 +1200,7 @@ async function sendToNexo(text){
    saveNexoState();
   }
  }
- pendingConversationFile='';history.push({role:'user',content:text});saveNexoState();pendingConversationFile=saveConversationFile(text,'');
+ pendingConversationFile='';const conversationText=String(text||'')+(hiddenContext?'\n[CONTEXTO VISUAL PRIVADO PARA NEXO: '+String(hiddenContext).slice(0,900)+']':'');history.push({role:'user',content:conversationText});saveNexoState();pendingConversationFile=saveConversationFile(text,'');
  try{
   const requestStartedAt=performance.now();
   const response=await window.NexoLocalApi.request('/api/chat',{
@@ -1226,25 +1233,55 @@ async function sendToNexo(text){
  }
 }
 const visionButton=document.getElementById('vision');
+const visionPreview=document.getElementById('nexoImagePreview');
+const visionPreviewImg=document.getElementById('nexoImagePreviewImg');
+let pendingVisionPreview="";
+function showNexoImagePreview(dataUrl){
+ pendingVisionPreview=String(dataUrl||"");
+ visionPreviewImg.src=pendingVisionPreview;
+ visionPreview.classList.toggle('visible',!!pendingVisionPreview);
+}
+window.onNexoVisionImagePicked=function(dataUrl){
+ visionButton.disabled=false;
+ showNexoImagePreview(dataUrl);
+ connection.textContent='NEXO · FOTO ADJUNTA';
+};
+document.getElementById('removeNexoImage').addEventListener('click',()=>{
+ showNexoImagePreview("");
+ try{if(window.AndroidVision&&window.AndroidVision.clearAttached)window.AndroidVision.clearAttached();}catch(e){}
+});
 window.onNexoVisionResult=function(ok,prompt,result){
  visionButton.disabled=false;busy=false;window.NexoChatBusy=false;document.getElementById('send').disabled=false;
- connection.textContent=ok?'NÚCLEO VISUAL · EN LÍNEA':'NÚCLEO VISUAL · REVISAR';
- if(!ok){addMessage(String(result||'No se pudo analizar la imagen.'),'bot');return;}
- const userText=(String(prompt||'').trim()||'Analizá esta imagen.')+' [Imagen adjunta]';
- history.push({role:'user',content:userText},{role:'assistant',content:String(result)});
- saveNexoState();addMessage(userText,'user');addMessage(String(result),'bot');queueNexoVoiceReply(String(result));updateLongTermMemory();
+ connection.textContent=ok?'NÚCLEO IA · EN LÍNEA':'NÚCLEO VISUAL · REVISAR';
+ if(!ok){addMessage(String(result||'No se pudo leer la foto.'),'bot');return;}
+ const userText=(String(prompt||'').trim()||'Mirá esta foto.')+' [Imagen adjunta]';
+ const visualContext=String(result||'').trim();
+ showNexoImagePreview("");
+ addMessage(userText,'user');
+ sendToNexo(userText,visualContext);
 };
 visionButton.addEventListener('click',()=>{
  if(busy)return;
  if(!window.AndroidVision||typeof window.AndroidVision.pickAndAnalyze!=='function'){
-  addMessage('El análisis de imágenes requiere la versión Android de NEXO.','bot');return;
+  addMessage('Adjuntar fotos requiere la versión Android de NEXO.','bot');return;
  }
- visionButton.disabled=true;busy=true;window.NexoChatBusy=true;document.getElementById('send').disabled=true;
- connection.textContent='NEXO · ESPERANDO FOTO';
+ visionButton.disabled=true;
+ connection.textContent='NEXO · ABRIENDO FOTOS';
  window.AndroidVision.pickAndAnalyze(entry.value.trim());
 });
 document.getElementById('form').addEventListener('submit',e=>{
- e.preventDefault();const text=entry.value.trim();if(!text||busy)return;
+ e.preventDefault();
+ const text=entry.value.trim();
+ if(busy)return;
+ if(pendingVisionPreview){
+  const prompt=text||'Mirá esta foto.';
+  busy=true;window.NexoChatBusy=true;document.getElementById('send').disabled=true;visionButton.disabled=true;
+  connection.textContent='NEXO · MIRANDO LA FOTO';
+  window.AndroidVision.analyzeAttached(prompt);
+  entry.value='';
+  return;
+ }
+ if(!text)return;
  addMessage(text,'user');entry.value='';sendToNexo(text);
 });
 restoreConversation();
