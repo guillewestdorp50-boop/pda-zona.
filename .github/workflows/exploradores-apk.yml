@@ -1,6 +1,7 @@
 name: NEXO APK actualización
 # [publish] Publicación estable NEXO: recompilar y publicar APK firmado.
 # La publicación estable se habilita explícitamente mediante el commit [publish].
+# Publicación NEXO VISION autorizada: generar release firmado y actualizar catálogo.
 
 on:
   push:
